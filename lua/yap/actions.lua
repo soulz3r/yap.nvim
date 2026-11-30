@@ -72,7 +72,7 @@ local function project_picker()
     found[#found + 1] = path
   end
   for _, entry in ipairs(registry.list()) do add(entry.root) end
-  local base = require("yap.config").projects_dir
+  local base = opts.projects_dir or require("yap.config").projects_dir
   if vim.fn.isdirectory(base) == 1 then
     for _, path in ipairs(vim.fn.globpath(base, "*", false, true)) do
       if vim.fn.isdirectory(path) == 1 then
