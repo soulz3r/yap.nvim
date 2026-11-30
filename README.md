@@ -77,6 +77,9 @@ The float uses the plugin-owned `YapFloatNormal`, `YapFloatBorder`, and `YapFloa
 | `<leader>pe` | Choose executable from `bin/` |
 | `<leader>ps` | Stop active process |
 | `<leader>pR` | Rerun last executable |
+| `<leader>cd` | Change working directory to the current file's directory |
+| `<leader>cr` | Change working directory to the Git root |
+| `<leader>cf` | Copy the current file path |
 | `<leader>ch` | Switch C/C++ source/header |
 | `<leader>ci` | Insert include |
 | `<leader>cp` | Show C project metadata |
