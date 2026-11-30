@@ -17,6 +17,31 @@ local function root()
 	return vim.fs.root(directory, root_markers) or vim.fn.getcwd()
 end
 
+local function change_to_file_directory()
+	local file = vim.api.nvim_buf_get_name(0)
+	if file == "" then
+		return vim.notify("Current buffer has no file", vim.log.levels.WARN)
+	end
+	vim.cmd.cd(vim.fn.fnameescape(vim.fn.fnamemodify(file, ":p:h")))
+end
+
+local function change_to_git_root()
+	local project = vim.fs.root(0, { ".git" })
+	if not project then
+		return vim.notify("No Git project root found", vim.log.levels.WARN)
+	end
+	vim.cmd.cd(vim.fn.fnameescape(project))
+end
+
+local function copy_file_path()
+	local file = vim.api.nvim_buf_get_name(0)
+	if file == "" then
+		return vim.notify("Current buffer has no file", vim.log.levels.WARN)
+	end
+	vim.fn.setreg("+", file)
+	vim.notify(file, vim.log.levels.INFO, { title = "Copied file path" })
+end
+
 local function switch_header_source()
 	local file = vim.api.nvim_buf_get_name(0)
 	if file == "" then
@@ -122,6 +147,10 @@ end
 function M.setup()
 	if configured then return M end
 	configured = true
+
+	vim.keymap.set("n", "<leader>cd", change_to_file_directory, { desc = "Change cwd to file directory" })
+	vim.keymap.set("n", "<leader>cr", change_to_git_root, { desc = "Change cwd to Git root" })
+	vim.keymap.set("n", "<leader>cf", copy_file_path, { desc = "Copy current file path" })
 
 	local group = vim.api.nvim_create_augroup("YapCTools", { clear = true })
 	vim.api.nvim_create_autocmd("FileType", {
