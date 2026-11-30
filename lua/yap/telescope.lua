@@ -168,7 +168,7 @@ function M.setup(opts)
 				results = executables,
 				entry_maker = function(file)
 					local name = vim.fn.fnamemodify(file, ":t")
-					local relative = "bin/" .. name
+					local relative = file:match("/build/bin/") and "build/bin/" .. name or "bin/" .. name
 
 					return {
 						value = file,
