@@ -13,7 +13,9 @@ local root_markers = {
 	"compile_commands.json",
 	"compile_flags.txt",
 	"CMakeLists.txt",
+	"meson.build",
 	"Makefile",
+	"build.ninja",
 }
 
 local active_job
@@ -710,6 +712,22 @@ local function get_build_command(root, append, selected_script)
 		return { cmake, "--build", build_dir, "--parallel" }, "build"
 	end
 
+	if vim.fn.filereadable(root .. "/meson.build") == 1 then
+		local meson = vim.fn.exepath("meson")
+		if meson == "" then
+			append({ "", "This project uses Meson, but meson is not installed or available in PATH." })
+			return nil
+		end
+
+		local build_dir = root .. "/build"
+		if vim.fn.filereadable(build_dir .. "/meson-private/coredata.dat") ~= 1 then
+			append({ "Action: Configure Meson project", "Build system: Meson", "Build directory: " .. build_dir })
+			return { meson, "setup", build_dir, root }, "configure"
+		end
+		append({ "Action: Compile project", "Build system: Meson", "Build directory: " .. build_dir })
+		return { meson, "compile", "-C", build_dir }, "build"
+	end
+
 	if vim.fn.filereadable(root .. "/Makefile") == 1 then
 		local make = vim.fn.exepath("make")
 		if make == "" then make = vim.fn.exepath("gmake") end
@@ -721,11 +739,24 @@ local function get_build_command(root, append, selected_script)
 		return { make, "--jobs" }, "build"
 	end
 
+	local ninja_file = vim.fn.filereadable(root .. "/build.ninja") == 1 and root .. "/build.ninja"
+		or (vim.fn.filereadable(root .. "/build/build.ninja") == 1 and root .. "/build/build.ninja")
+	if ninja_file then
+		local ninja = vim.fn.exepath("ninja")
+		if ninja == "" then
+			append({ "", "This project uses Ninja, but ninja is not installed or available in PATH." })
+			return nil
+		end
+		local build_dir = vim.fs.dirname(ninja_file)
+		append({ "Action: Compile project", "Build system: Ninja", "Build file: " .. ninja_file })
+		return build_dir == root and { ninja } or { ninja, "-C", build_dir }, "build"
+	end
+
 	append({
 		"",
 		"No build configuration detected.",
-		"YAP supports shell build scripts, CMake projects, and Makefiles.",
-		"Add build.sh, CMakeLists.txt, or Makefile to the project root.",
+		"YAP supports shell scripts, CMake, Meson, Makefiles, and Ninja.",
+		"Add a build script, CMakeLists.txt, meson.build, Makefile, or build.ninja to the project root.",
 	})
 	return nil
 end
@@ -832,12 +863,30 @@ local function clean(root, append, callback)
 			command = { cmake, "--build", root .. "/build", "--target", "clean" }
 			append({ "Action: Remove generated build artifacts", "Build system: CMake" })
 		end
+	elseif vim.fn.filereadable(root .. "/meson.build") == 1
+		and vim.fn.filereadable(root .. "/build/meson-private/coredata.dat") == 1
+	then
+		local meson = vim.fn.exepath("meson")
+		if meson ~= "" then
+			command = { meson, "compile", "-C", root .. "/build", "--clean" }
+			append({ "Action: Remove generated build artifacts", "Build system: Meson" })
+		end
 	elseif vim.fn.filereadable(root .. "/Makefile") == 1 then
 		local make = vim.fn.exepath("make")
 		if make == "" then make = vim.fn.exepath("gmake") end
 		if make ~= "" then
 			command = { make, "clean" }
 			append({ "Action: Remove generated build artifacts", "Build system: Make" })
+		end
+	elseif vim.fn.filereadable(root .. "/build.ninja") == 1
+		or vim.fn.filereadable(root .. "/build/build.ninja") == 1
+	then
+		local ninja = vim.fn.exepath("ninja")
+		if ninja ~= "" then
+			local build_dir = vim.fn.filereadable(root .. "/build.ninja") == 1 and root or (root .. "/build")
+			command = build_dir == root and { ninja, "-t", "clean" }
+				or { ninja, "-C", build_dir, "-t", "clean" }
+			append({ "Action: Remove generated build artifacts", "Build system: Ninja" })
 		end
 	end
 
