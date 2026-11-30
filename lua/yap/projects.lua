@@ -939,11 +939,9 @@ function M.run_task(task, path)
 	local cwd = root
 	if type(task.cwd) == "string" and task.cwd ~= "" then
 		cwd = vim.fs.normalize(vim.fs.joinpath(root, task.cwd))
-		local relative = vim.fs.relpath(root, cwd)
-		if not relative or relative == ".." or relative:match("^%.%.[/\\\\]") or vim.fn.isdirectory(cwd) ~= 1 then
-			return vim.notify("Task working directory must exist inside the project", vim.log.levels.ERROR)
+		if vim.fn.isdirectory(cwd) ~= 1 or not path_is_within(root, cwd) then
+			return vim.notify("Task working directory must resolve inside the project", vim.log.levels.ERROR)
 		end
-	end
 	if task.args ~= nil and type(task.args) ~= "table" then
     return vim.notify("Task arguments must be an array", vim.log.levels.ERROR)
   end
