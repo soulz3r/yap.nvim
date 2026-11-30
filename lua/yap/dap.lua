@@ -24,6 +24,7 @@ local function configure_adapter(dap, root)
   candidates[#candidates + 1] = "lldb-dap"
   candidates[#candidates + 1] = "codelldb"
   for _, candidate in ipairs(candidates) do
+    if candidate == "lldb" then candidate = "lldb-dap" end
     if candidate == "codelldb" then
       local path = vim.fn.exepath("codelldb")
       if path ~= "" then
