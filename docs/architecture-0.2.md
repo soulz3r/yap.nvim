@@ -46,7 +46,7 @@ A project may opt into a checked-in `.yap/project.json`:
   "standard": "c23",
   "build_system": "cmake",
   "build_directory": "build",
-  "executable": "bin/example",
+  "executable": "build/bin/example",
   "compiler": "clang",
   "debugger": "lldb"
 }
@@ -62,7 +62,7 @@ Tasks are named argv-based commands. A task may define `command`, `args`, `cwd`,
 
 - Unit tests cover argument parsing, project configuration validation/round trips, include formatting, task validation, and build command helpers where separable.
 - Integration tests generate each supported project template and compile it with available toolchains.
-- CI runs headless Neovim tests and Lua formatting checks on Linux.
+- CI runs headless Neovim tests on Linux and Windows, plus full Lua syntax checks.
 - Optional integrations are tested absent to ensure core setup does not require them.
 
 ## Rollout
