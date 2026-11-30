@@ -932,12 +932,15 @@ function M.stop()
 end
 
 function M.run_task(task, path)
-	if type(task) ~= "table" or type(task.command) ~= "string" or vim.trim(task.command) == "" then
+  if type(task) ~= "table" or type(task.command) ~= "string" or vim.trim(task.command) == "" then
 		return vim.notify("Invalid YAP task: a command is required", vim.log.levels.ERROR)
 	end
-	local root = project_root(path)
-	local cwd = root
-	if type(task.cwd) == "string" and task.cwd ~= "" then
+  if task.cwd ~= nil and type(task.cwd) ~= "string" then
+    return vim.notify("Task working directory must be a string", vim.log.levels.ERROR)
+  end
+  local root = project_root(path)
+  local cwd = root
+  if type(task.cwd) == "string" and task.cwd ~= "" then
 		cwd = vim.fs.normalize(vim.fs.joinpath(root, task.cwd))
 		if vim.fn.isdirectory(cwd) ~= 1 or not path_is_within(root, cwd) then
 			return vim.notify("Task working directory must resolve inside the project", vim.log.levels.ERROR)

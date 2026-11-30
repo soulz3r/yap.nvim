@@ -74,7 +74,9 @@ function M.setup(opts)
   for _, ft in ipairs({ "c", "cpp" }) do
     dap.configurations[ft] = dap.configurations[ft] or {}
     local existing = {}
-    for _, item in ipairs(dap.configurations[ft]) do existing[item.name] = true end
+    for _, item in ipairs(dap.configurations[ft]) do
+      if type(item.name) == "string" then existing[item.name] = true end
+    end
     for _, item in ipairs(configs) do if not existing[item.name] then dap.configurations[ft][#dap.configurations[ft]+1] = vim.deepcopy(item) end end
   end
   configured = true

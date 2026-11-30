@@ -46,7 +46,9 @@ function M.setup(opts)
   if not name or not header:match("%.[Hh]$") then return vim.notify("Save a .h header and place cursor on a simple function declaration",vim.log.levels.WARN) end
   local target=header:gsub("%.[Hh]$",".c"); local lines=vim.fn.filereadable(target)==1 and vim.fn.readfile(target) or {'#include "'..vim.fn.fnamemodify(header,":t")..'"',""}
   if table.concat(lines,"\n"):find(name.."%s*%(") then return vim.notify("Definition may already exist",vim.log.levels.WARN) end
-  vim.list_extend(lines,{decl,"{","\t","}",""}); vim.fn.writefile(lines,target); vim.cmd.edit(vim.fn.fnameescape(target))
+  vim.list_extend(lines,{decl,"{","\t","}",""})
+  if vim.fn.writefile(lines,target) ~= 0 then return vim.notify("Could not write C definition to "..target,vim.log.levels.ERROR) end
+  vim.cmd.edit(vim.fn.fnameescape(target))
  end,{desc="Create C definition stub from header"})
  vim.api.nvim_create_user_command("CStructInit",struct_initializer,{desc="Generate designated C struct initializer"})
  vim.api.nvim_create_user_command("CNewModule",function(a)

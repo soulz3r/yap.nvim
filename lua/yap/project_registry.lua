@@ -40,7 +40,8 @@ function M.update(root, fields)
   e.root,e.updated_at=k,os.time(); d[k]=e; return write(d)
 end
 function M.list()
-  local out,d={},read(); if not d then return out end
+  local out,d={},read()
+  if not d then vim.notify("Could not read YAP project registry; check the state file for corruption.", vim.log.levels.ERROR, {title="YAP"}); return out end
   for k,e in pairs(d) do if k~="_ignored" then out[#out+1]=e end end
   table.sort(out,function(a,b) return (a.last_opened or a.updated_at or 0)>(b.last_opened or b.updated_at or 0) end)
   return out

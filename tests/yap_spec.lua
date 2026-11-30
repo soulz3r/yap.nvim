@@ -72,6 +72,18 @@ describe("YAP project configuration", function()
     vim.fn.delete(root, "rf")
   end)
 
+  it("refuses to overwrite malformed project metadata", function()
+    local root = vim.fn.tempname()
+    vim.fn.mkdir(root .. "/.yap", "p")
+    local file = root .. "/.yap/project.json"
+    assert.are.equal(0, vim.fn.writefile({ "{broken" }, file))
+    local before = table.concat(vim.fn.readfile(file), "\n")
+    local ok = config.update(root, { name = "replacement" })
+    assert.is_false(ok)
+    assert.are.equal(before, table.concat(vim.fn.readfile(file), "\n"))
+    vim.fn.delete(root, "rf")
+  end)
+
   it("rejects absolute and parent-relative output paths", function()
     assert.is_false(config.validate({ version = 1, build_directory = "/tmp/out" }))
     assert.is_false(config.validate({ version = 1, executable = "../outside/app" }))
@@ -130,6 +142,26 @@ describe("YAP optional integrations", function()
     local yap = require("yap")
     assert.is_table(yap.dap)
     assert.is_false(yap.dap.setup({ enabled = true }))
+  end)
+
+  it("preserves user-defined C and C++ DAP configurations", function()
+    local old_dap, old_module = package.loaded["dap"], package.loaded["yap.dap"]
+    local old_exepath, old_executable = vim.fn.exepath, vim.fn.executable
+    local fake = { adapters = {}, configurations = {
+      c = { { name = "My C debugger", type = "custom", request = "launch" } },
+      cpp = { { name = "My C++ debugger", type = "custom", request = "launch" } },
+    } }
+    package.loaded["dap"] = fake
+    package.loaded["yap.dap"] = nil
+    vim.fn.exepath = function(name) if name == "lldb-dap" then return "lldb-dap" end return old_exepath(name) end
+    vim.fn.executable = function(name) if name == "lldb-dap" then return 0 end return old_executable(name) end
+    local ok = require("yap.dap").setup({ keymaps = false })
+    assert.is_true(ok)
+    assert.are.equal("My C debugger", fake.configurations.c[1].name)
+    assert.are.equal("My C++ debugger", fake.configurations.cpp[1].name)
+    assert.is_truthy(vim.tbl_contains(vim.tbl_map(function(item) return item.name end, fake.configurations.c), "Launch C/C++ project"))
+    vim.fn.exepath, vim.fn.executable = old_exepath, old_executable
+    package.loaded["dap"], package.loaded["yap.dap"] = old_dap, old_module
   end)
 end)
 
