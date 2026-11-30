@@ -66,6 +66,12 @@ The float uses the plugin-owned `YapFloatNormal`, `YapFloatBorder`, and `YapFloa
 
 ## Keymaps
 
+### Project workflow
+
+| Keymap | Action |
+|---|---|
+| `<leader>pn` | Guided project generator (Bash, CMake, Make; application, library, or both) |
+
 ### Telescope
 
 | Keymap | Action |
@@ -111,13 +117,13 @@ Inside Telescope Projects: `<C-g>/gR` builds and runs, `<C-y>/gB` builds, `<C-e>
 | `<leader>mt` | Run CTest |
 | `<leader>mT` | List CMake targets |
 
-The YAP action palette also includes debugger actions for continue, breakpoints, stepping, and termination.
+The `<leader>pa` action palette includes the guided project generator alongside project build/run/clean actions, C helpers, CMake commands, and debugger actions. Project build/run/clean commands automatically detect shell scripts, CMake, or Makefiles; choosing a specific build script is only relevant to shell-script projects.
  
 ## Build conventions
 
-YAP runs scripts from the project root. Windows priority is `build_all.bat`, then `build.bat`; Unix priority is `build_all.sh`, then `build.sh`. Clean scripts use equivalent `clean_all` / `clean` names.
+YAP runs commands from the project root. Explicit shell build scripts take priority (Windows: `build_all.bat`, then `build.bat`; Unix: `build_all.sh`, then `build.sh`). Without a script, YAP detects `CMakeLists.txt` and configures `build/` on first build, or runs a root `Makefile`. Clean uses the matching clean script, CMake clean target, or Make clean target.
 
-The default executable is `bin/<project-name>` (`.exe` on Windows). If absent, YAP uses the only executable in `bin/`, or lets you select one when multiple are present.
+YAP searches for executables in `bin/`, `build/bin/`, and the CMake build root. It prefers the project-named executable and lets you choose when multiple executables are available.
 
 ## API and state
 
