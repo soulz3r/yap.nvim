@@ -22,13 +22,7 @@ function M.setup(opts)
   vim.api.nvim_create_user_command("CNewProject", function(args) M.c_project.create(args.args) end, { nargs = 1, desc = "Generate a C project from a template" })
 	vim.api.nvim_create_user_command("YapNewProject", M.c_project.prompt, { desc = "Choose a project template and generate a C project" })
 	if config.keymaps ~= false then
-		vim.keymap.set("n", "<leader>pn", function()
-			vim.ui.input({ prompt = "New C project name: " }, function(name)
-				if name and vim.trim(name) ~= "" then
-					vim.cmd("CNewProject " .. vim.fn.fnameescape(vim.trim(name)))
-				end
-			end)
-		end, { desc = "YAP: Generate project" })
+		vim.keymap.set("n", "<leader>pn", M.c_project.prompt, { desc = "YAP: Generate project" })
 	end
 	if config.telescope then require("yap.telescope").setup(config) end
 	return M
