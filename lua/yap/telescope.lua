@@ -308,14 +308,14 @@ function M.setup(opts)
 			{ label = "CMake · Run", run = cmake.run },
 			{ label = "CMake · Clean", run = cmake.clean },
 			{ label = "CMake · Run tests", run = cmake.test },
-\t\t\t{ label = "CMake · List targets", run = cmake.targets },
-\t\t\t{ label = "Debug · Start or continue", run = function() require("dap").continue() end },
-\t\t\t{ label = "Debug · Toggle breakpoint", run = function() require("dap").toggle_breakpoint() end },
-\t\t\t{ label = "Debug · Step over", run = function() require("dap").step_over() end },
-\t\t\t{ label = "Debug · Step into", run = function() require("dap").step_into() end },
-\t\t\t{ label = "Debug · Step out", run = function() require("dap").step_out() end },
-\t\t\t{ label = "Debug · Terminate", run = function() require("dap").terminate() end },
-\t\t}
+			{ label = "CMake · List targets", run = cmake.targets },
+			{ label = "Debug · Start or continue", run = function() require("dap").continue() end },
+			{ label = "Debug · Toggle breakpoint", run = function() require("dap").toggle_breakpoint() end },
+			{ label = "Debug · Step over", run = function() require("dap").step_over() end },
+			{ label = "Debug · Step into", run = function() require("dap").step_into() end },
+			{ label = "Debug · Step out", run = function() require("dap").step_out() end },
+			{ label = "Debug · Terminate", run = function() require("dap").terminate() end },
+		}
 		open_action_picker("YAP Actions", items)
 	end
 
