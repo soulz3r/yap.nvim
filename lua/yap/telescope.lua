@@ -211,7 +211,7 @@ function M.setup(opts)
 		local root, scripts = projects.list_build_scripts(path)
 
 		if #scripts == 0 then
-			vim.notify("No build scripts found in " .. root, vim.log.levels.WARN)
+			vim.notify("No shell build scripts found. Use Project · Build to auto-detect CMake or Make.", vim.log.levels.INFO)
 			return
 		end
 
@@ -296,7 +296,7 @@ function M.setup(opts)
 			{ label = "Project · Build", run = projects.build },
 			{ label = "Project · Clean", run = projects.clean },
 			{ label = "Project · Clean and rebuild", run = projects.rebuild },
-			{ label = "Project · Choose build script", run = open_build_script_picker },
+			{ label = "Project · Choose shell build script", run = open_build_script_picker },
 			{ label = "Project · Select executable", run = open_executable_picker },
 			{ label = "Project · Stop process", run = projects.stop },
 			{ label = "Project · Rerun last executable", run = projects.rerun },
