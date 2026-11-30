@@ -275,7 +275,7 @@ function M.create(name, build_system, project_type)
 end
 
 local function select_option(prompt, options, callback)
-	vim.ui.select(options, { prompt = prompt }, function(choice)
+	vim.ui.select(options, { prompt = prompt, format_item = function(item) return item.label end }, function(choice)
 		if choice then
 			callback(choice)
 		end
