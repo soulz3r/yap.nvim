@@ -2,6 +2,7 @@ local M = {}
 M.config = require("yap.config")
 M.projects = require("yap.projects")
 M.project_registry = require("yap.project_registry")
+M.git = require("yap.git")
 M.project_config = require("yap.project_config")
 M.tasks = require("yap.tasks")
 M.tests = require("yap.tests")
@@ -21,6 +22,8 @@ local defaults = {
 }
 function M.setup(opts)
   local config = vim.tbl_deep_extend("force", defaults, opts or {})
+  M.c_project.projects_dir = config.projects_dir
+  M.git.projects_dir = config.projects_dir
   require("yap.ui").setup(config.highlights)
   M.c.setup()
   M.cmake.setup(vim.tbl_extend("force", config.cmake, { keymaps = config.keymaps }))
@@ -34,8 +37,28 @@ function M.setup(opts)
   vim.api.nvim_create_user_command("CNewProject", function(args) M.c_project.create(args.args) end, {
     nargs = 1, desc = "Generate a C project from a template",
   })
-  vim.api.nvim_create_user_command("YapNewProject", M.c_project.prompt, { desc = "Choose a project template and generate a C project" })
-  if config.keymaps ~= false then vim.keymap.set("n", "<leader>pn", M.c_project.prompt, { desc = "YAP: Generate project" }) end
+  vim.api.nvim_create_user_command("YapNewProject", M.c_project.prompt, { desc = "Choose a destination and generate a C project" })
+  vim.api.nvim_create_user_command("YapClone", M.git.prompt, { desc = "Clone a GitHub repository into a chosen directory" })
+  vim.api.nvim_create_user_command("YapProjectsClear", function()
+    vim.ui.select({ "Cancel", "Clear YAP project list" }, { prompt = "Forget all projects from the YAP picker?" }, function(choice)
+      if choice ~= "Clear YAP project list" then return end
+      if M.project_registry.clear() then
+        vim.notify("Cleared the YAP project list. Project folders were not deleted.", vim.log.levels.INFO, { title = "YAP" })
+      else
+        vim.notify("Could not update the YAP project list.", vim.log.levels.ERROR, { title = "YAP" })
+      end
+    end)
+  end, { desc = "Clear saved YAP project entries without deleting folders" })
+  vim.api.nvim_create_user_command("YapProjectsPrune", function()
+    local ok, count = M.project_registry.prune()
+    vim.notify(ok and ("Removed " .. count .. " stale YAP project entries.") or "Could not prune YAP project entries.",
+      ok and vim.log.levels.INFO or vim.log.levels.ERROR, { title = "YAP" })
+  end, { desc = "Remove missing projects from the YAP registry" })
+  if config.keymaps ~= false then
+    vim.keymap.set("n", "<leader>pn", M.c_project.prompt, { desc = "YAP: Generate project" })
+    vim.keymap.set("n", "<leader>pg", M.git.prompt, { desc = "YAP: Clone GitHub repository" })
+    vim.keymap.set("n", "<leader>pD", "<cmd>YapProjectsClear<cr>", { desc = "YAP: Clear project list" })
+  end
   if config.telescope then require("yap.telescope").setup(config) end
   return M
 end

@@ -205,3 +205,52 @@ describe("YAP project root detection", function()
     vim.fn.delete(root, "rf")
   end)
 end)
+
+
+describe("YAP project registry management", function()
+  local registry
+  before_each(function()
+    package.loaded["yap.project_registry"] = nil
+    registry = require("yap.project_registry")
+  end)
+
+  it("forgets a project without deleting its directory and can restore it", function()
+    local root = vim.fn.tempname()
+    vim.fn.mkdir(root, "p")
+    assert.is_true(registry.touch(root))
+    assert.is_truthy(registry.get(root))
+    assert.is_true(registry.remove(root))
+    assert.is_nil(registry.get(root))
+    assert.is_true(registry.is_ignored(root))
+    assert.are.equal(1, vim.fn.isdirectory(root))
+    assert.is_true(registry.touch(root))
+    assert.is_false(registry.is_ignored(root))
+    vim.fn.delete(root, "rf")
+    registry.prune()
+  end)
+end)
+
+describe("YAP GitHub clone URL parsing", function()
+  local git
+  before_each(function()
+    package.loaded["yap.git"] = nil
+    git = require("yap.git")
+  end)
+
+  it("accepts owner/repo shorthand and canonical HTTPS and SSH URLs", function()
+    local url, name = git.parse_github_url("neovim/neovim")
+    assert.are.equal("https://github.com/neovim/neovim.git", url)
+    assert.are.equal("neovim", name)
+    url, name = git.parse_github_url("https://github.com/neovim/neovim.git")
+    assert.are.equal("https://github.com/neovim/neovim.git", url)
+    assert.are.equal("neovim", name)
+    url, name = git.parse_github_url("git@github.com:neovim/neovim.git")
+    assert.are.equal("git@github.com:neovim/neovim.git", url)
+    assert.are.equal("neovim", name)
+  end)
+
+  it("rejects non-GitHub URLs and nested repository paths", function()
+    assert.is_nil(git.parse_github_url("https://example.com/a/b"))
+    assert.is_nil(git.parse_github_url("https://github.com/a/b/tree/main"))
+  end)
+end)

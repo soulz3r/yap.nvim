@@ -14,7 +14,9 @@ A small Neovim toolkit for C/C++ project workflows. YAP handles project detectio
 - Show ANSI-colored process output in a floating window.
 - Parse common GCC/Clang and MSVC diagnostics into the quickfix list.
 - C/C++ helpers for switching source/header files, inserting includes, viewing project metadata, extracting definition stubs, generating struct initializers and C modules.
-- Guided C23 project generator with Bash, CMake, and Make templates, plus application-only or application + engine/testbed layouts (`:YapNewProject`).
+- Guided C23 project generator with Bash, CMake, and Make templates, destination-directory selection, and application-only or application + engine/testbed layouts (`:YapNewProject`).
+- Project-list management: forget one project, clear the saved list, or prune missing project folders without deleting project files.
+- Clone GitHub repositories from `owner/repo`, HTTPS, or SSH URLs into a chosen parent directory (`:YapClone`).
 - Include deduplication and directory-based local include grouping, with automatic formatting before save.
 - CMake configure/build/run/clean, target listing and CTest integration (`:YapCMake*`).
 - clangd configuration and LLDB DAP with CodeLLDB fallback.
@@ -76,6 +78,10 @@ YAP reads optional project metadata from `.yap/project.json`. The C23 generator 
 The build system and build directory guide project detection; missing metadata falls back to automatic detection. Custom tasks use an executable plus an argument array, never shell-evaluated command strings. Task working directories must stay inside the project.
 
 - `:YapTasks` or `<leader>pt`: open built-in and project-defined tasks.
+- `:YapClone` or `<leader>pg`: clone a GitHub repository into a selected directory.
+- `:YapProjectsClear` or `<leader>pD`: clear the YAP project list; project folders remain untouched.
+- `:YapProjectsPrune`: remove registry entries for folders that no longer exist.
+- In `<leader>pp`, press `gF` (or `<C-f>` in insert mode) to forget the selected project from YAP without deleting it.
 - `:YapDebug` or `<leader>pd`: build the current project, then launch nvim-dap (when installed).
 - `:YapTask format`: run a named custom task.
 - `:YapTests`: discover and select CTest or Meson tests.
@@ -106,7 +112,9 @@ The float uses the plugin-owned `YapFloatNormal`, `YapFloatBorder`, and `YapFloa
 
 | Keymap | Action |
 |---|---|
-| `<leader>pn` | Guided project generator (Bash, CMake, Make; application-only or application + engine/testbed) |
+| `<leader>pn` | Guided project generator with destination picker (Bash, CMake, Make; application-only or application + engine/testbed) |
+| `<leader>pg` | Clone a GitHub repository into a selected directory |
+| `<leader>pD` | Clear the YAP project list without deleting project folders |
 
 ### Telescope
 

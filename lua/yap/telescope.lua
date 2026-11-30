@@ -292,6 +292,9 @@ function M.setup(opts)
 		local cmake = require("yap.cmake")
 		local items = {
 			{ label = "Projects · Open project picker", run = open_project_picker },
+			{ label = "Projects · Clone GitHub repository", run = function() require("yap.git").prompt() end },
+			{ label = "Projects · Clear saved project list", run = function() vim.cmd("YapProjectsClear") end },
+			{ label = "Projects · Prune missing projects", run = function() vim.cmd("YapProjectsPrune") end },
 			{ label = "Project · Build and run", run = open_project_run_picker },
 			{ label = "Project · Build", run = projects.build },
 			{ label = "Project · Clean", run = projects.clean },
@@ -380,8 +383,9 @@ function M.setup(opts)
 				return
 			end
 			path = vim.fs.normalize(vim.fn.fnamemodify(path, ":p"))
-			if seen[path] then return end
+			if seen[path] or registry.is_ignored(path) then return end
 			seen[path] = true
+			registry.update(path, {})
 			found[#found + 1] = path
 		end
 
@@ -440,6 +444,20 @@ function M.setup(opts)
 				actions.select_default:replace(function()
 					with_project(prompt_bufnr, function() end)
 				end)
+				local function forget_selected()
+					local entry = action_state.get_selected_entry()
+					if not entry or type(entry.value) ~= "string" then return end
+					local path = entry.value
+					actions.close(prompt_bufnr)
+					if registry.remove(path) then
+						vim.notify("Forgot " .. path .. " (files kept).", vim.log.levels.INFO, { title = "YAP Projects" })
+						vim.schedule(open_project_picker)
+					else
+						vim.notify("Could not update the YAP project list.", vim.log.levels.ERROR)
+					end
+				end
+				vim.keymap.set("i", "<C-f>", forget_selected, { buffer = prompt_bufnr, silent = true, desc = "Forget selected project" })
+				vim.keymap.set("n", "gF", forget_selected, { buffer = prompt_bufnr, silent = true, desc = "Forget selected project" })
 				return true
 			end,
 		}):find()
@@ -458,6 +476,11 @@ function M.setup(opts)
 				{ label = "Clean", run = function() projects.clean(path) end },
 				{ label = "Clean and rebuild", run = function() projects.rebuild(path) end },
 				{ label = "Choose shell build script", run = function() open_build_script_picker(path) end },
+				{ label = "Forget project from YAP list", run = function()
+					if registry.remove(path) then
+						vim.notify("Forgot " .. path .. " (files kept).", vim.log.levels.INFO, { title = "YAP Projects" })
+					end
+				end },
 			}
 			open_action_picker("Project actions · " .. vim.fn.fnamemodify(path, ":t") .. " · " .. summary, actions_list)
 		end)
