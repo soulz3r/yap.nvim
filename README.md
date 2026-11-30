@@ -78,7 +78,6 @@ The float uses the plugin-owned `YapFloatNormal`, `YapFloatBorder`, and `YapFloa
 |---|---|
 | `<leader>pa` | Open the YAP action palette for project, C/C++, CMake, and debugger actions |
 | `<leader>pp` | Open the project picker |
-| `<leader>pn` | Choose a build system and project layout, then generate a C project |
 | `<leader>pr` | Build and run the current project |
 | `<leader>pb` | Build the current project |
 | `<leader>pc` | Clean the current project |
