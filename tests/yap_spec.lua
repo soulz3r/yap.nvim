@@ -249,6 +249,20 @@ describe("YAP core keymaps", function()
     assert.is_truthy(commands.YapProjects)
   end)
 
+  it("registers the project-add command and keymap", function()
+    local actions = require("yap.actions")
+    local old_set, old_command = vim.keymap.set, vim.api.nvim_create_user_command
+    local maps, commands = {}, {}
+    vim.keymap.set = function(_, lhs, rhs, opts) maps[lhs] = { rhs = rhs, opts = opts } end
+    vim.api.nvim_create_user_command = function(name, callback, opts) commands[name] = { callback = callback, opts = opts } end
+    actions.setup({ keymaps = true, projects_dir = "/tmp" })
+    vim.keymap.set, vim.api.nvim_create_user_command = old_set, old_command
+    assert.is_truthy(maps["<leader>pA"])
+    assert.is_truthy(commands.YapProjectsAdd)
+    assert.are.equal("?", commands.YapProjectsAdd.opts.nargs)
+    assert.are.equal("dir", commands.YapProjectsAdd.opts.complete)
+  end)
+
   it("respects keymaps=false while retaining user commands", function()
     local actions = require("yap.actions")
     local old_set, old_command = vim.keymap.set, vim.api.nvim_create_user_command
@@ -277,11 +291,63 @@ describe("YAP project root detection", function()
 end)
 
 
+describe("YAP build-system detection", function()
+  it("distinguishes ordinary folders from buildable projects", function()
+    local root = vim.fn.tempname()
+    vim.fn.mkdir(root, "p")
+    assert.is_nil(require("yap.projects").detect_build_system(root))
+    assert.are.equal(0, vim.fn.writefile({ "all:" }, root .. "/Makefile"))
+    assert.are.equal("make", require("yap.projects").detect_build_system(root))
+    vim.fn.delete(root, "rf")
+  end)
+
+  it("recognizes Meson roots from nested directories", function()
+    local root = vim.fn.tempname()
+    local nested = root .. "/src/nested"
+    vim.fn.mkdir(nested, "p")
+    assert.are.equal(0, vim.fn.writefile({ "project('sample', 'c')" }, root .. "/meson.build"))
+    assert.are.equal(vim.fs.normalize(root), vim.fs.normalize(require("yap.projects").get_root(nested)))
+    vim.fn.delete(root, "rf")
+  end)
+
+  it("respects an explicit project build-system preference", function()
+    local root = vim.fn.tempname()
+    vim.fn.mkdir(root, "p")
+    assert.are.equal(0, vim.fn.writefile({ "cmake_minimum_required(VERSION 3.21)" }, root .. "/CMakeLists.txt"))
+    assert.are.equal(1, vim.fn.mkdir(root .. "/.yap", "p"))
+    assert.are.equal(0, vim.fn.writefile({ '{"version":1,"build_system":"make"}' }, root .. "/.yap/project.json"))
+    assert.is_nil(require("yap.projects").detect_build_system(root))
+    vim.fn.delete(root, "rf")
+  end)
+end)
+
 describe("YAP project registry management", function()
   local registry
   before_each(function()
     package.loaded["yap.project_registry"] = nil
     registry = require("yap.project_registry")
+  end)
+
+  it("adds arbitrary directories and clears their ignored state", function()
+    local root = vim.fn.tempname()
+    vim.fn.mkdir(root, "p")
+    assert.is_true(registry.remove(root))
+    assert.is_true(registry.is_ignored(root))
+    local ok, registered = registry.add(root)
+    assert.is_true(ok)
+    local expected = vim.fs.normalize(root)
+    if vim.fn.has("win32") == 1 then expected = expected:lower() end
+    assert.are.equal(expected, registered)
+    assert.is_truthy(registry.get(root))
+    assert.is_false(registry.is_ignored(root))
+    vim.fn.delete(root, "rf")
+    registry.prune()
+  end)
+
+  it("rejects missing directories when adding a project", function()
+    local ok, err = registry.add(vim.fn.tempname() .. "/missing")
+    assert.is_false(ok)
+    assert.is_truthy(err)
   end)
 
   it("forgets a project without deleting its directory and can restore it", function()

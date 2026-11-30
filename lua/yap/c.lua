@@ -1,20 +1,9 @@
 local M = {}
 local configured = false
 
-local root_markers = {
-	".git",
-	"compile_commands.json",
-	"compile_flags.txt",
-	"CMakeLists.txt",
-	"Makefile",
-	"build.sh",
-	"build.bat",
-}
-
 local function root()
 	local file = vim.api.nvim_buf_get_name(0)
-	local directory = file ~= "" and vim.fs.dirname(file) or vim.fn.getcwd()
-	return vim.fs.root(directory, root_markers) or vim.fn.getcwd()
+	return require("yap.projects").get_root(file ~= "" and file or vim.fn.getcwd())
 end
 
 local function change_to_file_directory()

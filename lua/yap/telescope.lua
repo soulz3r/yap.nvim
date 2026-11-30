@@ -292,6 +292,19 @@ function M.setup(opts)
 		local cmake = require("yap.cmake")
 		local items = {
 			{ label = "Projects · Open project picker", run = open_project_picker },
+			{ label = "Projects · Add current directory", run = function()
+				local ok, path = registry.add(vim.fn.getcwd())
+				if ok then vim.notify("Added project: " .. path, vim.log.levels.INFO, { title = "YAP Projects" })
+				else vim.notify(path, vim.log.levels.ERROR, { title = "YAP Projects" }) end
+			end },
+			{ label = "Projects · Add directory...", run = function()
+				vim.ui.input({ prompt = "Project directory: ", default = vim.fn.getcwd() .. "/", completion = "dir" }, function(value)
+					if not value or vim.trim(value) == "" then return end
+					local ok, path = registry.add(value)
+					if ok then vim.notify("Added project: " .. path, vim.log.levels.INFO, { title = "YAP Projects" })
+					else vim.notify(path, vim.log.levels.ERROR, { title = "YAP Projects" }) end
+				end)
+			end },
 			{ label = "Projects · Clone GitHub repository", run = function() require("yap.git").prompt() end },
 			{ label = "Projects · Clear saved project list", run = function() vim.cmd("YapProjectsClear") end },
 			{ label = "Projects · Prune missing projects", run = function() vim.cmd("YapProjectsPrune") end },
@@ -385,7 +398,6 @@ function M.setup(opts)
 			path = vim.fs.normalize(vim.fn.fnamemodify(path, ":p"))
 			if seen[path] or registry.is_ignored(path) then return end
 			seen[path] = true
-			registry.update(path, {})
 			found[#found + 1] = path
 		end
 
@@ -418,18 +430,19 @@ function M.setup(opts)
 		return found
 	end
 
+	local show_project_actions
+
 	local function open_project_picker()
 		local directories = project_directories()
-		if #directories == 0 then
-			vim.notify("No projects found. Generate one with <leader>pn.", vim.log.levels.INFO, { title = "YAP Projects" })
-			return
-		end
-
+		table.insert(directories, 1, { yap_add_directory = true })
 		pickers.new(themes.get_dropdown({}), {
 			prompt_title = "YAP Projects",
 			finder = finders.new_table({
 				results = directories,
 				entry_maker = function(path)
+					if type(path) == "table" and path.yap_add_directory then
+						return { value = path, ordinal = "+ Add directory...", display = "+ Add directory..." }
+					end
 					local name = vim.fn.fnamemodify(path, ":t")
 					return {
 						value = path,
@@ -442,7 +455,21 @@ function M.setup(opts)
 			previewer = false,
 			attach_mappings = function(prompt_bufnr)
 				actions.select_default:replace(function()
-					with_project(prompt_bufnr, function() end)
+					local selected = action_state.get_selected_entry()
+					if not selected then return end
+					if type(selected.value) == "table" and selected.value.yap_add_directory then
+						actions.close(prompt_bufnr)
+						vim.ui.input({ prompt = "Project directory: ", default = vim.fn.getcwd() .. "/", completion = "dir" }, function(value)
+							if not value or vim.trim(value) == "" then return end
+							local ok, path = registry.add(value)
+							if not ok then return vim.notify(path, vim.log.levels.ERROR, { title = "YAP Projects" }) end
+							vim.cmd.cd(vim.fn.fnameescape(path))
+							vim.notify("Added project: " .. path, vim.log.levels.INFO, { title = "YAP Projects" })
+							vim.schedule(function() show_project_actions(path) end)
+						end)
+						return
+					end
+					with_project(prompt_bufnr, function(path) show_project_actions(path) end)
 				end)
 				local function forget_selected()
 					local entry = action_state.get_selected_entry()
@@ -463,27 +490,51 @@ function M.setup(opts)
 		}):find()
 	end
 
-	local function open_project_actions(prompt_bufnr)
-		with_project(prompt_bufnr, function(path)
-			local metadata = registry.get(path) or {}
-			local summary = metadata.last_executable
-				and ("Last executable: " .. vim.fn.fnamemodify(metadata.last_executable, ":t"))
-				or "No executable recorded yet"
-			local actions_list = {
+	show_project_actions = function(path)
+		local metadata = registry.get(path) or {}
+		local summary = metadata.last_executable
+			and ("Last executable: " .. vim.fn.fnamemodify(metadata.last_executable, ":t"))
+			or "No executable recorded yet"
+		local actions_list = {}
+		if projects.detect_build_system(path) then
+			vim.list_extend(actions_list, {
 				{ label = "Build and run", run = function() open_project_run_picker(path) end },
 				{ label = "Build only", run = function() projects.build(path) end },
 				{ label = "Run executable", run = function() open_executable_picker(path) end },
 				{ label = "Clean", run = function() projects.clean(path) end },
 				{ label = "Clean and rebuild", run = function() projects.rebuild(path) end },
-				{ label = "Choose shell build script", run = function() open_build_script_picker(path) end },
-				{ label = "Forget project from YAP list", run = function()
-					if registry.remove(path) then
-						vim.notify("Forgot " .. path .. " (files kept).", vim.log.levels.INFO, { title = "YAP Projects" })
-					end
-				end },
-			}
-			open_action_picker("Project actions · " .. vim.fn.fnamemodify(path, ":t") .. " · " .. summary, actions_list)
-		end)
+			})
+			if projects.detect_build_system(path) == "shell" then
+				actions_list[#actions_list + 1] = { label = "Choose shell build script", run = function() open_build_script_picker(path) end }
+			end
+			local build_system = projects.detect_build_system(path)
+			if build_system == "cmake" or build_system == "meson" then
+				actions_list[#actions_list + 1] = { label = "Run tests", run = function() require("yap.tests").open(path) end }
+			end
+			if pcall(require, "dap") then
+				actions_list[#actions_list + 1] = { label = "Build and debug", run = function() require("yap.dap").launch() end }
+			end
+		end
+		local config = require("yap.project_config").load(path)
+		if config and config.tasks and next(config.tasks) then
+			actions_list[#actions_list + 1] = { label = "Run project tasks", run = function() require("yap.tasks").open(path) end }
+		end
+		actions_list[#actions_list + 1] = { label = "Open project directory", run = function() vim.cmd("edit " .. vim.fn.fnameescape(path)) end }
+		actions_list[#actions_list + 1] = { label = "Show project information", run = function()
+			require("yap.ui").open_text({
+				"PROJECT", string.rep("─", 48), "Root: " .. path,
+				"Build system: " .. (projects.detect_build_system(path) or "Not detected"),
+				"Last executable: " .. (metadata.last_executable or "Not recorded"),
+			}, " YAP Project ")
+		end }
+		actions_list[#actions_list + 1] = { label = "Forget project from YAP list", run = function()
+			if registry.remove(path) then vim.notify("Forgot " .. path .. " (files kept).", vim.log.levels.INFO, { title = "YAP Projects" }) end
+		end }
+		open_action_picker("Project actions · " .. vim.fn.fnamemodify(path, ":t") .. " · " .. summary, actions_list)
+	end
+
+	local function open_project_actions(prompt_bufnr)
+		with_project(prompt_bufnr, show_project_actions)
 	end
 
 	telescope.setup({
