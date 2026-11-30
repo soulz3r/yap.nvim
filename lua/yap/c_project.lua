@@ -72,7 +72,7 @@ local function engine_testbed_files(name)
 			"int testbed_run(void);", "", "#endif /* TESTBED_H */",
 		}),
 		["testbed/src/main.c"] = join({
-			'#include "' .. name .. '.h"', '#include "testbed.h"', "",
+			'#include "testbed.h"', "",
 			"int main(void)", "{", "	return testbed_run();", "}",
 		}),
 		["testbed/src/testbed.c"] = join({
@@ -88,14 +88,15 @@ local function add_build_files(files, name, build_system, engine)
 		local script = {
 			"#!/usr/bin/env bash", "set -euo pipefail",
 			'ROOT="$(cd "$(dirname "$0")" && pwd)"',
-			'cd "$ROOT"', "CC=clang",
-			'CFLAGS="-std=c23 -g -O0 -Wall -Wextra -Wpedantic"',
+			'cd "$ROOT"', 'CC="${CC:-clang}"',
+			'CFLAGS="${CFLAGS:--std=c23 -g -O0 -Wall -Wextra -Wpedantic}"',
+			'AR="${AR:-ar}"',
 			"mkdir -p build bin",
 		}
 		if engine then
 			vim.list_extend(script, {
 				'$CC $CFLAGS -Iengine/include -c engine/src/' .. name .. '.c -o build/' .. name .. '.o',
-				'ar rcs build/lib' .. name .. '_engine.a build/' .. name .. '.o',
+				'$AR rcs build/lib' .. name .. '_engine.a build/' .. name .. '.o',
 				'$CC $CFLAGS -Iengine/include -Itestbed/include testbed/src/main.c testbed/src/testbed.c build/lib' .. name .. '_engine.a -o bin/' .. name .. '_testbed',
 			})
 		else
@@ -111,7 +112,7 @@ local function add_build_files(files, name, build_system, engine)
 		})
 	elseif build_system == "make" then
 		local makefile = {
-			"CC ?= clang", "AR ?= ar",
+			"CC = clang", "AR = ar",
 			"CFLAGS ?= -std=c23 -g -O0 -Wall -Wextra -Wpedantic", "",
 		}
 		if engine then
@@ -125,7 +126,7 @@ local function add_build_files(files, name, build_system, engine)
 				"	$(CC) $(CFLAGS) -Iengine/include -c $< -o $@", "",
 				"$(ENGINE_LIBRARY): $(ENGINE_OBJECT)",
 				"	$(AR) rcs $@ $<", "",
-				"$(TARGET): testbed/src/main.c testbed/src/testbed.c $(ENGINE_LIBRARY)",
+				"$(TARGET): testbed/src/main.c testbed/src/testbed.c testbed/include/testbed.h engine/include/" .. name .. ".h $(ENGINE_LIBRARY)",
 				"	mkdir -p bin",
 				"	$(CC) $(CFLAGS) -Iengine/include -Itestbed/include testbed/src/main.c testbed/src/testbed.c $(ENGINE_LIBRARY) -o $@", "",
 				"clean:", "	rm -rf build bin",
