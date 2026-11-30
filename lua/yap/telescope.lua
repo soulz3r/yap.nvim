@@ -247,6 +247,74 @@ function M.setup(opts)
 		}):find()
 	end
 
+	local function open_action_picker(title, items)
+		pickers.new(themes.get_dropdown({}), {
+			prompt_title = title,
+			finder = finders.new_table({
+				results = items,
+				entry_maker = function(item)
+					return {
+						value = item,
+						display = item.label,
+						ordinal = item.label,
+					}
+				end,
+			}),
+			sorter = conf.generic_sorter({}),
+			previewer = false,
+			attach_mappings = function(prompt_bufnr)
+				actions.select_default:replace(function()
+					local entry = action_state.get_selected_entry()
+					if not entry then return end
+					actions.close(prompt_bufnr)
+					vim.schedule(entry.value.run)
+				end)
+				return true
+			end,
+		}):find()
+	end
+
+	local function prompt_command(command, prompt)
+		vim.ui.input({ prompt = prompt }, function(value)
+			if value and vim.trim(value) ~= "" then
+				vim.cmd(command .. " " .. vim.fn.fnameescape(vim.trim(value)))
+			end
+		end)
+	end
+
+	local function open_yap_actions()
+		local c = require("yap.c")
+		local cmake = require("yap.cmake")
+		local projects_dir = require("yap.projects")
+		local items = {
+			{ label = "Projects · Open project picker", run = function() telescope.extensions.project.project() end },
+			{ label = "Project · Build and run", run = open_project_run_picker },
+			{ label = "Project · Build", run = projects.build },
+			{ label = "Project · Clean", run = projects.clean },
+			{ label = "Project · Clean and rebuild", run = projects.rebuild },
+			{ label = "Project · Choose build script", run = open_build_script_picker },
+			{ label = "Project · Select executable", run = open_executable_picker },
+			{ label = "Project · Stop process", run = projects.stop },
+			{ label = "Project · Rerun last executable", run = projects.rerun },
+			{ label = "C · Generate new project", run = function() prompt_command("CNewProject", "New C project name: ") end },
+			{ label = "C · Create module", run = function() prompt_command("CNewModule", "New module name: ") end },
+			{ label = "C · Switch source/header", run = function() vim.cmd("CSwitchHeader") end },
+			{ label = "C · Insert include", run = function() vim.cmd("YapInsertInclude") end },
+			{ label = "C · Project information", run = function() vim.cmd("CProjectInfo") end },
+			{ label = "C · Extract function definition", run = function() vim.cmd("CExtractDefinition") end },
+			{ label = "C · Generate struct initializer", run = function() vim.cmd("CStructInit") end },
+			{ label = "C · Format buffer", run = function() vim.cmd("CFormat") end },
+			{ label = "C · Format includes", run = function() vim.cmd("CIncludeFormat") end },
+			{ label = "CMake · Configure", run = cmake.configure },
+			{ label = "CMake · Build", run = cmake.build },
+			{ label = "CMake · Run", run = cmake.run },
+			{ label = "CMake · Clean", run = cmake.clean },
+			{ label = "CMake · Run tests", run = cmake.test },
+			{ label = "CMake · List targets", run = cmake.targets },
+		}
+		open_action_picker("YAP Actions", items)
+	end
+
 	local function with_project(prompt_bufnr, callback)
 		local entry = action_state.get_selected_entry()
 
@@ -290,25 +358,19 @@ function M.setup(opts)
 
 	local function open_project_actions(prompt_bufnr)
 		with_project(prompt_bufnr, function(path)
-			local actions_list = {
-				{ label = "Build and run", run = open_project_run_picker },
-				{ label = "Build only", run = projects.build },
-				{ label = "Run executable", run = open_executable_picker },
-				{ label = "Clean", run = projects.clean },
-				{ label = "Clean and rebuild", run = projects.rebuild },
-				{ label = "Choose build script", run = open_build_script_picker },
-			}
 			local metadata = registry.get(path) or {}
 			local summary = metadata.last_executable
 				and ("Last executable: " .. vim.fn.fnamemodify(metadata.last_executable, ":t"))
 				or "No executable recorded yet"
-
-			vim.ui.select(actions_list, {
-				prompt = "Project actions · " .. vim.fn.fnamemodify(path, ":t") .. " · " .. summary,
-				format_item = function(item) return item.label end,
-			}, function(choice)
-				if choice then choice.run(path) end
-			end)
+			local actions_list = {
+				{ label = "Build and run", run = function() open_project_run_picker(path) end },
+				{ label = "Build only", run = function() projects.build(path) end },
+				{ label = "Run executable", run = function() open_executable_picker(path) end },
+				{ label = "Clean", run = function() projects.clean(path) end },
+				{ label = "Clean and rebuild", run = function() projects.rebuild(path) end },
+				{ label = "Choose build script", run = function() open_build_script_picker(path) end },
+			}
+			open_action_picker("Project actions · " .. vim.fn.fnamemodify(path, ":t") .. " · " .. summary, actions_list)
 		end)
 	end
 
@@ -392,7 +454,10 @@ function M.setup(opts)
 		end,
 	})
 
+	vim.api.nvim_create_user_command("YapActions", open_yap_actions, { desc = "Browse YAP project and C/C++ actions" })
+
 	if opts.keymaps ~= false then
+		vim.keymap.set("n", "<leader>pa", open_yap_actions, map_opts("YAP actions"))
 		vim.keymap.set("n", "<leader>pp", function()
 			telescope.extensions.project.project()
 		end, map_opts("Projects"))
