@@ -1,4 +1,5 @@
 local M={}
+local configured = false
 local function ancestor(buf,wanted)
  local n=vim.treesitter.get_node({bufnr=buf}); while n do if n:type()==wanted then return n end; n=n:parent() end
 end
@@ -32,7 +33,10 @@ local function struct_initializer()
  vim.api.nvim_buf_set_lines(buf,row,row,false,output)
 end
 
-function M.setup()
+function M.setup(opts)
+ opts = opts or {}
+ if configured then return M end
+ configured = true
  vim.api.nvim_create_user_command("CExtractDefinition",function()
   local b=vim.api.nvim_get_current_buf(); local n=ancestor(b,"declaration")
   if vim.bo[b].filetype~="c" or not n or not contains(n,"function_declarator") then return vim.notify("Cursor must be on a C function declaration",vim.log.levels.WARN) end
@@ -46,23 +50,29 @@ function M.setup()
  end,{desc="Create C definition stub from header"})
  vim.api.nvim_create_user_command("CStructInit",struct_initializer,{desc="Generate designated C struct initializer"})
  vim.api.nvim_create_user_command("CNewModule",function(a)
-  local name=a.args; if not name:match("^[%w_%-]+$") then return vim.notify("Usage: :CNewModule name",vim.log.levels.ERROR) end
+  local name=a.args; if not name:match("^[%a_][%w_]*$") then return vim.notify("Module name must be a valid C identifier",vim.log.levels.ERROR) end
   local root=require("yap.projects").get_root()
   local config=require("yap.project_config").load(root) or {}
   local base=config.project_type=="engine_testbed" and "engine" or ""
   local include_dir=base~="" and (base.."/include") or "include"
   local source_dir=base~="" and (base.."/src") or "src"
-  vim.fn.mkdir(root.."/"..include_dir,"p"); vim.fn.mkdir(root.."/"..source_dir,"p")
-  local guard=name:upper():gsub("[^%w]","_").."_H"
+  local guard=name:upper().."_H"
   local h=root.."/"..include_dir.."/"..name..".h"; local c=root.."/"..source_dir.."/"..name..".c"
   if vim.fn.filereadable(h)==1 or vim.fn.filereadable(c)==1 then return vim.notify("Module already exists",vim.log.levels.WARN) end
-  vim.fn.writefile({"#ifndef "..guard,"#define "..guard,"","#endif /* "..guard.." */"},h)
-  vim.fn.writefile({'#include "'..name..'.h"',""},c); vim.cmd.edit(vim.fn.fnameescape(c))
+  vim.fn.mkdir(root.."/"..include_dir,"p"); vim.fn.mkdir(root.."/"..source_dir,"p")
+  local header_ok = vim.fn.writefile({"#ifndef "..guard,"#define "..guard,"","#endif /* "..guard.." */"},h)==0
+  local source_ok = header_ok and vim.fn.writefile({'#include "'..name..'.h"',""},c)==0
+  if not source_ok then
+    vim.fn.delete(h); vim.fn.delete(c)
+    return vim.notify("Could not write C module files",vim.log.levels.ERROR)
+  end
+  vim.cmd.edit(vim.fn.fnameescape(c))
  end,{nargs=1,desc="Create C header/source module"})
  vim.api.nvim_create_user_command("CFormat",function()
   local exe=vim.fn.exepath("clang-format"); if exe=="" then return vim.notify("clang-format is not installed",vim.log.levels.ERROR) end
-  vim.cmd("silent %!"..vim.fn.fnameescape(exe))
+  vim.cmd("silent %!"..vim.fn.shellescape(exe))
  end,{desc="Format C/C++ buffer"})
+ if opts.keymaps ~= false then
  vim.keymap.set("n","<leader>ce",function() vim.cmd("CExtractDefinition") end,{desc="C: Extract function definition"})
  vim.keymap.set("n","<leader>cs",function() vim.cmd("CStructInit") end,{desc="C: Generate struct initializer"})
  vim.keymap.set("n","<leader>cn",function()
@@ -72,5 +82,6 @@ function M.setup()
  end,{desc="C: Create module"})
  vim.keymap.set("n","<leader>cF",function() vim.cmd("CFormat") end,{desc="C: Format buffer"})
  vim.keymap.set("n","<leader>cI",function() vim.cmd("CIncludeFormat") end,{desc="C: Format includes"})
+ end
 end
 return M
