@@ -1,27 +1,19 @@
 local M = {}
 
-local function make_files(name, build_system, project_type)
-	local symbol = name:gsub("[^%w_]", "_")
-	local guard = name:upper():gsub("[^%w]", "_") .. "_H"
-	local header = name .. ".h"
-	local has_library = project_type ~= "application"
-	local has_app = project_type ~= "library"
-	local files = {
-		[".clang-format"] = table.concat({
-			"BasedOnStyle: WebKit",
-			"IndentWidth: 8",
-			"TabWidth: 8",
-			"AccessModifierOffset: -8",
-			"UseTab: ForIndentation",
-			"BreakBeforeBraces: Attach",
-			"SortIncludes: false",
-			"IncludeBlocks: Preserve",
-			"AlignAfterOpenBracket: DontAlign",
-			"",
-		}, "\n"),
-		[".clang-tidy"] = table.concat({
-			"Checks: '-*,readability-identifier-naming'",
-			"",
+local function join(items)
+	return table.concat(items, "\n") .. "\n"
+end
+
+local function common_files()
+	return {
+		[".clang-format"] = join({
+			"BasedOnStyle: WebKit", "IndentWidth: 8", "TabWidth: 8",
+			"AccessModifierOffset: -8", "UseTab: ForIndentation",
+			"BreakBeforeBraces: Attach", "SortIncludes: false",
+			"IncludeBlocks: Preserve", "AlignAfterOpenBracket: DontAlign",
+		}),
+		[".clang-tidy"] = join({
+			"Checks: '-*,readability-identifier-naming'", "",
 			"CheckOptions:",
 			"  - key: readability-identifier-naming.FunctionCase",
 			"    value: lower_case",
@@ -29,210 +21,205 @@ local function make_files(name, build_system, project_type)
 			"    value: lower_case",
 			"  - key: readability-identifier-naming.GlobalConstantCase",
 			"    value: UPPER_CASE",
-			"",
-		}, "\n"),
-		["compile_flags.txt"] = table.concat({
-			"-std=c23", "-g", "-O0", "-Wall", "-Wextra", "-Wpedantic",
-			"-Iinclude", "-Isrc", "",
-		}, "\n"),
-		[".gitignore"] = table.concat({
-			"build/", "bin/", "cmake-build-*/", "CMakeFiles/", "CMakeCache.txt",
-			"cmake_install.cmake", "compile_commands.json", "",
-		}, "\n"),
+		}),
+		[".gitignore"] = join({
+			"build/", "bin/", "cmake-build-*/", "CMakeFiles/",
+			"CMakeCache.txt", "cmake_install.cmake", "compile_commands.json",
+			"*.o", "*.a",
+		}),
 	}
-	if has_library then
-		files["include/" .. header] = table.concat({
+end
+
+local function app_files(name)
+	local symbol = name:gsub("[^%w_]", "_")
+	local guard = name:upper():gsub("[^%w]", "_") .. "_H"
+	return {
+		["include/" .. name .. ".h"] = join({
 			"#ifndef " .. guard, "#define " .. guard, "",
 			"int " .. symbol .. "_run(void);", "",
-			"#endif /* " .. guard .. " */", "",
-		}, "\n")
-		files["src/" .. name .. ".c"] = table.concat({
-			'#include "' .. header .. '"', "", "#include <stdio.h>", "",
+			"#endif /* " .. guard .. " */",
+		}),
+		["src/" .. name .. ".c"] = join({
+			'#include "' .. name .. '.h"', "", "#include <stdio.h>", "",
 			"int " .. symbol .. "_run(void)", "{",
-			'    puts("Hello from ' .. name .. '!");',
-			"    return 0;", "}", "",
-		}, "\n")
-	end
-	if has_app then
-		if has_library then
-			files["src/main.c"] = table.concat({
-				'#include "' .. header .. '"', "",
-				"int main(void)", "{",
-				"    return " .. symbol .. "_run();", "}", "",
-			}, "\n")
-		else
-			files["src/main.c"] = table.concat({
-				"#include <stdio.h>", "",
-				"int main(void)", "{",
-				'    puts("Hello from ' .. name .. '!");',
-				"    return 0;", "}", "",
-			}, "\n")
-		end
-	end
-	if has_library then
-		files["tests/test_" .. symbol .. ".c"] = table.concat({
-			'#include "' .. header .. '"', "", "#include <assert.h>", "",
-			"int main(void)", "{",
-			"    assert(" .. symbol .. "_run() == 0);",
-			"    return 0;", "}", "",
-		}, "\n")
-	end
-
-	if build_system == "cmake" then
-		local lines = {
-			"cmake_minimum_required(VERSION 3.21)", "",
-			"project(" .. name .. " VERSION 0.1.0 LANGUAGES C)", "",
-			"set(CMAKE_C_STANDARD 23)",
-			"set(CMAKE_C_STANDARD_REQUIRED ON)",
-			"set(CMAKE_C_EXTENSIONS OFF)",
-			"set(CMAKE_EXPORT_COMPILE_COMMANDS ON)", "",
-		}
-		if has_library then
-			vim.list_extend(lines, {
-				"add_library(${PROJECT_NAME}_lib STATIC src/" .. name .. ".c)",
-				"target_include_directories(${PROJECT_NAME}_lib PUBLIC include)", "",
-			})
-		end
-		if has_app then
-			vim.list_extend(lines, {
-				"add_executable(${PROJECT_NAME} src/main.c)",
-				"set_target_properties(${PROJECT_NAME} PROPERTIES",
-				'    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"',
-				")",
-			})
-			if has_library then
-				lines[#lines + 1] = "target_link_libraries(${PROJECT_NAME} PRIVATE ${PROJECT_NAME}_lib)"
-			end
-			lines[#lines + 1] = ""
-		end
-		local targets = {}
-		if has_app then targets[#targets + 1] = "${PROJECT_NAME}" end
-		if has_library then targets[#targets + 1] = "${PROJECT_NAME}_lib" end
-		vim.list_extend(lines, {
-			"if(CMAKE_C_COMPILER_ID MATCHES \"Clang|GNU\")",
-			"    foreach(target " .. table.concat(targets, " ") .. ")",
-			"        target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic)",
-			"    endforeach()",
-			"endif()", "",
-		})
-		if has_library then
-			vim.list_extend(lines, {
-				"include(CTest)",
-				"if(BUILD_TESTING)",
-				"    add_executable(${PROJECT_NAME}_tests tests/test_" .. symbol .. ".c)",
-				"    target_link_libraries(${PROJECT_NAME}_tests PRIVATE ${PROJECT_NAME}_lib)",
-				"    add_test(NAME ${PROJECT_NAME}_tests COMMAND ${PROJECT_NAME}_tests)",
-				"endif()", "",
-			})
-		end
-		files["CMakeLists.txt"] = table.concat(lines, "\n")
-	elseif build_system == "make" then
-		local lines = {
-			"CC ?= clang",
-			"CFLAGS ?= -std=c23 -g -O0 -Wall -Wextra -Wpedantic",
-			"CPPFLAGS += -Iinclude -Isrc",
-			"AR ?= ar",
-			"",
-		}
-		if has_app then
-			local sources = has_library and ("src/main.c src/" .. name .. ".c") or "src/main.c"
-			vim.list_extend(lines, {
-				"TARGET := bin/" .. name,
-				"SOURCES := " .. sources,
-				"",
-				".PHONY: all clean",
-				"all: $(TARGET)",
-				"",
-				"$(TARGET): $(SOURCES)",
-				"\tmkdir -p bin",
-				"\t$(CC) $(CPPFLAGS) $(CFLAGS) $(SOURCES) -o $@",
-				"",
-			})
-		else
-			vim.list_extend(lines, {
-				"TARGET := build/lib" .. name .. ".a",
-				"OBJECT := build/" .. name .. ".o",
-				"",
-				".PHONY: all clean",
-				"all: $(TARGET)",
-				"",
-				"$(OBJECT): src/" .. name .. ".c include/" .. header,
-				"\tmkdir -p build",
-				"\t$(CC) $(CPPFLAGS) $(CFLAGS) -c $< -o $@",
-				"",
-				"$(TARGET): $(OBJECT)",
-				"\t$(AR) rcs $@ $<",
-				"",
-			})
-		end
-		vim.list_extend(lines, {
-			"clean:",
-			"\trm -rf build bin",
-			"",
-		})
-		files["Makefile"] = table.concat(lines, "\n")
-	elseif build_system == "shell" then
-		local lines = {
-			"#!/usr/bin/env bash",
-			"set -euo pipefail",
-			"",
-			'ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"',
-			'cd "$ROOT"',
-			'CC="${CC:-clang}"',
-			'CFLAGS="${CFLAGS:--std=c23 -g -O0 -Wall -Wextra -Wpedantic}"',
-			'mkdir -p build',
-			"",
-		}
-		if has_app then
-			local sources = has_library and ("src/main.c src/" .. name .. ".c") or "src/main.c"
-			vim.list_extend(lines, {
-				'mkdir -p bin',
-				'$CC $CFLAGS -Iinclude -Isrc ' .. sources .. ' -o "bin/' .. name .. '"',
-				"",
-			})
-		else
-			vim.list_extend(lines, {
-				'$CC $CFLAGS -Iinclude -Isrc -c "src/' .. name .. '.c" -o "build/' .. name .. '.o"',
-				'ar rcs "build/lib' .. name .. '.a" "build/' .. name .. '.o"',
-				"",
-			})
-		end
-		files["build.sh"] = table.concat(lines, "\n")
-		files["clean.sh"] = table.concat({
-			"#!/usr/bin/env bash", "set -euo pipefail",
-			'ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"',
-			'rm -rf "$ROOT/build" "$ROOT/bin"', "",
-		}, "\n")
-	end
-
-	local readme = {
-		"# " .. name, "",
-		"A C23 project generated by YAP.", "",
-		"## Project layout", "",
-		"- Project type: " .. (project_type == "app_library" and "Application + library" or project_type == "application" and "Application" or "Library"),
-		"- Build system: " .. (build_system == "shell" and "Bash build scripts" or build_system == "cmake" and "CMake" or "Make"),
-		"",
-		"## Build", "",
+			'	puts("Hello from ' .. name .. '!");',
+			"	return 0;", "}",
+		}),
+		["src/main.c"] = join({
+			'#include "' .. name .. '.h"', "", "int main(void)", "{",
+			"	return " .. symbol .. "_run();", "}",
+		}),
 	}
+end
+
+local function engine_testbed_files(name)
+	local symbol = name:gsub("[^%w_]", "_")
+	local guard = name:upper():gsub("[^%w]", "_") .. "_ENGINE_H"
+	return {
+		["engine/include/" .. name .. ".h"] = join({
+			"#ifndef " .. guard, "#define " .. guard, "",
+			"int " .. symbol .. "_engine_init(void);", "",
+			"#endif /* " .. guard .. " */",
+		}),
+		["engine/src/" .. name .. ".c"] = join({
+			'#include "' .. name .. '.h"', "", "#include <stdio.h>", "",
+			"int " .. symbol .. "_engine_init(void)", "{",
+			'	puts("' .. name .. ' engine initialized.");',
+			"	return 0;", "}",
+		}),
+		["testbed/include/testbed.h"] = join({
+			"#ifndef TESTBED_H", "#define TESTBED_H", "",
+			"int testbed_run(void);", "", "#endif /* TESTBED_H */",
+		}),
+		["testbed/src/main.c"] = join({
+			'#include "' .. name .. '.h"', '#include "testbed.h"', "",
+			"int main(void)", "{", "	return testbed_run();", "}",
+		}),
+		["testbed/src/testbed.c"] = join({
+			'#include "' .. name .. '.h"', '#include "testbed.h"', "",
+			"int testbed_run(void)", "{",
+			"	return " .. symbol .. "_engine_init();", "}",
+		}),
+	}
+end
+
+local function add_build_files(files, name, build_system, engine)
 	if build_system == "shell" then
-		vim.list_extend(readme, { "    chmod +x build.sh clean.sh", "    ./build.sh", "" })
+		local script = {
+			"#!/usr/bin/env bash", "set -euo pipefail",
+			'ROOT="$(cd "$(dirname "$0")" && pwd)"',
+			'cd "$ROOT"', "CC=clang",
+			'CFLAGS="-std=c23 -g -O0 -Wall -Wextra -Wpedantic"',
+			"mkdir -p build bin",
+		}
+		if engine then
+			vim.list_extend(script, {
+				'$CC $CFLAGS -Iengine/include -c engine/src/' .. name .. '.c -o build/' .. name .. '.o',
+				'ar rcs build/lib' .. name .. '_engine.a build/' .. name .. '.o',
+				'$CC $CFLAGS -Iengine/include -Itestbed/include testbed/src/main.c testbed/src/testbed.c build/lib' .. name .. '_engine.a -o bin/' .. name .. '_testbed',
+			})
+		else
+			vim.list_extend(script, {
+				'$CC $CFLAGS -Iinclude src/main.c src/' .. name .. '.c -o bin/' .. name,
+			})
+		end
+		files["build.sh"] = join(script)
+		files["clean.sh"] = join({
+			"#!/usr/bin/env bash", "set -euo pipefail",
+			'ROOT="$(cd "$(dirname "$0")" && pwd)"',
+			'rm -rf "$ROOT/build" "$ROOT/bin"',
+		})
+	elseif build_system == "make" then
+		local makefile = {
+			"CC ?= clang", "AR ?= ar",
+			"CFLAGS ?= -std=c23 -g -O0 -Wall -Wextra -Wpedantic", "",
+		}
+		if engine then
+			vim.list_extend(makefile, {
+				"ENGINE_OBJECT := build/" .. name .. ".o",
+				"ENGINE_LIBRARY := build/lib" .. name .. "_engine.a",
+				"TARGET := bin/" .. name .. "_testbed", "",
+				".PHONY: all clean", "all: $(TARGET)", "",
+				"$(ENGINE_OBJECT): engine/src/" .. name .. ".c engine/include/" .. name .. ".h",
+				"	mkdir -p build",
+				"	$(CC) $(CFLAGS) -Iengine/include -c $< -o $@", "",
+				"$(ENGINE_LIBRARY): $(ENGINE_OBJECT)",
+				"	$(AR) rcs $@ $<", "",
+				"$(TARGET): testbed/src/main.c testbed/src/testbed.c $(ENGINE_LIBRARY)",
+				"	mkdir -p bin",
+				"	$(CC) $(CFLAGS) -Iengine/include -Itestbed/include testbed/src/main.c testbed/src/testbed.c $(ENGINE_LIBRARY) -o $@", "",
+				"clean:", "	rm -rf build bin",
+			})
+		else
+			vim.list_extend(makefile, {
+				"CPPFLAGS += -Iinclude",
+				"TARGET := bin/" .. name,
+				"SOURCES := src/main.c src/" .. name .. ".c", "",
+				".PHONY: all clean", "all: $(TARGET)", "",
+				"$(TARGET): $(SOURCES) include/" .. name .. ".h",
+				"	mkdir -p bin",
+				"	$(CC) $(CPPFLAGS) $(CFLAGS) $(SOURCES) -o $@", "",
+				"clean:", "	rm -rf build bin",
+			})
+		end
+		files["Makefile"] = join(makefile)
+	elseif build_system == "cmake" then
+		local root = {
+			"cmake_minimum_required(VERSION 3.21)",
+			"project(" .. name .. " VERSION 0.1.0 LANGUAGES C)", "",
+			"set(CMAKE_C_STANDARD 23)", "set(CMAKE_C_STANDARD_REQUIRED ON)",
+			"set(CMAKE_C_EXTENSIONS OFF)", "set(CMAKE_EXPORT_COMPILE_COMMANDS ON)", "",
+		}
+		if engine then
+			vim.list_extend(root, { "add_subdirectory(engine)", "add_subdirectory(testbed)" })
+			files["engine/CMakeLists.txt"] = join({
+				"add_library(" .. name .. "_engine STATIC src/" .. name .. ".c)",
+				"target_include_directories(" .. name .. "_engine PUBLIC \${CMAKE_CURRENT_SOURCE_DIR}/include)",
+				"if(CMAKE_C_COMPILER_ID MATCHES \"Clang|GNU\")",
+				"	target_compile_options(" .. name .. "_engine PRIVATE -Wall -Wextra -Wpedantic)",
+				"endif()",
+			})
+			files["testbed/CMakeLists.txt"] = join({
+				"add_executable(" .. name .. "_testbed src/main.c src/testbed.c)",
+				"target_include_directories(" .. name .. "_testbed PRIVATE \${CMAKE_CURRENT_SOURCE_DIR}/include)",
+				"target_link_libraries(" .. name .. "_testbed PRIVATE " .. name .. "_engine)",
+				"set_target_properties(" .. name .. "_testbed PROPERTIES RUNTIME_OUTPUT_DIRECTORY \"\${CMAKE_BINARY_DIR}/bin\")",
+				"if(CMAKE_C_COMPILER_ID MATCHES \"Clang|GNU\")",
+				"	target_compile_options(" .. name .. "_testbed PRIVATE -Wall -Wextra -Wpedantic)",
+				"endif()",
+			})
+		else
+			vim.list_extend(root, {
+				"add_executable(" .. name .. " src/main.c src/" .. name .. ".c)",
+				"target_include_directories(" .. name .. " PRIVATE include)",
+				"set_target_properties(" .. name .. " PROPERTIES RUNTIME_OUTPUT_DIRECTORY \"\${CMAKE_BINARY_DIR}/bin\")",
+				"if(CMAKE_C_COMPILER_ID MATCHES \"Clang|GNU\")",
+				"	target_compile_options(" .. name .. " PRIVATE -Wall -Wextra -Wpedantic)",
+				"endif()",
+			})
+		end
+		files["CMakeLists.txt"] = join(root)
+	end
+end
+
+local function make_files(name, build_system, project_type)
+	local engine = project_type == "engine_testbed"
+	local files = common_files()
+	files = vim.tbl_extend("force", files, engine and engine_testbed_files(name) or app_files(name))
+	add_build_files(files, name, build_system, engine)
+
+	local readme = { "# " .. name, "", "A C23 project generated by YAP.", "", "## Layout", "" }
+	if engine then
+		vim.list_extend(readme, {
+			"- engine/: reusable engine headers and implementation.",
+			"- testbed/: executable that links against the engine.", "",
+		})
+	else
+		vim.list_extend(readme, { "- include/ and src/: application headers, implementation, and entry point.", "" })
+	end
+	vim.list_extend(readme, { "## Build", "" })
+	if build_system == "shell" then
+		vim.list_extend(readme, { "    ./build.sh", "" })
 	elseif build_system == "cmake" then
 		vim.list_extend(readme, { "    cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug", "    cmake --build build", "" })
 	else
 		vim.list_extend(readme, { "    make", "" })
 	end
-	if has_app then
-		vim.list_extend(readme, { "## Run", "", "    ./bin/" .. name, "" })
-	end
-	if has_library then
-		vim.list_extend(readme, { "## Tests", "", "The generated library includes a small assertion-based test program.", "" })
-	end
 	vim.list_extend(readme, {
-		"## Format and lint", "",
-		"    clang-format -i src/*.c include/*.h tests/*.c",
-		"    clang-tidy src/*.c -- -Iinclude -std=c23", "",
+		"## Run", "",
+		engine and "    ./bin/" .. name .. "_testbed" or "    ./bin/" .. name,
+		"", "## Clean", "",
+		build_system == "shell" and "    ./clean.sh"
+			or build_system == "cmake" and "    cmake --build build --target clean"
+			or "    make clean",
 	})
-	files["README.md"] = table.concat(readme, "\n")
+	files["README.md"] = join(readme)
+	files["compile_flags.txt"] = join(engine and {
+		"-std=c23", "-g", "-O0", "-Wall", "-Wextra", "-Wpedantic",
+		"-Iengine/include", "-Itestbed/include",
+	} or {
+		"-std=c23", "-g", "-O0", "-Wall", "-Wextra", "-Wpedantic", "-Iinclude",
+	})
 	return files
 end
 
@@ -241,11 +228,10 @@ function M.create(name, build_system, project_type)
 		vim.notify("Project name must start with a letter or underscore and contain only letters, numbers, underscores, or hyphens.", vim.log.levels.ERROR)
 		return
 	end
-
 	build_system = build_system or "cmake"
-	project_type = project_type or "app_library"
+	project_type = project_type or "application"
 	if not vim.tbl_contains({ "shell", "cmake", "make" }, build_system)
-		or not vim.tbl_contains({ "app_library", "application", "library" }, project_type)
+		or not vim.tbl_contains({ "application", "engine_testbed" }, project_type)
 	then
 		vim.notify("Invalid project template selection.", vim.log.levels.ERROR)
 		return
@@ -256,13 +242,11 @@ function M.create(name, build_system, project_type)
 		vim.notify("Path already exists: " .. project_dir, vim.log.levels.ERROR)
 		return
 	end
-
 	local files = make_files(name, build_system, project_type)
 	for relative, file_content in pairs(files) do
 		local path = project_dir .. "/" .. relative
 		vim.fn.mkdir(vim.fs.dirname(path), "p")
-		local result = vim.fn.writefile(vim.split(file_content, "\n", { plain = true, trimempty = true }), path)
-		if result ~= 0 then
+		if vim.fn.writefile(vim.split(file_content, "\n", { plain = true, trimempty = true }), path) ~= 0 then
 			vim.notify("Failed to write project file: " .. path, vim.log.levels.ERROR)
 			return
 		end
@@ -271,17 +255,17 @@ function M.create(name, build_system, project_type)
 		vim.fn.setfperm(project_dir .. "/build.sh", "rwxr-xr-x")
 		vim.fn.setfperm(project_dir .. "/clean.sh", "rwxr-xr-x")
 	end
-
-	local first_file = project_type == "library" and ("src/" .. name .. ".c") or "src/main.c"
+	local first_file = project_type == "engine_testbed" and "testbed/src/main.c" or "src/main.c"
 	vim.cmd.edit(vim.fn.fnameescape(project_dir .. "/" .. first_file))
 	vim.notify("Created " .. name .. " (" .. build_system .. ", " .. project_type .. "): " .. project_dir)
 end
 
 local function select_option(prompt, options, callback)
-	vim.ui.select(options, { prompt = prompt, format_item = function(item) return item.label end }, function(choice)
-		if choice then
-			callback(choice)
-		end
+	vim.ui.select(options, {
+		prompt = prompt,
+		format_item = function(item) return item.label end,
+	}, function(choice)
+		if choice then callback(choice) end
 	end)
 end
 
@@ -291,15 +275,12 @@ function M.prompt()
 		{ label = "CMake", value = "cmake" },
 		{ label = "Makefile", value = "make" },
 	}, function(build_choice)
-		select_option("Choose a project type:", {
-			{ label = "Application + library (default)", value = "app_library" },
-			{ label = "Application only", value = "application" },
-			{ label = "Library only", value = "library" },
+		select_option("Choose a project layout:", {
+			{ label = "Application only (default)", value = "application" },
+			{ label = "Application + engine / testbed", value = "engine_testbed" },
 		}, function(type_choice)
 			local name = vim.trim(vim.fn.input("Project name: "))
-			if name ~= "" then
-				M.create(name, build_choice.value, type_choice.value)
-			end
+			if name ~= "" then M.create(name, build_choice.value, type_choice.value) end
 		end)
 	end)
 end
