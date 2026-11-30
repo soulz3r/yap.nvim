@@ -60,9 +60,13 @@ project_actions = function(root)
       { "Run existing executable", function() executable(root) end },
       { "Clean", function() projects.clean(root) end },
       { "Clean and rebuild", function() projects.rebuild(root) end },
-      { "Choose build script", function() build_script(root) end },
-      { "Run tests", function() require("yap.tests").open(root) end },
     })
+    if build_system == "shell" then
+      items[#items + 1] = { "Choose build script", function() build_script(root) end }
+    end
+    if build_system == "cmake" or build_system == "meson" then
+      items[#items + 1] = { "Run tests", function() require("yap.tests").open(root) end }
+    end
     if pcall(require, "dap") then items[#items + 1] = { "Build and debug", function() require("yap.dap").launch() end } end
   end
   local config = require("yap.project_config").load(root)

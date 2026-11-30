@@ -301,6 +301,15 @@ describe("YAP build-system detection", function()
     vim.fn.delete(root, "rf")
   end)
 
+  it("recognizes Meson roots from nested directories", function()
+    local root = vim.fn.tempname()
+    local nested = root .. "/src/nested"
+    vim.fn.mkdir(nested, "p")
+    assert.are.equal(0, vim.fn.writefile({ "project('sample', 'c')" }, root .. "/meson.build"))
+    assert.are.equal(vim.fs.normalize(root), vim.fs.normalize(require("yap.projects").get_root(nested)))
+    vim.fn.delete(root, "rf")
+  end)
+
   it("respects an explicit project build-system preference", function()
     local root = vim.fn.tempname()
     vim.fn.mkdir(root, "p")

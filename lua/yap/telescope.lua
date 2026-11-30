@@ -503,9 +503,14 @@ function M.setup(opts)
 				{ label = "Run executable", run = function() open_executable_picker(path) end },
 				{ label = "Clean", run = function() projects.clean(path) end },
 				{ label = "Clean and rebuild", run = function() projects.rebuild(path) end },
-				{ label = "Choose shell build script", run = function() open_build_script_picker(path) end },
-				{ label = "Run tests", run = function() require("yap.tests").open(path) end },
 			})
+			if projects.detect_build_system(path) == "shell" then
+				actions_list[#actions_list + 1] = { label = "Choose shell build script", run = function() open_build_script_picker(path) end }
+			end
+			local build_system = projects.detect_build_system(path)
+			if build_system == "cmake" or build_system == "meson" then
+				actions_list[#actions_list + 1] = { label = "Run tests", run = function() require("yap.tests").open(path) end }
+			end
 			if pcall(require, "dap") then
 				actions_list[#actions_list + 1] = { label = "Build and debug", run = function() require("yap.dap").launch() end }
 			end
