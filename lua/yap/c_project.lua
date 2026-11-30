@@ -112,7 +112,7 @@ local function add_build_files(files, name, build_system, engine)
 		})
 	elseif build_system == "make" then
 		local makefile = {
-			"CC = clang", "AR = ar",
+			"ifeq ($(origin CC), default)", "CC := clang", "endif", "AR ?= ar",
 			"CFLAGS ?= -std=c23 -g -O0 -Wall -Wextra -Wpedantic", "",
 		}
 		if engine then
