@@ -841,6 +841,8 @@ local function build(root, append, callback, selected_script)
 		callback(false)
 		return
 	end
+	local config = require("yap.project_config").load(root) or {}
+	local options = config.compiler and config.compiler ~= "" and { env = { CC = config.compiler } } or nil
 
 	run_command(command, root, append, function(code, elapsed)
 		append(result_lines(code == 0, code, elapsed, action == "configure" and "CONFIGURATION" or "BUILD"))
@@ -849,7 +851,7 @@ local function build(root, append, callback, selected_script)
 			return
 		end
 		callback(code == 0)
-	end, "OUTPUT")
+	end, "OUTPUT", options)
 end
 
 local function clean(root, append, callback)
@@ -952,9 +954,11 @@ function M.configure(path)
 	end
 	local append = open_output(root, "Configure CMake", "CONFIGURATION")
 	append({ "Build system: CMake", "Build directory: " .. directory })
+	local config = require("yap.project_config").load(root) or {}
+	local options = config.compiler and config.compiler ~= "" and { env = { CC = config.compiler } } or nil
 	run_command(command, root, append, function(code, elapsed)
 		append(result_lines(code == 0, code, elapsed, "CONFIGURATION"))
-	end, "CONFIGURE OUTPUT")
+	end, "CONFIGURE OUTPUT", options)
 end
 
 function M.build(path, selected_script, callback)
