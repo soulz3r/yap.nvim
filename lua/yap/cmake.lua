@@ -45,5 +45,11 @@ function M.setup()
   for name,fn in pairs({YapCMakeConfigure=M.configure,YapCMakeBuild=M.build,YapCMakeRun=M.run,YapCMakeClean=M.clean,YapCMakeTest=M.test,YapCMakeTargets=M.targets}) do
     vim.api.nvim_create_user_command(name,fn,{desc=name:gsub("YapCMake","CMake ")})
   end
+  vim.keymap.set("n","<leader>mc",M.configure,{desc="CMake: Configure project"})
+  vim.keymap.set("n","<leader>mb",M.build,{desc="CMake: Build project"})
+  vim.keymap.set("n","<leader>mr",M.run,{desc="CMake: Run project"})
+  vim.keymap.set("n","<leader>mC",M.clean,{desc="CMake: Clean project"})
+  vim.keymap.set("n","<leader>mt",M.test,{desc="CMake: Run tests"})
+  vim.keymap.set("n","<leader>mT",M.targets,{desc="CMake: List targets"})
 end
 return M
