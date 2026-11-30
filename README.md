@@ -7,7 +7,7 @@ A small Neovim toolkit for C/C++ project workflows. YAP handles project detectio
 - Detect project roots from Git, Make, CMake, and common build metadata.
 - Build using `build_all.bat`, `build.bat`, `build_all.sh`, or `build.sh`, with platform-aware priority.
 - Clean and rebuild using matching clean scripts.
-- Build and run the project-named executable from `bin/`.
+- Build and run the project executable from `bin/` or `build/bin/`, including generated engine/testbed executables.
 - Select and run other executables from `bin/`.
 - Parse quoted command-line arguments and keep per-project argument history.
 - Persist the last executed project and executable across Neovim sessions.
@@ -122,7 +122,7 @@ The `<leader>pa` action palette includes the guided project generator alongside 
 
 YAP runs commands from the project root. Explicit shell build scripts take priority (Windows: `build_all.bat`, then `build.bat`; Unix: `build_all.sh`, then `build.sh`). Without a script, YAP detects `CMakeLists.txt` and configures `build/` on first build, or runs a root `Makefile`. Clean uses the matching clean script, CMake clean target, or Make clean target.
 
-YAP searches for executables in `bin/`, `build/bin/`, and the CMake build root. It prefers the project-named executable and lets you choose when multiple executables are available.
+YAP searches for executables in `bin/`, `build/bin/`, and the CMake build root. It prefers the project-named executable, then the generated `<project>_testbed` executable, and lets you choose when multiple executables are available.
 
 ## API and state
 
