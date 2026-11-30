@@ -296,13 +296,10 @@ function M.prompt()
 			{ label = "Application only", value = "application" },
 			{ label = "Library only", value = "library" },
 		}, function(type_choice)
-			vim.ui.input({ prompt = "Project name: " }, function(name)
-				name = name and vim.trim(name) or ""
-				if name == "" then
-					return
-				end
+			local name = vim.trim(vim.fn.input("Project name: "))
+			if name ~= "" then
 				M.create(name, build_choice.value, type_choice.value)
-			end)
+			end
 		end)
 	end)
 end
