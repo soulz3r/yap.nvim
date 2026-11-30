@@ -249,6 +249,20 @@ describe("YAP core keymaps", function()
     assert.is_truthy(commands.YapProjects)
   end)
 
+  it("registers the project-add command and keymap", function()
+    local actions = require("yap.actions")
+    local old_set, old_command = vim.keymap.set, vim.api.nvim_create_user_command
+    local maps, commands = {}, {}
+    vim.keymap.set = function(_, lhs, rhs, opts) maps[lhs] = { rhs = rhs, opts = opts } end
+    vim.api.nvim_create_user_command = function(name, callback, opts) commands[name] = { callback = callback, opts = opts } end
+    actions.setup({ keymaps = true, projects_dir = "/tmp" })
+    vim.keymap.set, vim.api.nvim_create_user_command = old_set, old_command
+    assert.is_truthy(maps["<leader>pA"])
+    assert.is_truthy(commands.YapProjectsAdd)
+    assert.are.equal("?", commands.YapProjectsAdd.opts.nargs)
+    assert.are.equal("dir", commands.YapProjectsAdd.opts.complete)
+  end)
+
   it("respects keymaps=false while retaining user commands", function()
     local actions = require("yap.actions")
     local old_set, old_command = vim.keymap.set, vim.api.nvim_create_user_command
@@ -282,6 +296,26 @@ describe("YAP project registry management", function()
   before_each(function()
     package.loaded["yap.project_registry"] = nil
     registry = require("yap.project_registry")
+  end)
+
+  it("adds arbitrary directories and clears their ignored state", function()
+    local root = vim.fn.tempname()
+    vim.fn.mkdir(root, "p")
+    assert.is_true(registry.remove(root))
+    assert.is_true(registry.is_ignored(root))
+    local ok, registered = registry.add(root)
+    assert.is_true(ok)
+    assert.are.equal(vim.fs.normalize(root), registered)
+    assert.is_truthy(registry.get(root))
+    assert.is_false(registry.is_ignored(root))
+    vim.fn.delete(root, "rf")
+    registry.prune()
+  end)
+
+  it("rejects missing directories when adding a project", function()
+    local ok, err = registry.add(vim.fn.tempname() .. "/missing")
+    assert.is_false(ok)
+    assert.is_truthy(err)
   end)
 
   it("forgets a project without deleting its directory and can restore it", function()
