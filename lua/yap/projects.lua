@@ -213,7 +213,7 @@ local function open_output(root, title, initial_section)
 		local trimmed = vim.trim(line)
 		local group
 
-		if trimmed == "YAP PROJECT RUNNER" then
+		if trimmed == "YAP PROJECT WORKFLOW" then
 			group = "YapPhase"
 		elseif trimmed:match("^─+ .- ─*$") then
 			group = "YapPhase"
@@ -574,7 +574,7 @@ local function open_output(root, title, initial_section)
 	})
 
 	append({
-		"YAP / PROJECT RUNNER",
+		"YAP / PROJECT WORKFLOW",
 		separator,
 		"PROJECT",
 		"  Name       " .. vim.fn.fnamemodify(root, ":t"),
@@ -671,61 +671,93 @@ end
 
 local function get_build_command(root, append, selected_script)
 	local script = build_script(root, selected_script)
-
-	if not script then
+	if script then
+		local command = script_command(script)
+		if not command then
+			append({ "", "No sh or bash executable was found to run " .. script })
+			return nil
+		end
 		append({
-			"",
-			"No supported build script found.",
-			"Expected build.sh, build.bat, build_all.sh, or build_all.bat.",
+			"Action: Compile project",
+			"Build system: Shell script",
+			"Build script: " .. script,
 		})
-		return nil
+		return command, "build"
 	end
 
-	local command = script_command(script)
-	if not command then
-		append({ "", "No sh or bash executable was found to run " .. script })
-		return nil
+	if vim.fn.filereadable(root .. "/CMakeLists.txt") == 1 then
+		local cmake = vim.fn.exepath("cmake")
+		if cmake == "" then
+			append({ "", "This project uses CMake, but CMake is not installed or available in PATH." })
+			return nil
+		end
+
+		local build_dir = root .. "/build"
+		if vim.fn.filereadable(build_dir .. "/CMakeCache.txt") ~= 1 then
+			append({
+				"Action: Configure CMake project",
+				"Build system: CMake",
+				"Build directory: " .. build_dir,
+			})
+			return {
+				cmake, "-S", root, "-B", build_dir,
+				"-DCMAKE_BUILD_TYPE=Debug",
+				"-DCMAKE_EXPORT_COMPILE_COMMANDS=ON",
+			}, "configure"
+		end
+
+		append({ "Action: Compile project", "Build system: CMake", "Build directory: " .. build_dir })
+		return { cmake, "--build", build_dir, "--parallel" }, "build"
+	end
+
+	if vim.fn.filereadable(root .. "/Makefile") == 1 then
+		local make = vim.fn.exepath("make")
+		if make == "" then make = vim.fn.exepath("gmake") end
+		if make == "" then
+			append({ "", "This project has a Makefile, but make is not installed or available in PATH." })
+			return nil
+		end
+		append({ "Action: Compile project", "Build system: Make", "Build file: Makefile" })
+		return { make, "--jobs" }, "build"
 	end
 
 	append({
-		"Action: Compile project",
-		"Build script: " .. script,
+		"",
+		"No build configuration detected.",
+		"YAP supports shell build scripts, CMake projects, and Makefiles.",
+		"Add build.sh, CMakeLists.txt, or Makefile to the project root.",
 	})
-	return command
+	return nil
 end
 
 local function find_project_executable(root)
 	local name = vim.fn.fnamemodify(root, ":t")
-	local executable = root .. "/bin/" .. name
-
-	if paths.is_windows then
-		executable = executable .. ".exe"
-	end
-
-	if vim.fn.filereadable(executable) == 1 then
-		return executable
+	local suffix = paths.is_windows and ".exe" or ""
+	for _, directory in ipairs({ "bin", "build/bin", "build" }) do
+		local executable = root .. "/" .. directory .. "/" .. name .. suffix
+		if vim.fn.filereadable(executable) == 1 then
+			return executable
+		end
 	end
 end
 
 local function find_bin_executables(root)
-	local bin = root .. "/bin"
-	if vim.fn.isdirectory(bin) ~= 1 then
-		return {}
-	end
-
-	local found = {}
-	for _, file in ipairs(vim.fn.glob(bin .. "/*", false, true)) do
-		if vim.fn.isdirectory(file) == 0 then
-			local valid = paths.is_windows
-				and file:lower():match("%.exe$") ~= nil
-				or (not paths.is_windows and vim.fn.executable(file) == 1)
-
-			if valid then
-				found[#found + 1] = file
+	local found, seen = {}, {}
+	for _, directory in ipairs({ root .. "/bin", root .. "/build/bin" }) do
+		if vim.fn.isdirectory(directory) == 1 then
+			for _, file in ipairs(vim.fn.glob(directory .. "/*", false, true)) do
+				if vim.fn.isdirectory(file) == 0 then
+					local valid = paths.is_windows
+						and file:lower():match("%.exe$") ~= nil
+						or (not paths.is_windows and vim.fn.executable(file) == 1)
+					if valid and not seen[file] then
+						found[#found + 1] = file
+						seen[file] = true
+					end
+				end
 			end
 		end
 	end
-
 	table.sort(found)
 	return found
 end
@@ -768,37 +800,51 @@ local function launch(file, root, append, args)
 end
 
 local function build(root, append, callback, selected_script)
-	local command = get_build_command(root, append, selected_script)
+	local command, action = get_build_command(root, append, selected_script)
 	if not command then
+		callback(false)
 		return
 	end
 
 	run_command(command, root, append, function(code, elapsed)
-		append(result_lines(code == 0, code, elapsed, "BUILD"))
+		append(result_lines(code == 0, code, elapsed, action == "configure" and "CONFIGURATION" or "BUILD"))
+		if code == 0 and action == "configure" then
+			build(root, append, callback, selected_script)
+			return
+		end
 		callback(code == 0)
 	end, "OUTPUT")
 end
 
 local function clean(root, append, callback)
 	local script = clean_script(root)
+	local command
+	if script then
+		command = script_command(script)
+		append({ "Action: Remove generated build artifacts", "Clean script: " .. script })
+	elseif vim.fn.filereadable(root .. "/CMakeLists.txt") == 1
+		and vim.fn.filereadable(root .. "/build/CMakeCache.txt") == 1
+	then
+		local cmake = vim.fn.exepath("cmake")
+		if cmake ~= "" then
+			command = { cmake, "--build", root .. "/build", "--target", "clean" }
+			append({ "Action: Remove generated build artifacts", "Build system: CMake" })
+		end
+	elseif vim.fn.filereadable(root .. "/Makefile") == 1 then
+		local make = vim.fn.exepath("make")
+		if make == "" then make = vim.fn.exepath("gmake") end
+		if make ~= "" then
+			command = { make, "clean" }
+			append({ "Action: Remove generated build artifacts", "Build system: Make" })
+		end
+	end
 
-	if not script then
-		append({ "", "No clean script found. Expected clean.sh or clean.bat." })
+	if not command then
+		append({ "", "No clean operation is available for this project." })
 		callback(false, false)
 		return
 	end
 
-	local command = script_command(script)
-	if not command then
-		append({ "", "No sh or bash executable was found to run " .. script })
-		callback(false, true)
-		return
-	end
-
-	append({
-		"Action: Remove generated build artifacts",
-		"Clean script: " .. script,
-	})
 	run_command(command, root, append, function(code, elapsed)
 		append(result_lines(code == 0, code, elapsed, "CLEAN"))
 		callback(code == 0, true)
