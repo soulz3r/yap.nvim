@@ -283,9 +283,7 @@ function M.setup(opts)
 	end
 
 	local function open_yap_actions()
-		local c = require("yap.c")
 		local cmake = require("yap.cmake")
-		local projects_dir = require("yap.projects")
 		local items = {
 			{ label = "Projects · Open project picker", run = function() telescope.extensions.project.project() end },
 			{ label = "Project · Build and run", run = open_project_run_picker },
@@ -310,8 +308,14 @@ function M.setup(opts)
 			{ label = "CMake · Run", run = cmake.run },
 			{ label = "CMake · Clean", run = cmake.clean },
 			{ label = "CMake · Run tests", run = cmake.test },
-			{ label = "CMake · List targets", run = cmake.targets },
-		}
+\t\t\t{ label = "CMake · List targets", run = cmake.targets },
+\t\t\t{ label = "Debug · Start or continue", run = function() require("dap").continue() end },
+\t\t\t{ label = "Debug · Toggle breakpoint", run = function() require("dap").toggle_breakpoint() end },
+\t\t\t{ label = "Debug · Step over", run = function() require("dap").step_over() end },
+\t\t\t{ label = "Debug · Step into", run = function() require("dap").step_into() end },
+\t\t\t{ label = "Debug · Step out", run = function() require("dap").step_out() end },
+\t\t\t{ label = "Debug · Terminate", run = function() require("dap").terminate() end },
+\t\t}
 		open_action_picker("YAP Actions", items)
 	end
 
