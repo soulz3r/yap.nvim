@@ -908,9 +908,8 @@ function M.run(path, args, selected_script)
 		if not executable then
 			append({
 				"",
-				"Could not determine which executable to run.",
-				"Expected: bin/" .. vim.fn.fnamemodify(root, ":t")
-					.. (paths.is_windows and ".exe" or ""),
+				"No executable was found in the project output directories.",
+				"This may be a library-only project. Use the Build action instead of Run.",
 			})
 
 			if #available > 1 then
