@@ -1,5 +1,7 @@
 local M = {}
 local configured = false
+local enabled = true
+local commands_registered = false
 
 local function project_program(root)
   local config = require("yap.project_config").load(root)
@@ -17,7 +19,9 @@ end
 
 function M.setup(opts)
   opts = opts or {}
-  if opts.enabled == false then return false end
+  enabled = opts.enabled ~= false
+  if not enabled then return false end
+  if configured then return true end
   local ok, dap = pcall(require, "dap")
   if not ok then
     if opts.notify_missing then vim.notify("YAP: nvim-dap is not installed; debugging integration is disabled", vim.log.levels.INFO) end
@@ -47,7 +51,34 @@ function M.setup(opts)
   }
   dap.configurations.c, dap.configurations.cpp = configs, vim.deepcopy(configs)
   configured = true
+  if not commands_registered then
+    vim.api.nvim_create_user_command("YapDebug", function() M.launch() end, {
+      desc = "Build and debug the current C/C++ project",
+    })
+    if opts.keymaps ~= false then
+      vim.keymap.set("n", "<leader>pd", M.launch, { desc = "YAP: Build and debug project" })
+    end
+    commands_registered = true
+  end
   return true
 end
+
+function M.launch()
+  if not enabled then return vim.notify("YAP debugging is disabled in the plugin configuration", vim.log.levels.INFO) end
+  local ok, dap = pcall(require, "dap")
+  if not ok then return vim.notify("Install nvim-dap to use YAP debugging", vim.log.levels.WARN) end
+  if not configured and not M.setup({ keymaps = false }) then return end
+  return require("yap.projects").build(nil, nil, function(success)
+    if success then dap.continue() end
+  end)
+end
+
+function M.stop()
+  local ok, dap = pcall(require, "dap")
+  if not ok then return false end
+  dap.terminate()
+  return true
+end
+
 function M.is_configured() return configured end
 return M

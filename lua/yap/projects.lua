@@ -951,11 +951,13 @@ function M.configure(path)
 	end, "CONFIGURE OUTPUT")
 end
 
-function M.build(path, selected_script)
+function M.build(path, selected_script, callback)
 	local root = project_root(path)
 	local append = open_output(root, "Build Project", "BUILD")
 
-	build(root, append, function() end, selected_script)
+	build(root, append, function(ok)
+		if callback then callback(ok) end
+	end, selected_script)
 end
 
 function M.clean(path)

@@ -26,7 +26,7 @@ function M.setup(opts)
   M.cmake.setup(vim.tbl_extend("force", config.cmake, { keymaps = config.keymaps }))
   M.c_extra.setup()
   M.include_formatter.setup()
-  M.dap.setup(config.dap)
+  M.dap.setup(vim.tbl_extend("force", config.dap, { keymaps = config.keymaps }))
   M.lsp.setup()
   M.tasks.setup(vim.tbl_extend("force", config.tasks, { keymaps = config.keymaps }))
   if config.tests.enabled ~= false then M.tests.setup() end

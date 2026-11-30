@@ -7,6 +7,7 @@ local builtins = {
   { name = "clean", label = "Clean", description = "Remove generated build artifacts" },
   { name = "rebuild", label = "Rebuild", description = "Clean and build the project" },
   { name = "test", label = "Run tests", description = "Discover and run project tests" },
+  { name = "debug", label = "Build and debug", description = "Build the project and launch nvim-dap" },
 }
 
 local function valid_task(task)
@@ -17,6 +18,8 @@ local function valid_task(task)
     for _, arg in ipairs(task.args) do if type(arg) ~= "string" then return false, "task arguments must be strings" end end
   end
   if task.cwd ~= nil and type(task.cwd) ~= "string" then return false, "task.cwd must be a string" end
+  if task.label ~= nil and type(task.label) ~= "string" then return false, "task.label must be a string" end
+  if task.description ~= nil and type(task.description) ~= "string" then return false, "task.description must be a string" end
   if task.env ~= nil then
     if type(task.env) ~= "table" then return false, "task.env must be an object" end
     for key, value in pairs(task.env) do
@@ -51,6 +54,7 @@ function M.run(name, root)
   if name == "clean" then return projects.clean(root) end
   if name == "rebuild" then return projects.rebuild(root) end
   if name == "test" then return require("yap.tests").open(root) end
+  if name == "debug" then return require("yap.dap").launch() end
   local config, err = project_config.load(root)
   if not config then return vim.notify(err or "No YAP project configuration found", vim.log.levels.WARN) end
   local task = config.tasks and config.tasks[name]
