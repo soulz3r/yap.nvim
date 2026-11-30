@@ -77,7 +77,7 @@ function M.open(buf)
     vim.ui.select(items, {
       prompt = "YAP document symbols",
       format_item = function(item) return string.format("%s [%s] line %d", item.label, item.kind, item.line + 1) end,
-    }, function(choice) if choice then jump(choice) end)
+    }, function(choice) if choice then jump(choice) end end)
   end
   if not lsp_symbols(buf, function(items)
     if #items > 0 then return choose(items) end
