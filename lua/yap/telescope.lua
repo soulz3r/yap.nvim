@@ -248,7 +248,13 @@ function M.setup(opts)
 	end
 
 	local function open_action_picker(title, items)
-		pickers.new(themes.get_dropdown({}), {
+		pickers.new({
+			layout_strategy = "center",
+			layout_config = {
+				width = 0.68,
+				height = 0.72,
+			},
+		}, {
 			prompt_title = title,
 			finder = finders.new_table({
 				results = items,
