@@ -70,6 +70,11 @@ end
 
 last_runs = load_run_records()
 
+local function build_directory(root)
+	local config = require("yap.project_config").load(root)
+	return vim.fs.normalize(vim.fs.joinpath(root, (config and config.build_directory) or "build"))
+end
+
 local function project_root(path)
 	path = vim.fn.fnamemodify(path or vim.fn.getcwd(), ":p")
 
@@ -617,70 +622,40 @@ local function result_lines(ok, code, elapsed, subject)
 	return lines
 end
 
-local function run_command(command, root, append, callback, output_label)
+local function run_command(command, root, append, callback, output_label, options)
 	if active_job and vim.fn.jobwait({ active_job }, 0)[1] == -1 then
 		append({ "", "Another project process is already running.", "Stop it before starting another." })
 		return false
 	end
-
 	active_job = nil
-	append({
-		"",
-		"Command: " .. table.concat(command, " "),
-		section_separator(output_label or "PROCESS OUTPUT"),
-	})
+	append({ "", "Command: " .. table.concat(command, " "), section_separator(output_label or "PROCESS OUTPUT") })
 	local started_at = vim.uv.hrtime()
-
+	local pending = { stdout = "", stderr = "" }
+	local function consume(stream, data, flush)
+		if not data or #data == 0 then return end
+		if flush and pending[stream] == "" then return end
+		local lines = vim.deepcopy(data)
+		lines[1] = pending[stream] .. (lines[1] or "")
+		pending[stream] = ""
+		if not flush and lines[#lines] ~= "" then pending[stream] = table.remove(lines) end
+		if #lines > 0 then append(lines) end
+	end
 	local job = vim.fn.jobstart(command, {
-		cwd = root,
-		stdout_buffered = true,
-		stderr_buffered = true,
-		on_stdout = function(_, data)
-			if data then
-				vim.schedule(function()
-					while #data > 0 and data[#data] == "" do
-						table.remove(data)
-					end
-
-					if #data > 0 then
-						append(data)
-					end
-				end)
-			end
-		end,
-		on_stderr = function(_, data)
-			if data then
-				vim.schedule(function()
-					while #data > 0 and data[#data] == "" do
-						table.remove(data)
-					end
-
-					if #data > 0 then
-						append(data)
-					end
-				end)
-			end
-		end,
+		cwd = root, env = options and options.env or nil,
+		stdout_buffered = false, stderr_buffered = false,
+		on_stdout = function(_, data) vim.schedule(function() consume("stdout", data, false) end) end,
+		on_stderr = function(_, data) vim.schedule(function() consume("stderr", data, false) end) end,
 		on_exit = function(job_id, code)
 			vim.schedule(function()
-				if active_job == job_id then
-					active_job = nil
-				end
-
-				-- Normalize the exit status before passing it to callbacks.
-				-- Some termination paths can provide nil instead of a number.
+				consume("stdout", { pending.stdout }, true)
+				consume("stderr", { pending.stderr }, true)
+				if active_job == job_id then active_job = nil end
 				local exit_code = tonumber(code) or -1
-				local elapsed = (vim.uv.hrtime() - started_at) / 1000000000
-				callback(exit_code, elapsed)
+				callback(exit_code, (vim.uv.hrtime() - started_at) / 1000000000)
 			end)
 		end,
 	})
-
-	if job <= 0 then
-		append({ "Could not start process. jobstart returned " .. job })
-		return false
-	end
-
+	if job <= 0 then append({ "Could not start process. jobstart returned " .. job }); return false end
 	active_job = job
 	return true
 end
@@ -708,7 +683,7 @@ local function get_build_command(root, append, selected_script)
 			return nil
 		end
 
-		local build_dir = root .. "/build"
+		local build_dir = build_directory(root)
 		if vim.fn.filereadable(build_dir .. "/CMakeCache.txt") ~= 1 then
 			append({
 				"Action: Configure CMake project",
@@ -733,7 +708,7 @@ local function get_build_command(root, append, selected_script)
 			return nil
 		end
 
-		local build_dir = root .. "/build"
+		local build_dir = build_directory(root)
 		if vim.fn.filereadable(build_dir .. "/meson-private/coredata.dat") ~= 1 then
 			append({ "Action: Configure Meson project", "Build system: Meson", "Build directory: " .. build_dir })
 			return { meson, "setup", build_dir, root }, "configure"
@@ -779,7 +754,7 @@ local function find_project_executable(root)
 	local name = vim.fn.fnamemodify(root, ":t")
 	local suffix = paths.is_windows and ".exe" or ""
 	for _, executable_name in ipairs({ name, name .. "_testbed" }) do
-		for _, directory in ipairs({ "", "bin", "build/bin", "build" }) do
+		for _, directory in ipairs({ "", "bin", vim.fs.relpath(root, build_directory(root)) .. "/bin", vim.fs.relpath(root, build_directory(root)) }) do
 			local executable = root .. "/" .. directory .. "/" .. executable_name .. suffix
 			if vim.fn.filereadable(executable) == 1 then
 				return executable
@@ -790,7 +765,7 @@ end
 
 local function find_bin_executables(root)
 	local found, seen = {}, {}
-	for _, directory in ipairs({ root .. "/bin", root .. "/build/bin" }) do
+	for _, directory in ipairs({ root .. "/bin", build_directory(root) .. "/bin" }) do
 		if vim.fn.isdirectory(directory) == 1 then
 			for _, file in ipairs(vim.fn.glob(directory .. "/*", false, true)) do
 				if vim.fn.isdirectory(file) == 0 then
@@ -870,19 +845,19 @@ local function clean(root, append, callback)
 		command = script_command(script)
 		append({ "Action: Remove generated build artifacts", "Clean script: " .. script })
 	elseif vim.fn.filereadable(root .. "/CMakeLists.txt") == 1
-		and vim.fn.filereadable(root .. "/build/CMakeCache.txt") == 1
+		and vim.fn.filereadable(build_directory(root) .. "/CMakeCache.txt") == 1
 	then
 		local cmake = vim.fn.exepath("cmake")
 		if cmake ~= "" then
-			command = { cmake, "--build", root .. "/build", "--target", "clean" }
+			command = { cmake, "--build", build_directory(root), "--target", "clean" }
 			append({ "Action: Remove generated build artifacts", "Build system: CMake" })
 		end
 	elseif vim.fn.filereadable(root .. "/meson.build") == 1
-		and vim.fn.filereadable(root .. "/build/meson-private/coredata.dat") == 1
+		and vim.fn.filereadable(build_directory(root) .. "/meson-private/coredata.dat") == 1
 	then
 		local meson = vim.fn.exepath("meson")
 		if meson ~= "" then
-			command = { meson, "compile", "-C", root .. "/build", "--clean" }
+			command = { meson, "compile", "-C", build_directory(root), "--clean" }
 			append({ "Action: Remove generated build artifacts", "Build system: Meson" })
 		end
 	elseif vim.fn.filereadable(root .. "/Makefile") == 1 then
@@ -897,7 +872,7 @@ local function clean(root, append, callback)
 	then
 		local ninja = vim.fn.exepath("ninja")
 		if ninja ~= "" then
-			local build_dir = vim.fn.filereadable(root .. "/build.ninja") == 1 and root or (root .. "/build")
+			local build_dir = vim.fn.filereadable(root .. "/build.ninja") == 1 and root or build_directory(root)
 			command = build_dir == root and { ninja, "-t", "clean" }
 				or { ninja, "-C", build_dir, "-t", "clean" }
 			append({ "Action: Remove generated build artifacts", "Build system: Ninja" })
@@ -917,9 +892,32 @@ local function clean(root, append, callback)
 end
 
 function M.stop()
-	if not stop_active_job() then
-		vim.notify("No project process is running.", vim.log.levels.INFO)
+	if not stop_active_job() then vim.notify("No project process is running.", vim.log.levels.INFO) end
+end
+
+function M.run_task(task, path)
+	if type(task) ~= "table" or type(task.command) ~= "string" or vim.trim(task.command) == "" then
+		return vim.notify("Invalid YAP task: a command is required", vim.log.levels.ERROR)
 	end
+	local root = project_root(path)
+	local cwd = root
+	if type(task.cwd) == "string" and task.cwd ~= "" then
+		cwd = vim.fs.normalize(vim.fs.joinpath(root, task.cwd))
+		local relative = vim.fs.relpath(root, cwd)
+		if not relative or relative == ".." or relative:match("^%.%.[/\\\\]") or vim.fn.isdirectory(cwd) ~= 1 then
+			return vim.notify("Task working directory must exist inside the project", vim.log.levels.ERROR)
+		end
+	end
+	local command = { task.command }
+	for _, arg in ipairs(task.args or {}) do
+		if type(arg) ~= "string" then return vim.notify("Task arguments must be strings", vim.log.levels.ERROR) end
+		command[#command + 1] = arg
+	end
+	local append = open_output(root, task.label or task.name or "Run Task", "TASK")
+	append({ "Task: " .. (task.label or task.name or task.command), "Directory: " .. cwd })
+	run_command(command, cwd, append, function(code, elapsed)
+		append(result_lines(code == 0, code, elapsed, "TASK"))
+	end, "TASK OUTPUT", { env = task.env })
 end
 
 function M.build(path, selected_script)
@@ -1084,7 +1082,7 @@ function M.project_executable(path)
 		name = name .. "_testbed"
 	end
 
-	return root .. "/bin/" .. name .. (paths.is_windows and ".exe" or "")
+	return vim.fs.joinpath(build_directory(root), "bin", name) .. (paths.is_windows and ".exe" or "")
 end
 
 function M.parse_args(input)

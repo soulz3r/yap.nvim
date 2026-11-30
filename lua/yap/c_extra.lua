@@ -20,14 +20,7 @@ local function struct_initializer()
  end
  find_fields(node)
  if not field_list then return vim.notify("No struct fields found",vim.log.levels.WARN) end
- local fields={}
- for field in field_list:iter_children() do
-  if field:type()=="field_declaration" then
-   local clean=vim.treesitter.get_node_text(field,buf):gsub(";%s*$","")
-   local name=clean:match("([%a_][%w_]*)%s*%b[]%s*$") or clean:match("([%a_][%w_]*)%s*$")
-   if name then fields[#fields+1]=name end
-  end
- end
+ local fields=require("yap.c_ast").struct_fields(field_list,buf)
  if #fields==0 then return vim.notify("No supported fields found",vim.log.levels.WARN) end
  local type_name=vim.fn.input("Struct type: ","struct "..(vim.treesitter.get_node_text(node,buf):match("^struct%s+([%w_]+)") or ""))
  if type_name=="" then return end
