@@ -155,6 +155,17 @@ describe("YAP generated project integration", function()
         local source_dir = project_type == "engine_testbed" and "engine/src" or "src"
         local extra = vim.fs.joinpath(root, source_dir, "extra.c")
         assert.are.equal(0, vim.fn.writefile({ "int sample_extra(void) { return 0; }" }, extra))
+        if project_type == "application" then
+          assert.are.equal(0, vim.fn.writefile({
+            '#include "sample.h"', "int sample_extra(void);", "int main(void)",
+            "{", "  return sample_run() + sample_extra();", "}",
+          }, vim.fs.joinpath(root, "src", "main.c")))
+        else
+          assert.are.equal(0, vim.fn.writefile({
+            '#include "sample.h"', '#include "testbed.h"', "int sample_extra(void);",
+            "int testbed_run(void)", "{", "  return sample_engine_init() + sample_extra();", "}",
+          }, vim.fs.joinpath(root, "testbed", "src", "testbed.c")))
+        end
         local result
         if build_system == "shell" then
           result = vim.system({ bash, "build.sh" }, { cwd = root, text = true }):wait()
