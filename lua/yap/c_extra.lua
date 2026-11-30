@@ -64,5 +64,14 @@ function M.setup()
   local exe=vim.fn.exepath("clang-format"); if exe=="" then return vim.notify("clang-format is not installed",vim.log.levels.ERROR) end
   vim.cmd("silent %!"..vim.fn.fnameescape(exe))
  end,{desc="Format C/C++ buffer"})
+ vim.keymap.set("n","<leader>ce",function() vim.cmd("CExtractDefinition") end,{desc="C: Extract function definition"})
+ vim.keymap.set("n","<leader>cs",function() vim.cmd("CStructInit") end,{desc="C: Generate struct initializer"})
+ vim.keymap.set("n","<leader>cn",function()
+  vim.ui.input({prompt="New C module name: "},function(name)
+   if name and vim.trim(name)~="" then vim.cmd("CNewModule "..vim.fn.fnameescape(vim.trim(name))) end
+  end)
+ end,{desc="C: Create module"})
+ vim.keymap.set("n","<leader>cF",function() vim.cmd("CFormat") end,{desc="C: Format buffer"})
+ vim.keymap.set("n","<leader>cI",function() vim.cmd("CIncludeFormat") end,{desc="C: Format includes"})
 end
 return M
