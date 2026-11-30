@@ -779,7 +779,7 @@ local function find_project_executable(root)
 	local name = vim.fn.fnamemodify(root, ":t")
 	local suffix = paths.is_windows and ".exe" or ""
 	for _, executable_name in ipairs({ name, name .. "_testbed" }) do
-		for _, directory in ipairs({ "bin", "build/bin", "build" }) do
+		for _, directory in ipairs({ "", "bin", "build/bin", "build" }) do
 			local executable = root .. "/" .. directory .. "/" .. executable_name .. suffix
 			if vim.fn.filereadable(executable) == 1 then
 				return executable
