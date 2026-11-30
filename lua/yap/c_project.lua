@@ -154,16 +154,16 @@ local function add_build_files(files, name, build_system, engine)
 			vim.list_extend(root, { "add_subdirectory(engine)", "add_subdirectory(testbed)" })
 			files["engine/CMakeLists.txt"] = join({
 				"add_library(" .. name .. "_engine STATIC src/" .. name .. ".c)",
-				"target_include_directories(" .. name .. "_engine PUBLIC \${CMAKE_CURRENT_SOURCE_DIR}/include)",
+				"target_include_directories(" .. name .. "_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)",
 				"if(CMAKE_C_COMPILER_ID MATCHES \"Clang|GNU\")",
 				"	target_compile_options(" .. name .. "_engine PRIVATE -Wall -Wextra -Wpedantic)",
 				"endif()",
 			})
 			files["testbed/CMakeLists.txt"] = join({
 				"add_executable(" .. name .. "_testbed src/main.c src/testbed.c)",
-				"target_include_directories(" .. name .. "_testbed PRIVATE \${CMAKE_CURRENT_SOURCE_DIR}/include)",
+				"target_include_directories(" .. name .. "_testbed PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)",
 				"target_link_libraries(" .. name .. "_testbed PRIVATE " .. name .. "_engine)",
-				"set_target_properties(" .. name .. "_testbed PROPERTIES RUNTIME_OUTPUT_DIRECTORY \"\${CMAKE_BINARY_DIR}/bin\")",
+				"set_target_properties(" .. name .. "_testbed PROPERTIES RUNTIME_OUTPUT_DIRECTORY \"${CMAKE_BINARY_DIR}/bin\")",
 				"if(CMAKE_C_COMPILER_ID MATCHES \"Clang|GNU\")",
 				"	target_compile_options(" .. name .. "_testbed PRIVATE -Wall -Wextra -Wpedantic)",
 				"endif()",
@@ -172,7 +172,7 @@ local function add_build_files(files, name, build_system, engine)
 			vim.list_extend(root, {
 				"add_executable(" .. name .. " src/main.c src/" .. name .. ".c)",
 				"target_include_directories(" .. name .. " PRIVATE include)",
-				"set_target_properties(" .. name .. " PROPERTIES RUNTIME_OUTPUT_DIRECTORY \"\${CMAKE_BINARY_DIR}/bin\")",
+				"set_target_properties(" .. name .. " PROPERTIES RUNTIME_OUTPUT_DIRECTORY \"${CMAKE_BINARY_DIR}/bin\")",
 				"if(CMAKE_C_COMPILER_ID MATCHES \"Clang|GNU\")",
 				"	target_compile_options(" .. name .. " PRIVATE -Wall -Wextra -Wpedantic)",
 				"endif()",
