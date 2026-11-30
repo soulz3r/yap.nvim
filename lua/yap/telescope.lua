@@ -158,7 +158,7 @@ function M.setup(opts)
 		local root, executables = projects.list_executables(path)
 
 		if #executables == 0 then
-			vim.notify("No executables found in " .. root .. "/bin", vim.log.levels.WARN)
+			vim.notify("No executables found in bin/ or build/bin/.", vim.log.levels.WARN)
 			return
 		end
 
@@ -300,7 +300,7 @@ function M.setup(opts)
 			{ label = "Project · Select executable", run = open_executable_picker },
 			{ label = "Project · Stop process", run = projects.stop },
 			{ label = "Project · Rerun last executable", run = projects.rerun },
-			{ label = "C · Generate new project", run = function() prompt_command("CNewProject", "New C project name: ") end },
+			{ label = "Project · Generate new project", run = function() require("yap.c_project").prompt() end },
 			{ label = "C · Create module", run = function() prompt_command("CNewModule", "New module name: ") end },
 			{ label = "C · Switch source/header", run = function() vim.cmd("CSwitchHeader") end },
 			{ label = "C · Insert include", run = function() vim.cmd("YapInsertInclude") end },
@@ -378,7 +378,7 @@ function M.setup(opts)
 				{ label = "Run executable", run = function() open_executable_picker(path) end },
 				{ label = "Clean", run = function() projects.clean(path) end },
 				{ label = "Clean and rebuild", run = function() projects.rebuild(path) end },
-				{ label = "Choose build script", run = function() open_build_script_picker(path) end },
+				{ label = "Choose shell build script", run = function() open_build_script_picker(path) end },
 			}
 			open_action_picker("Project actions · " .. vim.fn.fnamemodify(path, ":t") .. " · " .. summary, actions_list)
 		end)
@@ -472,12 +472,12 @@ function M.setup(opts)
 			telescope.extensions.project.project()
 		end, map_opts("Projects"))
 
-		vim.keymap.set("n", "<leader>pr", open_project_run_picker, map_opts("Build and run C project"))
-		vim.keymap.set("n", "<leader>pb", projects.build, map_opts("Build C project"))
-		vim.keymap.set("n", "<leader>pc", projects.clean, map_opts("Clean C project"))
-		vim.keymap.set("n", "<leader>pB", projects.rebuild, map_opts("Clean and rebuild C project"))
-		vim.keymap.set("n", "<leader>pS", open_build_script_picker, map_opts("Select project build script"))
-		vim.keymap.set("n", "<leader>pe", open_executable_picker, map_opts("Run project executable"))
+		vim.keymap.set("n", "<leader>pr", open_project_run_picker, map_opts("Build and run project"))
+		vim.keymap.set("n", "<leader>pb", projects.build, map_opts("Build project"))
+		vim.keymap.set("n", "<leader>pc", projects.clean, map_opts("Clean project"))
+		vim.keymap.set("n", "<leader>pB", projects.rebuild, map_opts("Clean and rebuild project"))
+		vim.keymap.set("n", "<leader>pS", open_build_script_picker, map_opts("Select shell build script"))
+		vim.keymap.set("n", "<leader>pe", open_executable_picker, map_opts("Select project executable"))
 		vim.keymap.set("n", "<leader>ps", projects.stop, map_opts("Stop project process"))
 		vim.keymap.set("n", "<leader>pR", projects.rerun, map_opts("Rerun last executable"))
 	end
