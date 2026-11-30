@@ -213,7 +213,7 @@ local function open_output(root, title, initial_section)
 		local trimmed = vim.trim(line)
 		local group
 
-		if trimmed == "YAP PROJECT WORKFLOW" then
+		if trimmed == "YAP / PROJECT WORKFLOW" then
 			group = "YapPhase"
 		elseif trimmed:match("^─+ .- ─*$") then
 			group = "YapPhase"
