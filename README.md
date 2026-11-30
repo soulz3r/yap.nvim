@@ -83,8 +83,8 @@ The float uses the plugin-owned `YapFloatNormal`, `YapFloatBorder`, and `YapFloa
 | `<leader>pb` | Build the current project |
 | `<leader>pc` | Clean the current project |
 | `<leader>pB` | Clean and rebuild the current project |
-| `<leader>pS` | Choose a build script |
-| `<leader>pe` | Choose an executable from `bin/` |
+| `<leader>pS` | Choose a shell build script |
+| `<leader>pe` | Choose an executable from `bin/` or `build/bin/` |
 | `<leader>ps` | Stop the active project process |
 | `<leader>pR` | Rerun the last executable |
 
