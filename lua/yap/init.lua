@@ -20,7 +20,16 @@ function M.setup(opts)
   M.dap.setup()
   M.lsp.setup()
   vim.api.nvim_create_user_command("CNewProject", function(args) M.c_project.create(args.args) end, { nargs = 1, desc = "Generate C23 CMake project" })
-	if config.telescope then require("yap.telescope").setup(config) end
+\tif config.keymaps ~= false then
+\t\tvim.keymap.set("n", "<leader>pn", function()
+\t\t\tvim.ui.input({ prompt = "New C project name: " }, function(name)
+\t\t\t\tif name and vim.trim(name) ~= "" then
+\t\t\t\t\tvim.cmd("CNewProject " .. vim.fn.fnameescape(vim.trim(name)))
+\t\t\t\tend
+\t\t\tend)
+\t\tend, { desc = "YAP: Generate C project" })
+\tend
+\tif config.telescope then require("yap.telescope").setup(config) end
 	return M
 end
 return M
