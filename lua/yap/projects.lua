@@ -694,11 +694,13 @@ local function get_build_command(root, append, selected_script)
 				"Build system: CMake",
 				"Build directory: " .. build_dir,
 			})
-			return {
+			local command = {
 				cmake, "-S", root, "-B", build_dir,
 				"-DCMAKE_BUILD_TYPE=Debug",
 				"-DCMAKE_EXPORT_COMPILE_COMMANDS=ON",
-			}, "configure"
+			}
+			if vim.fn.exepath("ninja") ~= "" then vim.list_extend(command, { "-G", "Ninja" }) end
+			return command, "configure"
 		end
 
 		append({ "Action: Compile project", "Build system: CMake", "Build directory: " .. build_dir })
@@ -851,12 +853,14 @@ local function build(root, append, callback, selected_script)
 end
 
 local function clean(root, append, callback)
-	local script = clean_script(root)
+	local config = require("yap.project_config").load(root) or {}
+	local preferred = config.build_system
+	local script = (not preferred or preferred == "shell") and clean_script(root) or nil
 	local command
 	if script then
 		command = script_command(script)
 		append({ "Action: Remove generated build artifacts", "Clean script: " .. script })
-	elseif vim.fn.filereadable(root .. "/CMakeLists.txt") == 1
+	elseif (not preferred or preferred == "cmake") and vim.fn.filereadable(root .. "/CMakeLists.txt") == 1
 		and vim.fn.filereadable(build_directory(root) .. "/CMakeCache.txt") == 1
 	then
 		local cmake = vim.fn.exepath("cmake")
@@ -864,7 +868,7 @@ local function clean(root, append, callback)
 			command = { cmake, "--build", build_directory(root), "--target", "clean" }
 			append({ "Action: Remove generated build artifacts", "Build system: CMake" })
 		end
-	elseif vim.fn.filereadable(root .. "/meson.build") == 1
+	elseif (not preferred or preferred == "meson") and vim.fn.filereadable(root .. "/meson.build") == 1
 		and vim.fn.filereadable(build_directory(root) .. "/meson-private/coredata.dat") == 1
 	then
 		local meson = vim.fn.exepath("meson")
@@ -872,15 +876,17 @@ local function clean(root, append, callback)
 			command = { meson, "compile", "-C", build_directory(root), "--clean" }
 			append({ "Action: Remove generated build artifacts", "Build system: Meson" })
 		end
-	elseif vim.fn.filereadable(root .. "/Makefile") == 1 then
+	elseif (not preferred or preferred == "make") and vim.fn.filereadable(root .. "/Makefile") == 1 then
 		local make = vim.fn.exepath("make")
 		if make == "" then make = vim.fn.exepath("gmake") end
 		if make ~= "" then
 			command = { make, "clean" }
 			append({ "Action: Remove generated build artifacts", "Build system: Make" })
 		end
-	elseif vim.fn.filereadable(root .. "/build.ninja") == 1
-		or vim.fn.filereadable(root .. "/build/build.ninja") == 1
+	elseif (not preferred or preferred == "ninja") and (
+		vim.fn.filereadable(root .. "/build.ninja") == 1
+		or vim.fn.filereadable(build_directory(root) .. "/build.ninja") == 1
+	)
 	then
 		local ninja = vim.fn.exepath("ninja")
 		if ninja ~= "" then

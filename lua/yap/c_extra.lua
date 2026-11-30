@@ -38,7 +38,7 @@ function M.setup()
   if vim.bo[b].filetype~="c" or not n or not contains(n,"function_declarator") then return vim.notify("Cursor must be on a C function declaration",vim.log.levels.WARN) end
   local decl=vim.treesitter.get_node_text(n,b):gsub("%s*;$","")
   if decl:match("%f[%w_]static%f[^%w_]") or decl:match("%f[%w_]inline%f[^%w_]") then return vim.notify("Static/inline declarations are not extracted",vim.log.levels.WARN) end
-  local name=decl:match("([%a_][%w_]*)%s*%([^()]*%)%s*$"); local header=vim.api.nvim_buf_get_name(b)
+  local name=require("yap.c_ast").declarator_name(n,b); local header=vim.api.nvim_buf_get_name(b)
   if not name or not header:match("%.[Hh]$") then return vim.notify("Save a .h header and place cursor on a simple function declaration",vim.log.levels.WARN) end
   local target=header:gsub("%.[Hh]$",".c"); local lines=vim.fn.filereadable(target)==1 and vim.fn.readfile(target) or {'#include "'..vim.fn.fnamemodify(header,":t")..'"',""}
   if table.concat(lines,"\n"):find(name.."%s*%(") then return vim.notify("Definition may already exist",vim.log.levels.WARN) end

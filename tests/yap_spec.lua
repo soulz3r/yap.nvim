@@ -91,6 +91,11 @@ describe("YAP task validation", function()
     local valid = require("yap.tasks").validate_task({ command = "clang", args = { 42 } })
     assert.is_false(valid)
   end)
+
+  it("rejects non-string task labels", function()
+    local valid = require("yap.tasks").validate_task({ command = "clang", label = 123 })
+    assert.is_false(valid)
+  end)
 end)
 
 describe("YAP project templates", function()
