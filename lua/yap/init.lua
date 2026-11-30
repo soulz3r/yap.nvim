@@ -14,6 +14,7 @@ M.c_project = require("yap.c_project")
 M.include_formatter = require("yap.include_formatter")
 M.dap = require("yap.dap")
 M.lsp = require("yap.lsp")
+M.actions = require("yap.actions")
 
 local setup_done = false
 local defaults = {
@@ -35,6 +36,7 @@ function M.setup(opts)
   M.include_formatter.setup()
   M.dap.setup(vim.tbl_extend("force", config.dap, { keymaps = config.keymaps }))
   M.lsp.setup({ keymaps = config.keymaps })
+  M.actions.setup({ keymaps = config.keymaps })
   M.tasks.setup(vim.tbl_extend("force", config.tasks, { keymaps = config.keymaps }))
   if config.tests.enabled ~= false then M.tests.setup() end
   M.symbols.setup(vim.tbl_extend("force", config.symbols, { keymaps = config.keymaps }))

@@ -231,6 +231,25 @@ describe("YAP generated project integration", function()
   end)
 end)
 
+
+describe("YAP core keymaps", function()
+  it("registers project workflows without Telescope", function()
+    local actions = require("yap.actions")
+    local old_set, old_command = vim.keymap.set, vim.api.nvim_create_user_command
+    local maps, commands = {}, {}
+    vim.keymap.set = function(mode, lhs, rhs, opts) maps[lhs] = { mode = mode, rhs = rhs, opts = opts } end
+    vim.api.nvim_create_user_command = function(name, callback, opts) commands[name] = { callback = callback, opts = opts } end
+    actions.setup({ keymaps = true })
+    vim.keymap.set, vim.api.nvim_create_user_command = old_set, old_command
+    for _, lhs in ipairs({ "<leader>pa", "<leader>pp", "<leader>pr", "<leader>pb",
+      "<leader>pc", "<leader>pB", "<leader>pe", "<leader>pt", "<leader>pT", "<leader>pd" }) do
+      assert.is_truthy(maps[lhs], "missing mapping: " .. lhs)
+    end
+    assert.is_truthy(commands.YapActions)
+    assert.is_truthy(commands.YapProjects)
+  end)
+end)
+
 describe("YAP project root detection", function()
   it("recognizes a project with only YAP metadata", function()
     local root = vim.fn.tempname()
