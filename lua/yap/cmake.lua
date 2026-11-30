@@ -1,0 +1,47 @@
+local M = {}
+local function root()
+  local file=vim.api.nvim_buf_get_name(0)
+  return vim.fs.root(file~="" and vim.fs.dirname(file) or vim.fn.getcwd(), {"CMakePresets.json","CMakeLists.txt"}) or vim.fn.getcwd()
+end
+local function run(args)
+  local exe=vim.fn.exepath(args[1])
+  if exe=="" then return vim.notify(args[1].." is not installed",vim.log.levels.ERROR) end
+  args[1]=exe
+  vim.cmd("botright 15new")
+  vim.fn.termopen(args,{cwd=root()})
+  vim.cmd("startinsert")
+end
+local function build_dir() return root().."/build" end
+function M.configure()
+  run({"cmake","-S",root(),"-B",build_dir(),"-DCMAKE_BUILD_TYPE=Debug","-DCMAKE_EXPORT_COMPILE_COMMANDS=ON"})
+end
+function M.build()
+  if vim.fn.isdirectory(build_dir())~=1 then return M.configure() end
+  run({"cmake","--build",build_dir(),"--parallel"})
+end
+function M.clean() run({"cmake","--build",build_dir(),"--target","clean"}) end
+function M.test()
+  if vim.fn.isdirectory(build_dir())~=1 then return vim.notify("Configure the project first",vim.log.levels.WARN) end
+  run({"ctest","--test-dir",build_dir(),"--output-on-failure"})
+end
+function M.targets()
+  if vim.fn.isdirectory(build_dir())~=1 then return vim.notify("Configure the project first",vim.log.levels.WARN) end
+  run({"cmake","--build",build_dir(),"--target","help"})
+end
+function M.run()
+  local name=vim.fn.fnamemodify(root(),":t")
+  for _,p in ipairs({build_dir().."/bin/"..name,build_dir().."/"..name,build_dir().."/"..name..".exe"}) do
+    if vim.fn.executable(p)==1 then
+      local cmd={p}; local args=vim.fn.input("Arguments: ")
+      if args~="" then vim.list_extend(cmd,vim.split(args,"%s+")) end
+      run(cmd); return
+    end
+  end
+  vim.notify("Build executable not found: "..name,vim.log.levels.WARN)
+end
+function M.setup()
+  for name,fn in pairs({YapCMakeConfigure=M.configure,YapCMakeBuild=M.build,YapCMakeRun=M.run,YapCMakeClean=M.clean,YapCMakeTest=M.test,YapCMakeTargets=M.targets}) do
+    vim.api.nvim_create_user_command(name,fn,{desc=name:gsub("YapCMake","CMake ")})
+  end
+end
+return M
