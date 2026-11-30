@@ -77,7 +77,21 @@ local function project_root(path)
 		path = vim.fs.dirname(path)
 	end
 
-	return vim.fs.root(path, root_markers) or path
+	local root = vim.fs.root(path, root_markers) or path
+
+	-- A generated Ninja file inside build/ is not the source project root.
+	if vim.fs.basename(root) == "build" and vim.fn.filereadable(root .. "/build.ninja") == 1 then
+		local parent = vim.fs.dirname(root)
+		for _, marker in ipairs({ ".git", "meson.build", "CMakeLists.txt", "Makefile" }) do
+			if vim.fn.isdirectory(parent .. "/" .. marker) == 1
+				or vim.fn.filereadable(parent .. "/" .. marker) == 1
+			then
+				return parent
+			end
+		end
+	end
+
+	return root
 end
 
 local function stop_active_job()
