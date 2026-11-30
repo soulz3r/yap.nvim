@@ -81,8 +81,9 @@ YAP reads optional project metadata from `.yap/project.json`. The C23 generator 
 The build system and build directory guide project detection; missing metadata falls back to automatic detection. Custom tasks use an executable plus an argument array, never shell-evaluated command strings. Task working directories must stay inside the project.
 
 - `:YapTasks` or `<leader>pt`: open built-in and project-defined tasks.
+- `:YapDebug` or `<leader>pd`: build the current project, then launch nvim-dap (when installed).
 - `:YapTask format`: run a named custom task.
-- `:YapTests`: discover and select CTest tests.
+- `:YapTests`: discover and select CTest or Meson tests.
 - `:YapTest [regex]`: run all tests or filter by CTest regular expression.
 - `:YapSymbols` or `<leader>cS`: browse document symbols using LSP, with Tree-sitter fallback.
 

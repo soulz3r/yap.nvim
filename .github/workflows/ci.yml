@@ -30,7 +30,10 @@ jobs:
           version: ${{ matrix.nvim }}
       - name: Install test dependencies (Linux)
         if: runner.os == 'Linux'
-        run: git clone --depth 1 https://github.com/nvim-lua/plenary.nvim /tmp/plenary.nvim
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake make
+          git clone --depth 1 https://github.com/nvim-lua/plenary.nvim /tmp/plenary.nvim
       - name: Run headless tests (Linux)
         if: runner.os == 'Linux'
         run: |

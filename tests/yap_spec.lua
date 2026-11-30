@@ -118,3 +118,55 @@ describe("YAP optional integrations", function()
     assert.is_false(yap.dap.setup({ enabled = true }))
   end)
 end)
+
+describe("YAP generated project integration", function()
+  it("builds generated templates and discovers added source files", function()
+    if vim.fn.has("win32") == 1 then return end
+    local clang = vim.fn.exepath("clang")
+    local make = vim.fn.exepath("make")
+    local cmake = vim.fn.exepath("cmake")
+    local bash = vim.fn.exepath("bash")
+    if clang == "" or make == "" or cmake == "" or bash == "" then
+      pending("clang, make, cmake, and bash are required for template integration tests")
+      return
+    end
+
+    local generator = require("yap.c_project")
+    for _, build_system in ipairs({ "shell", "make", "cmake" }) do
+      for _, project_type in ipairs({ "application", "engine_testbed" }) do
+        local root = vim.fn.tempname()
+        vim.fn.mkdir(root, "p")
+        local files = assert(generator.render("sample", build_system, project_type))
+        for relative, content in pairs(files) do
+          local path = vim.fs.joinpath(root, relative)
+          vim.fn.mkdir(vim.fs.dirname(path), "p")
+          local lines = vim.split(content, "\n", { plain = true, trimempty = true })
+          assert.are.equal(0, vim.fn.writefile(lines, path), "could not write " .. relative)
+        end
+
+        local source_dir = project_type == "engine_testbed" and "engine/src" or "src"
+        local extra = vim.fs.joinpath(root, source_dir, "extra.c")
+        assert.are.equal(0, vim.fn.writefile({ "int sample_extra(void) { return 0; }" }, extra))
+        local result
+        if build_system == "shell" then
+          result = vim.system({ bash, "build.sh" }, { cwd = root, text = true }):wait()
+        elseif build_system == "make" then
+          result = vim.system({ make, "-C", root }, { cwd = root, text = true }):wait()
+        else
+          local configure = vim.system({
+            cmake, "-S", root, "-B", vim.fs.joinpath(root, "build"), "-DCMAKE_C_COMPILER=clang",
+          }, { cwd = root, text = true }):wait()
+          assert.are.equal(0, configure.code, configure.stderr)
+          result = vim.system({ cmake, "--build", vim.fs.joinpath(root, "build") }, {
+            cwd = root, text = true,
+          }):wait()
+        end
+
+        assert.are.equal(0, result.code, result.stderr)
+        local executable_name = "sample" .. (project_type == "engine_testbed" and "_testbed" or "")
+        assert.are.equal(1, vim.fn.filereadable(vim.fs.joinpath(root, "bin", executable_name)))
+        vim.fn.delete(root, "rf")
+      end
+    end
+  end)
+end)
