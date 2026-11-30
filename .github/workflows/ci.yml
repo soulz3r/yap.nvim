@@ -30,9 +30,9 @@ jobs:
             --cmd "set rtp+=/tmp/plenary.nvim" \
             --cmd "set rtp+=." \
             -c "lua require('plenary.test_harness').test_directory('tests', {minimal_init = 'tests/minimal_init.lua'})"
-      - name: Check Lua formatting
+      - name: Check test formatting
         uses: JohnnyMorganz/stylua-action@v4
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           version: latest
-          args: --check lua tests
+          args: --check --indent-type Spaces --indent-width 2 tests

@@ -28,6 +28,7 @@ With lazy.nvim:
 {
   "soulz3r/yap.nvim",
   dependencies = {
+    -- Optional: only needed when telescope = true.
     "nvim-telescope/telescope.nvim",
     "nvim-telescope/telescope-project.nvim",
   },
@@ -51,6 +52,45 @@ With lazy.nvim:
 ```
 
 Set `projects_dir` to your project directory. If omitted, YAP uses `PROJECTS_DIR`, `D:/config/projects` on Windows, or `~/projects` elsewhere. Telescope integration is disabled by default; set `telescope = true` to enable it. When enabling it, install both Telescope and `telescope-project.nvim` as shown above.
+
+## Project configuration and tasks
+
+YAP reads optional project metadata from `.yap/project.json`. The C23 generator creates this file automatically:
+
+```json
+{
+  "version": 1,
+  "name": "my-project",
+  "language": "c",
+  "standard": "c23",
+  "build_system": "cmake",
+  "build_directory": "build",
+  "executable": "bin/my-project",
+  "compiler": "clang",
+  "debugger": "lldb",
+  "tasks": {
+    "format": {
+      "label": "Format C sources",
+      "command": "clang-format",
+      "args": ["-i", "src/main.c"]
+    }
+  }
+}
+```
+
+The build system and build directory guide project detection; missing metadata falls back to automatic detection. Custom tasks use an executable plus an argument array, never shell-evaluated command strings. Task working directories must stay inside the project.
+
+- `:YapTasks` or `<leader>pt`: open built-in and project-defined tasks.
+- `:YapTask format`: run a named custom task.
+- `:YapTests`: discover and select CTest tests.
+- `:YapTest [regex]`: run all tests or filter by CTest regular expression.
+- `:YapSymbols` or `<leader>cS`: browse document symbols using LSP, with Tree-sitter fallback.
+
+nvim-dap is optional. If it is not installed, YAP's project and build features continue to work. Disable the debugger integration with `dap = { enabled = false }`.
+
+## Generated project modules
+
+Generated CMake and Make projects use source discovery rules so new files created by `:CNewModule` are included on the next build. Engine/testbed projects create new modules under `engine/include` and `engine/src`.
 
 ## CMake workflow
 

@@ -1,7 +1,7 @@
 local M = {}
 local projects = require("yap.projects")
 -- Compatibility facade: all operations share YAP's project process engine and output UI.
-function M.configure() return projects.build() end
+function M.configure() return projects.configure() end
 function M.build() return projects.build() end
 function M.clean() return projects.clean() end
 function M.run() return projects.run() end

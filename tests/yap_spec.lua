@@ -54,3 +54,58 @@ describe("YAP include formatter", function()
     vim.api.nvim_buf_delete(buf, { force = true })
   end)
 end)
+
+describe("YAP project configuration", function()
+  local config
+  before_each(function()
+    package.loaded["yap.project_config"] = nil
+    config = require("yap.project_config")
+  end)
+
+  it("round-trips project metadata", function()
+    local root = vim.fn.tempname()
+    vim.fn.mkdir(root, "p")
+    assert.is_true(config.save(root, { name = "sample", standard = "c23", tasks = {} }))
+    local loaded = assert(config.load(root))
+    assert.are.equal("sample", loaded.name)
+    assert.are.equal(1, loaded.version)
+    vim.fn.delete(root, "rf")
+  end)
+
+  it("rejects absolute output paths", function()
+    local valid = config.validate({ version = 1, build_directory = "/tmp/out" })
+    assert.is_false(valid)
+  end)
+end)
+
+describe("YAP task validation", function()
+  it("accepts argv-based tasks", function()
+    local valid = require("yap.tasks").validate_task({
+      command = "clang", args = { "-std=c23", "src/main.c" }, cwd = "build",
+    })
+    assert.is_true(valid)
+  end)
+
+  it("rejects non-string arguments", function()
+    local valid = require("yap.tasks").validate_task({ command = "clang", args = { 42 } })
+    assert.is_false(valid)
+  end)
+end)
+
+describe("YAP project templates", function()
+  local generator = require("yap.c_project")
+
+  it("discovers application source files for Make and CMake", function()
+    local make = assert(generator.render("sample", "make", "application"))
+    assert.is_truthy(make.Makefile:find("$(wildcard src/*.c)", 1, true))
+    local cmake = assert(generator.render("sample", "cmake", "application"))
+    assert.is_truthy(cmake["CMakeLists.txt"]:find("CONFIGURE_DEPENDS src/*.c", 1, true))
+  end)
+
+  it("discovers engine and testbed sources", function()
+    local make = assert(generator.render("sample", "make", "engine_testbed"))
+    assert.is_truthy(make.Makefile:find("$(wildcard engine/src/*.c)", 1, true))
+    local cmake = assert(generator.render("sample", "cmake", "engine_testbed"))
+    assert.is_truthy(cmake["engine/CMakeLists.txt"]:find("CONFIGURE_DEPENDS src/*.c", 1, true))
+  end)
+end)

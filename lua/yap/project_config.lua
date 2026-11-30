@@ -11,6 +11,12 @@ local function validate(config)
   for _, key in ipairs(string_fields) do
     if config[key] ~= nil and type(config[key]) ~= "string" then return false, key .. " must be a string" end
   end
+  for _, key in ipairs({ "build_directory", "executable" }) do
+    local value = config[key]
+    if value and (value:match("^[/\\\\]") or value:match("^%a:[/\\\\]") or value:match("(^|[/\\\\])%.%.([/\\\\]|$)")) then
+      return false, key .. " must be a relative path inside the project"
+    end
+  end
   if config.tasks ~= nil and type(config.tasks) ~= "table" then return false, "tasks must be an object" end
   return true
 end

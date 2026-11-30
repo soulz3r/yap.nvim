@@ -661,7 +661,9 @@ local function run_command(command, root, append, callback, output_label, option
 end
 
 local function get_build_command(root, append, selected_script)
-	local script = build_script(root, selected_script)
+	local config = require("yap.project_config").load(root) or {}
+	local preferred = config.build_system
+	local script = (not preferred or preferred == "shell") and build_script(root, selected_script) or nil
 	if script then
 		local command = script_command(script)
 		if not command then
@@ -676,7 +678,7 @@ local function get_build_command(root, append, selected_script)
 		return command, "build"
 	end
 
-	if vim.fn.filereadable(root .. "/CMakeLists.txt") == 1 then
+	if (not preferred or preferred == "cmake") and vim.fn.filereadable(root .. "/CMakeLists.txt") == 1 then
 		local cmake = vim.fn.exepath("cmake")
 		if cmake == "" then
 			append({ "", "This project uses CMake, but CMake is not installed or available in PATH." })
@@ -701,7 +703,7 @@ local function get_build_command(root, append, selected_script)
 		return { cmake, "--build", build_dir, "--parallel" }, "build"
 	end
 
-	if vim.fn.filereadable(root .. "/meson.build") == 1 then
+	if (not preferred or preferred == "meson") and vim.fn.filereadable(root .. "/meson.build") == 1 then
 		local meson = vim.fn.exepath("meson")
 		if meson == "" then
 			append({ "", "This project uses Meson, but meson is not installed or available in PATH." })
@@ -717,7 +719,7 @@ local function get_build_command(root, append, selected_script)
 		return { meson, "compile", "-C", build_dir }, "build"
 	end
 
-	if vim.fn.filereadable(root .. "/Makefile") == 1 then
+	if (not preferred or preferred == "make") and vim.fn.filereadable(root .. "/Makefile") == 1 then
 		local make = vim.fn.exepath("make")
 		if make == "" then make = vim.fn.exepath("gmake") end
 		if make == "" then
@@ -728,8 +730,11 @@ local function get_build_command(root, append, selected_script)
 		return { make, "--jobs" }, "build"
 	end
 
-	local ninja_file = vim.fn.filereadable(root .. "/build.ninja") == 1 and root .. "/build.ninja"
-		or (vim.fn.filereadable(root .. "/build/build.ninja") == 1 and root .. "/build/build.ninja")
+	local configured_ninja = build_directory(root) .. "/build.ninja"
+	local ninja_file = (not preferred or preferred == "ninja") and (
+		vim.fn.filereadable(root .. "/build.ninja") == 1 and root .. "/build.ninja"
+		or (vim.fn.filereadable(configured_ninja) == 1 and configured_ninja)
+	) or nil
 	if ninja_file then
 		local ninja = vim.fn.exepath("ninja")
 		if ninja == "" then
@@ -751,6 +756,11 @@ local function get_build_command(root, append, selected_script)
 end
 
 local function find_project_executable(root)
+	local config = require("yap.project_config").load(root)
+	if config and config.executable and config.executable ~= "" then
+		local configured = vim.fs.normalize(vim.fs.joinpath(root, config.executable))
+		if vim.fn.filereadable(configured) == 1 then return configured end
+	end
 	local name = vim.fn.fnamemodify(root, ":t")
 	local suffix = paths.is_windows and ".exe" or ""
 	for _, executable_name in ipairs({ name, name .. "_testbed" }) do
@@ -920,6 +930,25 @@ function M.run_task(task, path)
 	end, "TASK OUTPUT", { env = task.env })
 end
 
+function M.configure(path)
+	local root = project_root(path)
+	if vim.fn.filereadable(root .. "/CMakeLists.txt") ~= 1 then
+		return vim.notify("No CMakeLists.txt found in the current project", vim.log.levels.WARN)
+	end
+	local cmake = vim.fn.exepath("cmake")
+	if cmake == "" then return vim.notify("cmake is not installed or available in PATH", vim.log.levels.ERROR) end
+	local directory = build_directory(root)
+	local command = { cmake, "-S", root, "-B", directory, "-DCMAKE_BUILD_TYPE=Debug", "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON" }
+	if vim.fn.exepath("ninja") ~= "" and vim.fn.filereadable(directory .. "/CMakeCache.txt") ~= 1 then
+		vim.list_extend(command, { "-G", "Ninja" })
+	end
+	local append = open_output(root, "Configure CMake", "CONFIGURATION")
+	append({ "Build system: CMake", "Build directory: " .. directory })
+	run_command(command, root, append, function(code, elapsed)
+		append(result_lines(code == 0, code, elapsed, "CONFIGURATION"))
+	end, "CONFIGURE OUTPUT")
+end
+
 function M.build(path, selected_script)
 	local root = project_root(path)
 	local append = open_output(root, "Build Project", "BUILD")
@@ -1082,7 +1111,7 @@ function M.project_executable(path)
 		name = name .. "_testbed"
 	end
 
-	return vim.fs.joinpath(build_directory(root), "bin", name) .. (paths.is_windows and ".exe" or "")
+	return root .. "/bin/" .. name .. (paths.is_windows and ".exe" or "")
 end
 
 function M.parse_args(input)

@@ -47,8 +47,14 @@ function M.setup()
  vim.api.nvim_create_user_command("CStructInit",struct_initializer,{desc="Generate designated C struct initializer"})
  vim.api.nvim_create_user_command("CNewModule",function(a)
   local name=a.args; if not name:match("^[%w_%-]+$") then return vim.notify("Usage: :CNewModule name",vim.log.levels.ERROR) end
-  local root=require("yap.projects").get_root(); vim.fn.mkdir(root.."/include","p"); vim.fn.mkdir(root.."/src","p")
-  local guard=name:upper():gsub("[^%w]","_").."_H"; local h=root.."/include/"..name..".h"; local c=root.."/src/"..name..".c"
+  local root=require("yap.projects").get_root()
+  local config=require("yap.project_config").load(root) or {}
+  local base=config.project_type=="engine_testbed" and "engine" or ""
+  local include_dir=base~="" and (base.."/include") or "include"
+  local source_dir=base~="" and (base.."/src") or "src"
+  vim.fn.mkdir(root.."/"..include_dir,"p"); vim.fn.mkdir(root.."/"..source_dir,"p")
+  local guard=name:upper():gsub("[^%w]","_").."_H"
+  local h=root.."/"..include_dir.."/"..name..".h"; local c=root.."/"..source_dir.."/"..name..".c"
   if vim.fn.filereadable(h)==1 or vim.fn.filereadable(c)==1 then return vim.notify("Module already exists",vim.log.levels.WARN) end
   vim.fn.writefile({"#ifndef "..guard,"#define "..guard,"","#endif /* "..guard.." */"},h)
   vim.fn.writefile({'#include "'..name..'.h"',""},c); vim.cmd.edit(vim.fn.fnameescape(c))

@@ -220,6 +220,18 @@ local function make_files(name, build_system, project_type)
 	return files
 end
 
+function M.render(name, build_system, project_type)
+	if type(name) ~= "string" or not name:match("^[%a_][%w_%-]*$") then
+		return nil, "Invalid project name"
+	end
+	if not vim.tbl_contains({ "shell", "cmake", "make" }, build_system)
+		or not vim.tbl_contains({ "application", "engine_testbed" }, project_type)
+	then
+		return nil, "Invalid project template selection"
+	end
+	return make_files(name, build_system, project_type)
+end
+
 function M.create(name, build_system, project_type)
 	if type(name) ~= "string" or not name:match("^[%a_][%w_%-]*$") then
 		vim.notify("Project name must start with a letter or underscore and contain only letters, numbers, underscores, or hyphens.", vim.log.levels.ERROR)
@@ -239,7 +251,8 @@ function M.create(name, build_system, project_type)
 		vim.notify("Path already exists: " .. project_dir, vim.log.levels.ERROR)
 		return
 	end
-	local files = make_files(name, build_system, project_type)
+	local files, render_err = M.render(name, build_system, project_type)
+	if not files then return vim.notify(render_err, vim.log.levels.ERROR) end
 	for relative, file_content in pairs(files) do
 		local path = project_dir .. "/" .. relative
 		vim.fn.mkdir(vim.fs.dirname(path), "p")
