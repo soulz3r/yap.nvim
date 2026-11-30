@@ -17,7 +17,7 @@ local function validate(config)
   for _, key in ipairs({ "build_directory", "executable" }) do
     local value = config[key]
     if value ~= nil then
-      local normalized = value:gsub("\\\\", "/")
+      local normalized = value:gsub("\\", "/")
       if normalized == "" or normalized:sub(1, 1) == "/" or normalized:match("^%a:/")
         or normalized == ".." or normalized:match("^%.%./")
         or normalized:match("/%.%./") or normalized:match("/%.%.$")

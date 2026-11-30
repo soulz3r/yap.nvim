@@ -109,3 +109,12 @@ describe("YAP project templates", function()
     assert.is_truthy(cmake["engine/CMakeLists.txt"]:find("CONFIGURE_DEPENDS src/*.c", 1, true))
   end)
 end)
+
+describe("YAP optional integrations", function()
+  it("loads the plugin without nvim-dap installed", function()
+    package.loaded["dap"] = nil
+    local yap = require("yap")
+    assert.is_table(yap.dap)
+    assert.is_false(yap.dap.setup({ enabled = true }))
+  end)
+end)
