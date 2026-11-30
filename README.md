@@ -14,7 +14,7 @@ A small Neovim toolkit for C/C++ project workflows. YAP handles project detectio
 - Show ANSI-colored process output in a floating window.
 - Parse common GCC/Clang and MSVC diagnostics into the quickfix list.
 - C/C++ helpers for switching source/header files, inserting includes, viewing project metadata, extracting definition stubs, generating struct initializers and C modules.
-- Guided C23 project generator with Bash, CMake, and Make templates, plus application, library, or application + library layouts (`:YapNewProject`).
+- Guided C23 project generator with Bash, CMake, and Make templates, plus application-only or application + engine/testbed layouts (`:YapNewProject`).
 - Include deduplication and directory-based local include grouping, with automatic formatting before save.
 - CMake configure/build/run/clean, target listing and CTest integration (`:YapCMake*`).
 - clangd configuration and LLDB DAP with CodeLLDB fallback.
@@ -70,7 +70,7 @@ The float uses the plugin-owned `YapFloatNormal`, `YapFloatBorder`, and `YapFloa
 
 | Keymap | Action |
 |---|---|
-| `<leader>pn` | Guided project generator (Bash, CMake, Make; application, library, or both) |
+| `<leader>pn` | Guided project generator (Bash, CMake, Make; application-only or application + engine/testbed) |
 
 ### Telescope
 
