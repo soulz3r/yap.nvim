@@ -13,7 +13,11 @@ A small Neovim toolkit for C/C++ project workflows. YAP handles project detectio
 - Persist the last executed project and executable across Neovim sessions.
 - Show ANSI-colored process output in a floating window.
 - Parse common GCC/Clang and MSVC diagnostics into the quickfix list.
-- C/C++ helpers for switching source/header files, inserting includes, and viewing project metadata.
+- C/C++ helpers for switching source/header files, inserting includes, viewing project metadata, extracting definition stubs, generating struct initializers and C modules.
+- C23 + CMake project scaffold generator (`:CNewProject`).
+- Include deduplication and directory-based local include grouping, with automatic formatting before save.
+- CMake configure/build/run/clean, target listing and CTest integration (`:YapCMake*`).
+- clangd configuration and LLDB DAP with CodeLLDB fallback.
 - Optional Telescope Projects integration with project actions and recent-project restoration.
 
 ## Installation
@@ -48,7 +52,11 @@ With lazy.nvim:
 
 Set `projects_dir` to your project directory. If omitted, YAP uses `PROJECTS_DIR`, `D:/config/projects` on Windows, or `~/projects` elsewhere. Telescope integration is disabled by default; set `telescope = true` to enable it. When enabling it, install both Telescope and `telescope-project.nvim` as shown above.
 
-## CMake workflow\n\nYAP includes project-aware CMake commands for C and C++ projects, including Noct-style projects that build an executable and register tests with CTest. Commands: `:YapCMakeConfigure`, `:YapCMakeBuild`, `:YapCMakeRun`, `:YapCMakeClean`, and `:YapCMakeTest`. `:YapCMakeTargets` lists build targets. Configure exports `compile_commands.json`; Ninja is preferred when installed. Projects using `find_package(fmt REQUIRED)` must have fmt installed through the system package manager.\n\n## Colors
+## CMake workflow
+
+YAP includes project-aware CMake commands for C and C++ projects, including Noct-style projects that build an executable and register tests with CTest. Commands: `:YapCMakeConfigure`, `:YapCMakeBuild`, `:YapCMakeRun`, `:YapCMakeClean`, and `:YapCMakeTest`. `:YapCMakeTargets` lists build targets. Configure exports `compile_commands.json`; Ninja is preferred when installed. Projects using `find_package(fmt REQUIRED)` must have fmt installed through the system package manager.
+
+## Colors
 
 YAP exposes a `highlights` option in `setup()`. Each entry accepts the same highlight options as `vim.api.nvim_set_hl()`, including `fg`, `bg`, `bold`, `italic`, and `link`. Colors are reapplied after every `ColorScheme` event.
 
@@ -72,6 +80,18 @@ The float uses the plugin-owned `YapFloatNormal`, `YapFloatBorder`, and `YapFloa
 | `<leader>ch` | Switch C/C++ source/header |
 | `<leader>ci` | Insert include |
 | `<leader>cp` | Show C project metadata |
+| `:CNewProject name` | Generate C23/CMake project |
+| `:CExtractDefinition` | Create a function stub from a header declaration |
+| `:CStructInit` | Generate designated struct initializer |
+| `:CNewModule name` | Create a header/source pair |
+| `:CFormat` | Format current C/C++ buffer |
+| `:CIncludeFormat` | Deduplicate and group include directives |
+| `:YapCMakeConfigure` | Configure CMake and export compile commands |
+| `:YapCMakeBuild` | Build with CMake |
+| `:YapCMakeRun` | Run the project-named executable |
+| `:YapCMakeTest` | Run CTest with failure output |
+| `:YapCMakeTargets` | List available CMake targets |
+| `:YapCMakeClean` | Clean CMake build artifacts |
 
 Inside Telescope Projects: `<C-g>/gR` builds and runs, `<C-y>/gB` builds, `<C-e>/gE` selects an executable, `<C-a>/gA` opens project actions, `gC` cleans, `gX` cleans and rebuilds, and `gS` chooses a build script.
 
