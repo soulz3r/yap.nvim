@@ -108,68 +108,68 @@ The float uses the plugin-owned `YapFloatNormal`, `YapFloatBorder`, and `YapFloa
 
 ## Keymaps
 
-YAP's core project workflow does not require Telescope. Built-in pickers use Neovim's vim.ui.select() and vim.ui.input(), so they work with the default UI or a UI plugin such as dressing.nvim.
+YAP's core project workflow does not require Telescope. Built-in pickers use Neovim's `vim.ui.select()` and `vim.ui.input()`, so they work with the default UI or a UI plugin such as dressing.nvim.
 
 ### Core project workflow
 
 | Keymap | Action |
 |---|---|
-| <leader>pa | Open the YAP action palette |
-| <leader>pp | Open the project picker |
-| <leader>pn | Generate a project |
-| <leader>pg | Clone a GitHub repository |
-| <leader>pr | Build and run, with an argument prompt |
-| <leader>pb | Build the current project |
-| <leader>pc | Clean the current project |
-| <leader>pB | Clean and rebuild |
-| <leader>pe | Choose an existing executable and run it |
-| <leader>pS | Choose a shell build script |
-| <leader>ps | Stop the active project process |
-| <leader>pR | Rerun the last executable |
-| <leader>pt | Open project tasks |
-| <leader>pT | Discover and select project tests |
-| <leader>pd | Build and debug the current project |
-| <leader>pD | Clear the saved project list (with confirmation) |
+| `<leader>pa` | Open the YAP action palette |
+| `<leader>pp` | Open the project picker |
+| `<leader>pn` | Generate a project |
+| `<leader>pg` | Clone a GitHub repository |
+| `<leader>pr` | Build and run, with an argument prompt |
+| `<leader>pb` | Build the current project |
+| `<leader>pc` | Clean the current project |
+| `<leader>pB` | Clean and rebuild |
+| `<leader>pe` | Choose an existing executable and run it |
+| `<leader>pS` | Choose a shell build script |
+| `<leader>ps` | Stop the active project process |
+| `<leader>pR` | Rerun the last executable |
+| `<leader>pt` | Open project tasks |
+| `<leader>pT` | Discover and select project tests |
+| `<leader>pd` | Build and debug the current project |
+| `<leader>pD` | Clear the saved project list (with confirmation) |
 
-The project picker lists registered projects and project folders found directly inside projects_dir. Selecting one changes Neovim's working directory and opens its project action picker. The action palette also exposes C/C++ and CMake operations. The YapActions and YapProjects commands are available without Telescope.
+The project picker lists registered projects and project folders found directly inside `projects_dir`. Selecting one changes Neovim's working directory and opens its project action picker. The action palette also exposes C/C++ and CMake operations. The `YapActions` and `YapProjects` commands work without Telescope.
 
 ### Telescope integration
 
-When telescope = true, YAP adds the Telescope Projects extension and its extra project actions. Inside Telescope Projects: <C-g>/gR builds and runs, <C-y>/gB builds, <C-e>/gE selects an executable, <C-a>/gA opens project actions, gC cleans, gX cleans and rebuilds, and gS chooses a build script.
+When `telescope = true`, YAP adds the Telescope Projects extension. Inside Telescope Projects: `<C-g>`/`gR` builds and runs, `<C-y>`/`gB` builds, `<C-e>`/`gE` selects an executable, `<C-a>`/`gA` opens project actions, `gC` cleans, `gX` cleans and rebuilds, and `gS` chooses a build script.
 
 ### C and C++ helpers
 
 | Keymap | Action |
 |---|---|
-| <leader>cd | Change working directory to the current file's directory |
-| <leader>cr | Change working directory to the Git root |
-| <leader>cf | Copy the current file path |
-| <leader>ch | Switch between source and header |
-| <leader>ci | Insert an include directive |
-| <leader>cp | Show C project metadata |
-| <leader>ce | Extract a function definition from a header |
-| <leader>cs | Generate a designated struct initializer |
-| <leader>cn | Create a C header/source module |
-| <leader>cF | Format the current buffer with clang-format |
-| <leader>cI | Deduplicate and group include directives |
-| <leader>cS | Browse document symbols |
+| `<leader>cd` | Change working directory to current file's directory |
+| `<leader>cr` | Change working directory to Git root |
+| `<leader>cf` | Copy current file path |
+| `<leader>ch` | Switch source/header |
+| `<leader>ci` | Insert include directive |
+| `<leader>cp` | Show C project metadata |
+| `<leader>ce` | Extract function definition |
+| `<leader>cs` | Generate designated struct initializer |
+| `<leader>cn` | Create C header/source module |
+| `<leader>cF` | Format buffer with clang-format |
+| `<leader>cI` | Deduplicate and group includes |
+| `<leader>cS` | Browse document symbols |
 
 ### LSP
 
-When clangd attaches, YAP provides gd definition, gD declaration, gr references, gi implementation, K hover, plus the <leader>l... group for navigation, code actions, rename, formatting, symbols, and diagnostics.
+When clangd attaches, YAP provides `gd` definition, `gD` declaration, `gr` references, `gi` implementation, `K` hover, plus the `<leader>l...` group for navigation, code actions, rename, formatting, symbols, and diagnostics.
 
 ### CMake
 
 | Keymap | Action |
 |---|---|
-| <leader>mc | Configure the CMake project |
-| <leader>mb | Build the CMake project |
-| <leader>mr | Run the CMake executable |
-| <leader>mC | Clean CMake build artifacts |
-| <leader>mt | Run CTest |
-| <leader>mT | List CMake targets |
+| `<leader>mc` | Configure |
+| `<leader>mb` | Build |
+| `<leader>mr` | Run |
+| `<leader>mC` | Clean |
+| `<leader>mt` | Run CTest |
+| `<leader>mT` | List targets |
 
-Set keymaps = false to disable YAP's mappings while keeping its commands available.
+Set `keymaps = false` to disable YAP's mappings while keeping its commands available.
 
 ## Build conventions
 

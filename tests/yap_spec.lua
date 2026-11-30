@@ -248,6 +248,19 @@ describe("YAP core keymaps", function()
     assert.is_truthy(commands.YapActions)
     assert.is_truthy(commands.YapProjects)
   end)
+
+  it("respects keymaps=false while retaining user commands", function()
+    local actions = require("yap.actions")
+    local old_set, old_command = vim.keymap.set, vim.api.nvim_create_user_command
+    local count, commands = 0, {}
+    vim.keymap.set = function() count = count + 1 end
+    vim.api.nvim_create_user_command = function(name) commands[name] = true end
+    actions.setup({ keymaps = false })
+    vim.keymap.set, vim.api.nvim_create_user_command = old_set, old_command
+    assert.are.equal(0, count)
+    assert.is_true(commands.YapActions)
+    assert.is_true(commands.YapProjects)
+  end)
 end)
 
 describe("YAP project root detection", function()
