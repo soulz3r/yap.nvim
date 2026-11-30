@@ -170,5 +170,6 @@ function M.setup()
 
 	vim.api.nvim_create_user_command("CProjectInfo", compile_metadata, { desc = "Show C project metadata" })
 	vim.api.nvim_create_user_command("CSwitchHeader", switch_header_source, { desc = "Switch C source/header" })
+	vim.api.nvim_create_user_command("YapInsertInclude", insert_include, { desc = "Insert a C/C++ include directive" })
 end
 return M
