@@ -8,9 +8,10 @@ local function make_files(name)
 	return {
 		[".clang-format"] = table.concat({
 			"BasedOnStyle: WebKit",
-			"IndentWidth: 4",
-			"TabWidth: 4",
-			"UseTab: Never",
+			"IndentWidth: 8",
+			"TabWidth: 8",
+			"AccessModifierOffset: -8",
+			"UseTab: ForIndentation",
 			"BreakBeforeBraces: Attach",
 			"SortIncludes: false",
 			"IncludeBlocks: Preserve",
