@@ -63,7 +63,7 @@ function M.open(root)
   vim.ui.select(M.list(root), {
     prompt = "YAP project tasks",
     format_item = function(item) return item.label .. (item.description and "  ·  " .. item.description or "") end,
-  }, function(choice) if choice then M.run(choice.name, root) end)
+  }, function(choice) if choice then M.run(choice.name, root) end end)
 end
 
 function M.setup(opts)
