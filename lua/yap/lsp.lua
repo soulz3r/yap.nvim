@@ -1,16 +1,11 @@
 local M={}
-local configured = false
-function M.setup(opts)
- opts = opts or {}
- if configured then return M end
- configured = true
+function M.setup()
  local capabilities={}
  local ok,cmp=pcall(require,"cmp_nvim_lsp")
  if ok then capabilities=cmp.default_capabilities() end
  capabilities.textDocument=capabilities.textDocument or {}
  capabilities.textDocument.foldingRange={dynamicRegistration=false,lineFoldingOnly=true}
  local function on_attach(_,buf)
-  if opts.keymaps == false then return end
   local map=function(lhs,rhs,desc) vim.keymap.set("n",lhs,rhs,{buffer=buf,silent=true,desc=desc}) end
   map("gd",vim.lsp.buf.definition,"Go to definition")
   map("gD",vim.lsp.buf.declaration,"Go to declaration")

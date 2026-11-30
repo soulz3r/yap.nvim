@@ -144,32 +144,28 @@ local function compile_metadata()
 	)
 end
 
-function M.setup(opts)
-  opts = opts or {}
-  if configured then return M end
-  configured = true
-  if opts.keymaps ~= false then
-    vim.keymap.set("n", "<leader>cd", change_to_file_directory, { desc = "Change cwd to file directory" })
-    vim.keymap.set("n", "<leader>cr", change_to_git_root, { desc = "Change cwd to Git root" })
-    vim.keymap.set("n", "<leader>cf", copy_file_path, { desc = "Copy current file path" })
-  end
+function M.setup()
+	if configured then return M end
+	configured = true
+
+	vim.keymap.set("n", "<leader>cd", change_to_file_directory, { desc = "Change cwd to file directory" })
+	vim.keymap.set("n", "<leader>cr", change_to_git_root, { desc = "Change cwd to Git root" })
+	vim.keymap.set("n", "<leader>cf", copy_file_path, { desc = "Copy current file path" })
 
 	local group = vim.api.nvim_create_augroup("YapCTools", { clear = true })
 	vim.api.nvim_create_autocmd("FileType", {
 		group = group,
 		pattern = { "c", "cpp" },
 		callback = function(args)
-      if opts.keymaps ~= false then
-        vim.keymap.set(
-          "n",
-          "<leader>ch",
+			vim.keymap.set(
+				"n",
+				"<leader>ch",
 				switch_header_source,
 				{ buffer = args.buf, desc = "C: Switch source/header" }
 			)
-        vim.keymap.set("n", "<leader>ci", insert_include, { buffer = args.buf, desc = "C: Insert include" })
-        vim.keymap.set("n", "<leader>cp", compile_metadata, { buffer = args.buf, desc = "C: Project information" })
-      end
-    end,
+			vim.keymap.set("n", "<leader>ci", insert_include, { buffer = args.buf, desc = "C: Insert include" })
+			vim.keymap.set("n", "<leader>cp", compile_metadata, { buffer = args.buf, desc = "C: Project information" })
+		end,
 	})
 
 	vim.api.nvim_create_user_command("CProjectInfo", compile_metadata, { desc = "Show C project metadata" })

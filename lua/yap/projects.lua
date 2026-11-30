@@ -103,6 +103,16 @@ local function project_root(path)
 	return root
 end
 
+local function path_is_within(root, candidate)
+  local root_real = vim.uv.fs_realpath(root) or vim.fs.normalize(vim.fn.fnamemodify(root, ":p"))
+  local candidate_real = vim.uv.fs_realpath(candidate)
+  if not candidate_real then return false end
+  root_real, candidate_real = vim.fs.normalize(root_real), vim.fs.normalize(candidate_real)
+  if paths.is_windows then root_real, candidate_real = root_real:lower(), candidate_real:lower() end
+  local relative = vim.fs.relpath(root_real, candidate_real)
+  return relative == "." or (relative ~= nil and relative ~= ".." and not relative:match("^%.%.[/\\\\]"))
+end
+
 local function stop_active_job()
 	if not active_job then
 		return false
@@ -934,7 +944,18 @@ function M.run_task(task, path)
 			return vim.notify("Task working directory must exist inside the project", vim.log.levels.ERROR)
 		end
 	end
-	local command = { task.command }
+	if task.args ~= nil and type(task.args) ~= "table" then
+    return vim.notify("Task arguments must be an array", vim.log.levels.ERROR)
+  end
+  if task.env ~= nil then
+    if type(task.env) ~= "table" then return vim.notify("Task environment must be a table", vim.log.levels.ERROR) end
+    for key, value in pairs(task.env) do
+      if type(key) ~= "string" or type(value) ~= "string" then
+        return vim.notify("Task environment must contain string keys and values", vim.log.levels.ERROR)
+      end
+    end
+  end
+  local command = { task.command }
 	for _, arg in ipairs(task.args or {}) do
 		if type(arg) ~= "string" then return vim.notify("Task arguments must be strings", vim.log.levels.ERROR) end
 		command[#command + 1] = arg

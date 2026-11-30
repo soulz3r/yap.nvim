@@ -15,26 +15,22 @@ M.include_formatter = require("yap.include_formatter")
 M.dap = require("yap.dap")
 M.lsp = require("yap.lsp")
 
-local setup_done = false
 local defaults = {
   telescope = false, keymaps = true, projects_dir = M.config.projects_dir, highlights = {},
   dap = { enabled = true }, tasks = { enabled = true }, tests = { enabled = true },
   symbols = { enabled = true }, cmake = { enabled = true },
 }
 function M.setup(opts)
-  if setup_done then return M end
   local config = vim.tbl_deep_extend("force", defaults, opts or {})
-  setup_done = true
-  M.options = config
   M.c_project.projects_dir = config.projects_dir
   M.git.projects_dir = config.projects_dir
   require("yap.ui").setup(config.highlights)
-  M.c.setup({ keymaps = config.keymaps })
+  M.c.setup()
   M.cmake.setup(vim.tbl_extend("force", config.cmake, { keymaps = config.keymaps }))
-  M.c_extra.setup({ keymaps = config.keymaps })
+  M.c_extra.setup()
   M.include_formatter.setup()
   M.dap.setup(vim.tbl_extend("force", config.dap, { keymaps = config.keymaps }))
-  M.lsp.setup({ keymaps = config.keymaps })
+  M.lsp.setup()
   M.tasks.setup(vim.tbl_extend("force", config.tasks, { keymaps = config.keymaps }))
   if config.tests.enabled ~= false then M.tests.setup() end
   M.symbols.setup(vim.tbl_extend("force", config.symbols, { keymaps = config.keymaps }))
