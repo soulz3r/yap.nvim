@@ -1,5 +1,5 @@
 local M={}
-local configured = false
+local configured=false
 local function ancestor(buf,wanted)
  local n=vim.treesitter.get_node({bufnr=buf}); while n do if n:type()==wanted then return n end; n=n:parent() end
 end
@@ -34,9 +34,9 @@ local function struct_initializer()
 end
 
 function M.setup(opts)
- opts = opts or {}
+ opts=opts or {}
  if configured then return M end
- configured = true
+ configured=true
  vim.api.nvim_create_user_command("CExtractDefinition",function()
   local b=vim.api.nvim_get_current_buf(); local n=ancestor(b,"declaration")
   if vim.bo[b].filetype~="c" or not n or not contains(n,"function_declarator") then return vim.notify("Cursor must be on a C function declaration",vim.log.levels.WARN) end
@@ -60,12 +60,9 @@ function M.setup(opts)
   local h=root.."/"..include_dir.."/"..name..".h"; local c=root.."/"..source_dir.."/"..name..".c"
   if vim.fn.filereadable(h)==1 or vim.fn.filereadable(c)==1 then return vim.notify("Module already exists",vim.log.levels.WARN) end
   vim.fn.mkdir(root.."/"..include_dir,"p"); vim.fn.mkdir(root.."/"..source_dir,"p")
-  local header_ok = vim.fn.writefile({"#ifndef "..guard,"#define "..guard,"","#endif /* "..guard.." */"},h)==0
-  local source_ok = header_ok and vim.fn.writefile({'#include "'..name..'.h"',""},c)==0
-  if not source_ok then
-    vim.fn.delete(h); vim.fn.delete(c)
-    return vim.notify("Could not write C module files",vim.log.levels.ERROR)
-  end
+  local header_ok=vim.fn.writefile({"#ifndef "..guard,"#define "..guard,"","#endif /* "..guard.." */"},h)==0
+  local source_ok=header_ok and vim.fn.writefile({'#include "'..name..'.h"',""},c)==0
+  if not source_ok then vim.fn.delete(h); vim.fn.delete(c); return vim.notify("Could not write C module files",vim.log.levels.ERROR) end
   vim.cmd.edit(vim.fn.fnameescape(c))
  end,{nargs=1,desc="Create C header/source module"})
  vim.api.nvim_create_user_command("CFormat",function()
