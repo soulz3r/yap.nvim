@@ -41,6 +41,8 @@ function M.update(root, fields)
   if type(root) ~= "string" or root == "" or type(fields) ~= "table" then return false end
   local data = read()
   local key = normalize(root)
+  data._ignored = data._ignored or {}
+  data._ignored[key] = nil
   local entry = data[key] or { root = key, created_at = os.time() }
   for name, value in pairs(fields) do entry[name] = value end
   entry.root = key
@@ -51,8 +53,8 @@ end
 
 function M.list()
   local entries = {}
-  for _, entry in pairs(read()) do
-    if type(entry) == "table" and type(entry.root) == "string" then
+  for key, entry in pairs(read()) do
+    if key ~= "_ignored" and type(entry) == "table" and type(entry.root) == "string" then
       entries[#entries + 1] = entry
     end
   end
@@ -60,6 +62,56 @@ function M.list()
     return (a.last_opened or a.updated_at or 0) > (b.last_opened or b.updated_at or 0)
   end)
   return entries
+end
+
+function M.is_ignored(root)
+  if type(root) ~= "string" or root == "" then return false end
+  local ignored = read()._ignored
+  return type(ignored) == "table" and ignored[normalize(root)] == true or false
+end
+
+-- Forget a project from YAP's picker without touching its files.
+function M.remove(root)
+  if type(root) ~= "string" or root == "" then return false end
+  local data = read()
+  local key = normalize(root)
+  data[key] = nil
+  data._ignored = data._ignored or {}
+  data._ignored[key] = true
+  return write(data)
+end
+
+-- Clear the visible project list while remembering discovered directories as ignored.
+function M.clear()
+  local data = read()
+  data._ignored = data._ignored or {}
+  for key, entry in pairs(data) do
+    if key ~= "_ignored" and type(entry) == "table" and type(entry.root) == "string" then
+      data._ignored[normalize(entry.root)] = true
+      data[key] = nil
+    end
+  end
+  return write(data)
+end
+
+-- Remove registry records whose project directories no longer exist.
+function M.prune()
+  local data = read()
+  local removed = 0
+  for key, entry in pairs(data) do
+    if key ~= "_ignored" and type(entry) == "table" and type(entry.root) == "string"
+      and vim.fn.isdirectory(entry.root) ~= 1
+    then
+      data[key] = nil
+      removed = removed + 1
+    end
+  end
+  if type(data._ignored) == "table" then
+    for root in pairs(data._ignored) do
+      if vim.fn.isdirectory(root) ~= 1 then data._ignored[root] = nil end
+    end
+  end
+  return write(data), removed
 end
 
 function M.status(root)

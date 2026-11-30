@@ -233,7 +233,7 @@ function M.render(name, build_system, project_type)
 	return make_files(name, build_system, project_type)
 end
 
-function M.create(name, build_system, project_type)
+function M.create(name, build_system, project_type, parent_dir)
 	if type(name) ~= "string" or not name:match("^[%a_][%w_%-]*$") then
 		vim.notify("Project name must start with a letter or underscore and contain only letters, numbers, underscores, or hyphens.", vim.log.levels.ERROR)
 		return
@@ -247,7 +247,12 @@ function M.create(name, build_system, project_type)
 		return
 	end
 
-	local project_dir = vim.fn.getcwd() .. "/" .. name
+	local parent = vim.fs.normalize(vim.fn.fnamemodify(vim.fn.expand(parent_dir or vim.fn.getcwd()), ":p"))
+	if vim.fn.mkdir(parent, "p") == 0 and vim.fn.isdirectory(parent) ~= 1 then
+		vim.notify("Could not create project directory: " .. parent, vim.log.levels.ERROR)
+		return
+	end
+	local project_dir = vim.fs.joinpath(parent, name)
 	if vim.fn.isdirectory(project_dir) == 1 or vim.fn.filereadable(project_dir) == 1 then
 		vim.notify("Path already exists: " .. project_dir, vim.log.levels.ERROR)
 		return
@@ -301,8 +306,10 @@ function M.prompt()
 			{ label = "Application only (default)", value = "application" },
 			{ label = "Application + engine / testbed", value = "engine_testbed" },
 		}, function(type_choice)
-			local name = vim.trim(vim.fn.input("Project name: "))
-			if name ~= "" then M.create(name, build_choice.value, type_choice.value) end
+			require("yap.project_location").select_parent(function(parent)
+				local name = vim.trim(vim.fn.input("Project name: "))
+				if name ~= "" then M.create(name, build_choice.value, type_choice.value, parent) end
+			end, M.projects_dir)
 		end)
 	end)
 end
