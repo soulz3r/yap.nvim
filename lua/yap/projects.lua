@@ -1016,7 +1016,12 @@ function M.project_executable(path)
 		return available[1]
 	end
 
-	return root .. "/bin/" .. vim.fn.fnamemodify(root, ":t") .. (paths.is_windows and ".exe" or "")
+	local name = vim.fn.fnamemodify(root, ":t")
+	if vim.fn.isdirectory(root .. "/engine") == 1 and vim.fn.isdirectory(root .. "/testbed") == 1 then
+		name = name .. "_testbed"
+	end
+
+	return root .. "/bin/" .. name .. (paths.is_windows and ".exe" or "")
 end
 
 function M.parse_args(input)
