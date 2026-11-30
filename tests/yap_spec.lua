@@ -168,7 +168,9 @@ describe("YAP generated project integration", function()
         assert.are.equal(0, result.code, result.stderr)
         local executable_name = "sample" .. (project_type == "engine_testbed" and "_testbed" or "")
         local executable_dir = build_system == "cmake" and "build/bin" or "bin"
-        assert.are.equal(1, vim.fn.filereadable(vim.fs.joinpath(root, executable_dir, executable_name)))
+        local executable_path = vim.fs.joinpath(root, executable_dir, executable_name)
+        assert.are.equal(1, vim.fn.filereadable(executable_path),
+          build_system .. " / " .. project_type .. " did not produce " .. executable_path .. "\\n" .. (result.stdout or "") .. "\\n" .. (result.stderr or ""))
         vim.fn.delete(root, "rf")
       end
     end
