@@ -18,23 +18,13 @@ local function read()
     if vim.fn.filereadable(path) ~= 1 then return {} end
   end
   local ok, data = pcall(vim.json.decode, table.concat(vim.fn.readfile(path), "\n"))
-  if not ok or type(data) ~= "table" then
-    return nil, "YAP project registry is invalid JSON; refusing to overwrite it: " .. tostring(data)
-  end
-  if data._ignored ~= nil and type(data._ignored) ~= "table" then
-    return nil, "YAP project registry has an invalid _ignored field"
-  end
-  for key, entry in pairs(data) do
-    if key ~= "_ignored" and (type(key) ~= "string" or type(entry) ~= "table" or type(entry.root) ~= "string") then
-      return nil, "YAP project registry contains an invalid project entry"
-    end
-  end
+  if not ok or type(data) ~= "table" then return {} end
   return data
 end
 
 local function write(data)
   local path = registry_path()
-  local temporary = path .. ".tmp-" .. tostring(vim.fn.getpid()) .. "-" .. tostring(vim.uv.hrtime())
+  local temporary = path .. ".tmp"
   local ok, encoded = pcall(vim.json.encode, data)
   if not ok then return false end
   if vim.fn.writefile({ encoded }, temporary) ~= 0 then return false end
@@ -44,15 +34,12 @@ end
 
 function M.get(root)
   if type(root) ~= "string" or root == "" then return nil end
-  local data, err = read()
-  if not data then return nil, err end
-  return data[normalize(root)]
+  return read()[normalize(root)]
 end
 
 function M.update(root, fields)
   if type(root) ~= "string" or root == "" or type(fields) ~= "table" then return false end
-  local data, read_err = read()
-  if not data then vim.notify(read_err, vim.log.levels.ERROR, { title = "YAP" }); return false end
+  local data = read()
   local key = normalize(root)
   data._ignored = data._ignored or {}
   data._ignored[key] = nil
@@ -66,9 +53,7 @@ end
 
 function M.list()
   local entries = {}
-  local data, err = read()
-  if not data then return entries, err end
-  for key, entry in pairs(data) do
+  for key, entry in pairs(read()) do
     if key ~= "_ignored" and type(entry) == "table" and type(entry.root) == "string" then
       entries[#entries + 1] = entry
     end
@@ -81,16 +66,14 @@ end
 
 function M.is_ignored(root)
   if type(root) ~= "string" or root == "" then return false end
-  local data = read()
-  local ignored = data and data._ignored
+  local ignored = read()._ignored
   return type(ignored) == "table" and ignored[normalize(root)] == true or false
 end
 
 -- Forget a project from YAP's picker without touching its files.
 function M.remove(root)
   if type(root) ~= "string" or root == "" then return false end
-  local data, read_err = read()
-  if not data then vim.notify(read_err, vim.log.levels.ERROR, { title = "YAP" }); return false end
+  local data = read()
   local key = normalize(root)
   data[key] = nil
   data._ignored = data._ignored or {}
@@ -100,8 +83,7 @@ end
 
 -- Clear the visible project list while remembering discovered directories as ignored.
 function M.clear()
-  local data, read_err = read()
-  if not data then vim.notify(read_err, vim.log.levels.ERROR, { title = "YAP" }); return false end
+  local data = read()
   data._ignored = data._ignored or {}
   for key, entry in pairs(data) do
     if key ~= "_ignored" and type(entry) == "table" and type(entry.root) == "string" then
@@ -114,8 +96,7 @@ end
 
 -- Remove registry records whose project directories no longer exist.
 function M.prune()
-  local data, read_err = read()
-  if not data then vim.notify(read_err, vim.log.levels.ERROR, { title = "YAP" }); return false end
+  local data = read()
   local removed = 0
   for key, entry in pairs(data) do
     if key ~= "_ignored" and type(entry) == "table" and type(entry.root) == "string"

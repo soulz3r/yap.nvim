@@ -259,29 +259,42 @@ function M.create(name, build_system, project_type, parent_dir)
 	end
 	local files, render_err = M.render(name, build_system, project_type)
 	if not files then return vim.notify(render_err, vim.log.levels.ERROR) end
+	local staging = vim.fs.joinpath(parent, ".yap-tmp-" .. name .. "-" .. tostring(vim.fn.getpid()) .. "-" .. tostring(vim.uv.hrtime()))
+	if vim.fn.mkdir(staging, "p") ~= 1 then
+		return vim.notify("Could not create staging directory: " .. staging, vim.log.levels.ERROR)
+	end
+	local function rollback(message)
+		vim.fn.delete(staging, "rf")
+		vim.notify(message, vim.log.levels.ERROR)
+	end
 	for relative, file_content in pairs(files) do
-		local path = project_dir .. "/" .. relative
+		local path = vim.fs.joinpath(staging, relative)
 		vim.fn.mkdir(vim.fs.dirname(path), "p")
-		if vim.fn.writefile(vim.split(file_content, "\n", { plain = true, trimempty = true }), path) ~= 0 then
-			vim.notify("Failed to write project file: " .. path, vim.log.levels.ERROR)
-			return
+		local lines = vim.split(file_content, "\n", { plain = true })
+		if lines[#lines] == "" then table.remove(lines) end
+		if vim.fn.writefile(lines, path) ~= 0 then
+			return rollback("Failed to write generated file: " .. relative)
 		end
 	end
 	if build_system == "shell" then
-		vim.fn.setfperm(project_dir .. "/build.sh", "rwxr-xr-x")
-		vim.fn.setfperm(project_dir .. "/clean.sh", "rwxr-xr-x")
+		if vim.fn.setfperm(staging .. "/build.sh", "rwxr-xr-x") ~= 0
+			or vim.fn.setfperm(staging .. "/clean.sh", "rwxr-xr-x") ~= 0 then
+			return rollback("Could not set executable permissions on generated shell scripts")
+		end
 	end
-	local config_ok, config_err = require("yap.project_config").save(project_dir, {
+	local config_ok, config_err = require("yap.project_config").save(staging, {
 		name = name, language = "c", standard = "c23", build_system = build_system,
 		build_directory = "build",
 		executable = (build_system == "cmake" and "build/bin/" or "bin/")
 			.. name .. (project_type == "engine_testbed" and "_testbed" or ""),
 		project_type = project_type, compiler = "clang", debugger = "lldb-dap",
 	})
-	if not config_ok then
-		vim.notify("Project was generated, but its YAP configuration could not be saved: " .. tostring(config_err), vim.log.levels.WARN)
+	if not config_ok then return rollback("Could not write project metadata: " .. tostring(config_err)) end
+	local renamed, rename_err = vim.uv.fs_rename(staging, project_dir)
+	if not renamed then return rollback("Could not publish generated project: " .. tostring(rename_err)) end
+	if not registry.touch(project_dir) then
+		vim.notify("Project created, but YAP could not update its project registry.", vim.log.levels.WARN)
 	end
-	registry.touch(project_dir)
 	local first_file = project_type == "engine_testbed" and "testbed/src/main.c" or "src/main.c"
 	vim.cmd.edit(vim.fn.fnameescape(project_dir .. "/" .. first_file))
 	vim.notify("Created " .. name .. " (" .. build_system .. ", " .. project_type .. "): " .. project_dir)
