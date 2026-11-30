@@ -2,6 +2,7 @@ local M = {}
 local projects = require("yap.projects")
 local registry = require("yap.project_registry")
 local projects_dir
+local project_actions
 
 local function add_project(path, open_after_add)
   local ok, result = registry.add(path)
@@ -48,7 +49,7 @@ local function build_script(root)
     function(path) projects.build(root, path) end)
 end
 
-local function project_actions(root)
+project_actions = function(root)
   root = projects.get_root(root)
   local items = {
     { "Build and run", function() run(root) end },
