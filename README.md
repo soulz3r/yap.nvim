@@ -66,38 +66,53 @@ The float uses the plugin-owned `YapFloatNormal`, `YapFloatBorder`, and `YapFloa
 
 ## Keymaps
 
+### Telescope
+
 | Keymap | Action |
 |---|---|
-| `<leader>pp` | Open project picker |
-| `<leader>pr` | Build and run project |
-| `<leader>pb` | Build project |
-| `<leader>pc` | Clean project |
-| `<leader>pB` | Clean and rebuild |
-| `<leader>pS` | Choose build script |
-| `<leader>pe` | Choose executable from `bin/` |
-| `<leader>ps` | Stop active process |
-| `<leader>pR` | Rerun last executable |
-| `<leader>cd` | Change working directory to the current file's directory |
-| `<leader>cr` | Change working directory to the Git root |
-| `<leader>cf` | Copy the current file path |
-| `<leader>ch` | Switch C/C++ source/header |
-| `<leader>ci` | Insert include |
-| `<leader>cp` | Show C project metadata |
-| `:CNewProject name` | Generate C23/CMake project |
-| `:CExtractDefinition` | Create a function stub from a header declaration |
-| `:CStructInit` | Generate designated struct initializer |
-| `:CNewModule name` | Create a header/source pair |
-| `:CFormat` | Format current C/C++ buffer |
-| `:CIncludeFormat` | Deduplicate and group include directives |
-| `:YapCMakeConfigure` | Configure CMake and export compile commands |
-| `:YapCMakeBuild` | Build with CMake |
-| `:YapCMakeRun` | Run the project-named executable |
-| `:YapCMakeTest` | Run CTest with failure output |
-| `:YapCMakeTargets` | List available CMake targets |
-| `:YapCMakeClean` | Clean CMake build artifacts |
+| `<leader>pa` | Open the YAP action palette for project, C/C++, CMake, and debugger actions |
+| `<leader>pp` | Open the project picker |
+| `<leader>pn` | Generate a new C23/CMake project |
+| `<leader>pr` | Build and run the current project |
+| `<leader>pb` | Build the current project |
+| `<leader>pc` | Clean the current project |
+| `<leader>pB` | Clean and rebuild the current project |
+| `<leader>pS` | Choose a build script |
+| `<leader>pe` | Choose an executable from `bin/` |
+| `<leader>ps` | Stop the active project process |
+| `<leader>pR` | Rerun the last executable |
 
 Inside Telescope Projects: `<C-g>/gR` builds and runs, `<C-y>/gB` builds, `<C-e>/gE` selects an executable, `<C-a>/gA` opens project actions, `gC` cleans, `gX` cleans and rebuilds, and `gS` chooses a build script.
 
+### C and C++ helpers
+
+| Keymap | Action |
+|---|---|
+| `<leader>cd` | Change working directory to the current file's directory |
+| `<leader>cr` | Change working directory to the Git root |
+| `<leader>cf` | Copy the current file path |
+| `<leader>ch` | Switch between source and header |
+| `<leader>ci` | Insert an include directive |
+| `<leader>cp` | Show C project metadata |
+| `<leader>ce` | Extract a function definition from a header |
+| `<leader>cs` | Generate a designated struct initializer |
+| `<leader>cn` | Create a C header/source module |
+| `<leader>cF` | Format the current buffer with clang-format |
+| `<leader>cI` | Deduplicate and group include directives |
+
+### CMake
+
+| Keymap | Action |
+|---|---|
+| `<leader>mc` | Configure the CMake project |
+| `<leader>mb` | Build the CMake project |
+| `<leader>mr` | Run the CMake executable |
+| `<leader>mC` | Clean CMake build artifacts |
+| `<leader>mt` | Run CTest |
+| `<leader>mT` | List CMake targets |
+
+The YAP action palette also includes debugger actions for continue, breakpoints, stepping, and termination.
+ 
 ## Build conventions
 
 YAP runs scripts from the project root. Windows priority is `build_all.bat`, then `build.bat`; Unix priority is `build_all.sh`, then `build.sh`. Clean scripts use equivalent `clean_all` / `clean` names.
