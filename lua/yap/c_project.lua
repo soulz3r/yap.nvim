@@ -1,4 +1,5 @@
 local M = {}
+local registry = require("yap.project_registry")
 
 local function join(items)
 	return table.concat(items, "\n") .. "\n"
@@ -256,6 +257,7 @@ function M.create(name, build_system, project_type)
 		vim.fn.setfperm(project_dir .. "/build.sh", "rwxr-xr-x")
 		vim.fn.setfperm(project_dir .. "/clean.sh", "rwxr-xr-x")
 	end
+	registry.touch(project_dir)
 	local first_file = project_type == "engine_testbed" and "testbed/src/main.c" or "src/main.c"
 	vim.cmd.edit(vim.fn.fnameescape(project_dir .. "/" .. first_file))
 	vim.notify("Created " .. name .. " (" .. build_system .. ", " .. project_type .. "): " .. project_dir)
