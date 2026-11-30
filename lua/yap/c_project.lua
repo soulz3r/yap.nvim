@@ -105,9 +105,12 @@ local function make_files(name, build_system, project_type)
 			end
 			lines[#lines + 1] = ""
 		end
+		local targets = {}
+		if has_app then targets[#targets + 1] = "${PROJECT_NAME}" end
+		if has_library then targets[#targets + 1] = "${PROJECT_NAME}_lib" end
 		vim.list_extend(lines, {
 			"if(CMAKE_C_COMPILER_ID MATCHES \"Clang|GNU\")",
-			"    foreach(target ${PROJECT_NAME}" .. (has_library and " ${PROJECT_NAME}_lib" or "") .. ")",
+			"    foreach(target " .. table.concat(targets, " ") .. ")",
 			"        target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic)",
 			"    endforeach()",
 			"endif()", "",
