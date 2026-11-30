@@ -271,7 +271,7 @@ function M.create(name, build_system, project_type)
 		build_directory = "build",
 		executable = (build_system == "cmake" and "build/bin/" or "bin/")
 			.. name .. (project_type == "engine_testbed" and "_testbed" or ""),
-		project_type = project_type, compiler = "clang", debugger = "lldb",
+		project_type = project_type, compiler = "clang", debugger = "lldb-dap",
 	})
 	if not config_ok then
 		vim.notify("Project was generated, but its YAP configuration could not be saved: " .. tostring(config_err), vim.log.levels.WARN)

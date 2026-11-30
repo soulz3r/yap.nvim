@@ -67,7 +67,7 @@ YAP reads optional project metadata from `.yap/project.json`. The C23 generator 
   "build_directory": "build",
   "executable": "bin/my-project",
   "compiler": "clang",
-  "debugger": "lldb",
+  "debugger": "lldb-dap",
   "tasks": {
     "format": {
       "label": "Format C sources",

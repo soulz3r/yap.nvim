@@ -17,6 +17,31 @@ local function project_program(root)
   return nil
 end
 
+local function configure_adapter(dap, root)
+  local config = require("yap.project_config").load(root) or {}
+  local candidates = { config.debugger, "lldb-dap", "codelldb" }
+  for _, candidate in ipairs(candidates) do
+    if candidate == "codelldb" then
+      local path = vim.fn.exepath("codelldb")
+      if path ~= "" then
+        dap.adapters.yap_lldb = {
+          type = "server", port = "${port}",
+          executable = { command = path, args = { "--port", "${port}" } },
+        }
+        return true
+      end
+    elseif type(candidate) == "string" and candidate ~= "" then
+      local path = vim.fn.executable(candidate) == 1 and candidate or vim.fn.exepath(candidate)
+      if path ~= "" then
+        dap.adapters.yap_lldb = { type = "executable", command = path, name = "lldb" }
+        return true
+      end
+    end
+  end
+  vim.notify("YAP: install lldb-dap or codelldb, or set project debugger in .yap/project.json", vim.log.levels.WARN)
+  return false
+end
+
 function M.setup(opts)
   opts = opts or {}
   enabled = opts.enabled ~= false
@@ -27,15 +52,7 @@ function M.setup(opts)
     if opts.notify_missing then vim.notify("YAP: nvim-dap is not installed; debugging integration is disabled", vim.log.levels.INFO) end
     return false
   end
-  local lldb, codelldb = vim.fn.exepath("lldb-dap"), vim.fn.exepath("codelldb")
-  if lldb ~= "" then
-    dap.adapters.yap_lldb = { type = "executable", command = lldb, name = "lldb" }
-  elseif codelldb ~= "" then
-    dap.adapters.yap_lldb = { type = "server", port = "${port}", executable = { command = codelldb, args = { "--port", "${port}" } } }
-  else
-    vim.notify("YAP: install lldb-dap or codelldb for C/C++ debugging", vim.log.levels.WARN)
-    return false
-  end
+  if not configure_adapter(dap, require("yap.projects").get_root()) then return false end
   local function root() return require("yap.projects").get_root() end
   local function arguments()
     local metadata = require("yap.project_registry").get(root()) or {}
@@ -68,6 +85,7 @@ function M.launch()
   local ok, dap = pcall(require, "dap")
   if not ok then return vim.notify("Install nvim-dap to use YAP debugging", vim.log.levels.WARN) end
   if not configured and not M.setup({ keymaps = false }) then return end
+  if not configure_adapter(dap, require("yap.projects").get_root()) then return end
   return require("yap.projects").build(nil, nil, function(success)
     if success then dap.continue() end
   end)
