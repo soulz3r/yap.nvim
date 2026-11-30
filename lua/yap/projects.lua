@@ -1118,6 +1118,32 @@ local function parse_args(input)
 	return args
 end
 
+local function detect_build_system(path)
+	local root = project_root(path)
+	local config = require("yap.project_config").load(root) or {}
+	local preferred = config.build_system
+	local function available(system)
+		if system == "shell" then return #list_build_scripts(root) > 0 end
+		if system == "cmake" then return vim.fn.filereadable(root .. "/CMakeLists.txt") == 1 end
+		if system == "meson" then return vim.fn.filereadable(root .. "/meson.build") == 1 end
+		if system == "make" then return vim.fn.filereadable(root .. "/Makefile") == 1 end
+		if system == "ninja" then
+			return vim.fn.filereadable(root .. "/build.ninja") == 1
+				or vim.fn.filereadable(build_directory(root) .. "/build.ninja") == 1
+		end
+		return false
+	end
+	if preferred then return available(preferred) and preferred or nil, root end
+	for _, system in ipairs({ "shell", "cmake", "meson", "make", "ninja" }) do
+		if available(system) then return system, root end
+	end
+	return nil, root
+end
+
+function M.detect_build_system(path)
+	return detect_build_system(path)
+end
+
 function M.get_root(path)
 	return project_root(path)
 end

@@ -291,6 +291,27 @@ describe("YAP project root detection", function()
 end)
 
 
+describe("YAP build-system detection", function()
+  it("distinguishes ordinary folders from buildable projects", function()
+    local root = vim.fn.tempname()
+    vim.fn.mkdir(root, "p")
+    assert.is_nil(require("yap.projects").detect_build_system(root))
+    assert.are.equal(0, vim.fn.writefile({ "all:" }, root .. "/Makefile"))
+    assert.are.equal("make", require("yap.projects").detect_build_system(root))
+    vim.fn.delete(root, "rf")
+  end)
+
+  it("respects an explicit project build-system preference", function()
+    local root = vim.fn.tempname()
+    vim.fn.mkdir(root, "p")
+    assert.are.equal(0, vim.fn.writefile({ "cmake_minimum_required(VERSION 3.21)" }, root .. "/CMakeLists.txt"))
+    assert.are.equal(1, vim.fn.mkdir(root .. "/.yap", "p"))
+    assert.are.equal(0, vim.fn.writefile({ '{"version":1,"build_system":"make"}' }, root .. "/.yap/project.json"))
+    assert.is_nil(require("yap.projects").detect_build_system(root))
+    vim.fn.delete(root, "rf")
+  end)
+end)
+
 describe("YAP project registry management", function()
   local registry
   before_each(function()

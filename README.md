@@ -117,6 +117,7 @@ YAP's core project workflow does not require Telescope. Built-in pickers use Neo
 |---|---|
 | `<leader>pa` | Open the YAP action palette |
 | `<leader>pp` | Open the project picker |
+| `<leader>pA` | Add the current directory to the project list |
 | `<leader>pn` | Generate a project |
 | `<leader>pg` | Clone a GitHub repository |
 | `<leader>pr` | Build and run, with an argument prompt |
@@ -132,7 +133,7 @@ YAP's core project workflow does not require Telescope. Built-in pickers use Neo
 | `<leader>pd` | Build and debug the current project |
 | `<leader>pD` | Clear the saved project list (with confirmation) |
 
-The project picker lists registered projects and project folders found directly inside `projects_dir`. Use its `+ Add directory...` entry to register any folder manually, even when it has no Git/build markers. Selecting a project changes Neovim's working directory and opens its project action picker. The action palette also exposes add-directory, C/C++ and CMake operations. The `YapActions`, `YapProjects`, and `YapProjectsAdd` commands work without Telescope.
+The project picker lists registered projects and project folders found directly inside `projects_dir`. Use its `+ Add directory...` entry to register any folder manually, even when it has no Git/build markers. Selecting a project changes Neovim's working directory and opens its project action picker. Folders without a detected build system show folder, metadata, and custom-task actions instead of misleading build commands. The Telescope picker follows the same add/select workflow and does not modify the registry just by listing folders. The action palette also exposes add-directory, C/C++ and CMake operations. The `YapActions`, `YapProjects`, and `YapProjectsAdd` commands work without Telescope.
 
 ### Telescope integration
 

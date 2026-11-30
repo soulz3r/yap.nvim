@@ -51,22 +51,37 @@ end
 
 project_actions = function(root)
   root = projects.get_root(root)
-  local items = {
-    { "Build and run", function() run(root) end },
-    { "Build", function() projects.build(root) end },
-    { "Run existing executable", function() executable(root) end },
-    { "Clean", function() projects.clean(root) end },
-    { "Clean and rebuild", function() projects.rebuild(root) end },
-    { "Choose build script", function() build_script(root) end },
-    { "Run tasks", function() require("yap.tasks").open(root) end },
-    { "Run tests", function() require("yap.tests").open(root) end },
-    { "Build and debug", function() require("yap.dap").launch() end },
-    { "Stop process", projects.stop },
-    { "Rerun last executable", projects.rerun },
-    { "Forget project (keep files)", function()
-      if registry.remove(root) then vim.notify("Project removed from YAP's list; files were kept.", vim.log.levels.INFO) end
-    end },
-  }
+  local items = {}
+  local build_system = projects.detect_build_system(root)
+  if build_system then
+    vim.list_extend(items, {
+      { "Build and run", function() run(root) end },
+      { "Build", function() projects.build(root) end },
+      { "Run existing executable", function() executable(root) end },
+      { "Clean", function() projects.clean(root) end },
+      { "Clean and rebuild", function() projects.rebuild(root) end },
+      { "Choose build script", function() build_script(root) end },
+      { "Run tests", function() require("yap.tests").open(root) end },
+    })
+    if pcall(require, "dap") then items[#items + 1] = { "Build and debug", function() require("yap.dap").launch() end } end
+  end
+  local config = require("yap.project_config").load(root)
+  if config and config.tasks and next(config.tasks) then
+    items[#items + 1] = { "Run project tasks", function() require("yap.tasks").open(root) end }
+  end
+  items[#items + 1] = { "Open project directory", function() vim.cmd("edit " .. vim.fn.fnameescape(root)) end }
+  items[#items + 1] = { "Show project information", function()
+    require("yap.ui").open_text({
+      "PROJECT", string.rep("─", 48), "Root: " .. root,
+      "Build system: " .. (build_system or "Not detected"),
+      "Last executable: " .. ((registry.get(root) or {}).last_executable or "Not recorded"),
+    }, " YAP Project ")
+  end }
+  items[#items + 1] = { "Stop process", projects.stop }
+  items[#items + 1] = { "Rerun last executable", projects.rerun }
+  items[#items + 1] = { "Forget project (keep files)", function()
+    if registry.remove(root) then vim.notify("Project removed from YAP's list; files were kept.", vim.log.levels.INFO) end
+  end }
   choose(items, "Project actions · " .. vim.fn.fnamemodify(root, ":t"),
     function(item) return item[1] end, function(item) item[2]() end)
 end
