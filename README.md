@@ -48,7 +48,7 @@ With lazy.nvim:
 
 Set `projects_dir` to your project directory. If omitted, YAP uses `PROJECTS_DIR`, `D:/config/projects` on Windows, or `~/projects` elsewhere. Telescope integration is disabled by default; set `telescope = true` to enable it. When enabling it, install both Telescope and `telescope-project.nvim` as shown above.
 
-## Colors
+## CMake workflow\n\nYAP includes project-aware CMake commands for C and C++ projects, including Noct-style projects that build an executable and register tests with CTest. Commands: `:YapCMakeConfigure`, `:YapCMakeBuild`, `:YapCMakeRun`, `:YapCMakeClean`, and `:YapCMakeTest`. `:YapCMakeTargets` lists build targets. Configure exports `compile_commands.json`; Ninja is preferred when installed. Projects using `find_package(fmt REQUIRED)` must have fmt installed through the system package manager.\n\n## Colors
 
 YAP exposes a `highlights` option in `setup()`. Each entry accepts the same highlight options as `vim.api.nvim_set_hl()`, including `fg`, `bg`, `bold`, `italic`, and `link`. Colors are reapplied after every `ColorScheme` event.
 
