@@ -635,9 +635,11 @@ local function run_command(command, root, append, callback, output_label, option
 		if not data or #data == 0 then return end
 		if flush and pending[stream] == "" then return end
 		local lines = vim.deepcopy(data)
+		if not flush and lines[#lines] == "" then table.remove(lines) end
+		if #lines == 0 then return end
 		lines[1] = pending[stream] .. (lines[1] or "")
 		pending[stream] = ""
-		if not flush and lines[#lines] ~= "" then pending[stream] = table.remove(lines) end
+		if not flush and data[#data] ~= "" then pending[stream] = table.remove(lines) end
 		if #lines > 0 then append(lines) end
 	end
 	local job = vim.fn.jobstart(command, {

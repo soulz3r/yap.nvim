@@ -5,7 +5,7 @@ function M.configure() return projects.configure() end
 function M.build() return projects.build() end
 function M.clean() return projects.clean() end
 function M.run() return projects.run() end
-function M.test() return require("yap.tests").open() end
+function M.test() return require("yap.tests").run() end
 function M.targets()
   local root = projects.get_root()
   local config = require("yap.project_config").load(root)
