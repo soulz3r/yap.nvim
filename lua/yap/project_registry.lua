@@ -39,6 +39,19 @@ function M.update(root, fields)
   local e=d[k] or {root=k,created_at=os.time()}; for n,v in pairs(fields) do e[n]=v end
   e.root,e.updated_at=k,os.time(); d[k]=e; return write(d)
 end
+function M.add(root)
+  if type(root) ~= "string" or vim.trim(root) == "" then
+    return false, "A project directory is required."
+  end
+  root = normalize(vim.trim(root))
+  if vim.fn.isdirectory(root) ~= 1 then
+    return false, "Not a directory: " .. root
+  end
+  if not M.update(root, { last_opened = os.time() }) then
+    return false, "Could not save the project in YAP's registry."
+  end
+  return true, root
+end
 function M.list()
   local out,d={},read()
   if not d then vim.notify("Could not read YAP project registry; check the state file for corruption.", vim.log.levels.ERROR, {title="YAP"}); return out end
