@@ -72,10 +72,24 @@ describe("YAP project configuration", function()
     vim.fn.delete(root, "rf")
   end)
 
+  it("refuses to overwrite malformed project metadata", function()
+    local root = vim.fn.tempname()
+    vim.fn.mkdir(root .. "/.yap", "p")
+    local file = root .. "/.yap/project.json"
+    assert.are.equal(0, vim.fn.writefile({ "{broken" }, file))
+    local before = table.concat(vim.fn.readfile(file), "\n")
+    local ok = config.update(root, { name = "replacement" })
+    assert.is_false(ok)
+    assert.are.equal(before, table.concat(vim.fn.readfile(file), "\n"))
+    vim.fn.delete(root, "rf")
+  end)
+
   it("rejects absolute and parent-relative output paths", function()
     assert.is_false(config.validate({ version = 1, build_directory = "/tmp/out" }))
     assert.is_false(config.validate({ version = 1, executable = "../outside/app" }))
     assert.is_false(config.validate({ version = 1, executable = "C:\\outside\\app.exe" }))
+    assert.is_false(config.validate({ version = 1, executable = "build/../../outside" }))
+    assert.is_false(config.validate({ version = 1, build_directory = "build/./nested" }))
   end)
 end)
 
@@ -94,6 +108,10 @@ describe("YAP task validation", function()
 
   it("rejects non-string task labels", function()
     local valid = require("yap.tasks").validate_task({ command = "clang", label = 123 })
+    assert.is_false(valid)
+  end)
+  it("rejects non-string task environment values", function()
+    local valid = require("yap.tasks").validate_task({ command = "clang", env = { CC = 1 } })
     assert.is_false(valid)
   end)
 end)
@@ -124,6 +142,26 @@ describe("YAP optional integrations", function()
     local yap = require("yap")
     assert.is_table(yap.dap)
     assert.is_false(yap.dap.setup({ enabled = true }))
+  end)
+
+  it("preserves user-defined C and C++ DAP configurations", function()
+    local old_dap, old_module = package.loaded["dap"], package.loaded["yap.dap"]
+    local old_exepath, old_executable = vim.fn.exepath, vim.fn.executable
+    local fake = { adapters = {}, configurations = {
+      c = { { name = "My C debugger", type = "custom", request = "launch" } },
+      cpp = { { name = "My C++ debugger", type = "custom", request = "launch" } },
+    } }
+    package.loaded["dap"] = fake
+    package.loaded["yap.dap"] = nil
+    vim.fn.exepath = function(name) if name == "lldb-dap" then return "lldb-dap" end return old_exepath(name) end
+    vim.fn.executable = function(name) if name == "lldb-dap" then return 0 end return old_executable(name) end
+    local ok = require("yap.dap").setup({ keymaps = false })
+    assert.is_true(ok)
+    assert.are.equal("My C debugger", fake.configurations.c[1].name)
+    assert.are.equal("My C++ debugger", fake.configurations.cpp[1].name)
+    assert.is_truthy(vim.tbl_contains(vim.tbl_map(function(item) return item.name end, fake.configurations.c), "Launch C/C++ project"))
+    vim.fn.exepath, vim.fn.executable = old_exepath, old_executable
+    package.loaded["dap"], package.loaded["yap.dap"] = old_dap, old_module
   end)
 end)
 
@@ -190,6 +228,38 @@ describe("YAP generated project integration", function()
         vim.fn.delete(root, "rf")
       end
     end
+  end)
+end)
+
+
+describe("YAP core keymaps", function()
+  it("registers project workflows without Telescope", function()
+    local actions = require("yap.actions")
+    local old_set, old_command = vim.keymap.set, vim.api.nvim_create_user_command
+    local maps, commands = {}, {}
+    vim.keymap.set = function(mode, lhs, rhs, opts) maps[lhs] = { mode = mode, rhs = rhs, opts = opts } end
+    vim.api.nvim_create_user_command = function(name, callback, opts) commands[name] = { callback = callback, opts = opts } end
+    actions.setup({ keymaps = true })
+    vim.keymap.set, vim.api.nvim_create_user_command = old_set, old_command
+    for _, lhs in ipairs({ "<leader>pa", "<leader>pp", "<leader>pr", "<leader>pb",
+      "<leader>pc", "<leader>pB", "<leader>pe", "<leader>pt", "<leader>pT", "<leader>pd" }) do
+      assert.is_truthy(maps[lhs], "missing mapping: " .. lhs)
+    end
+    assert.is_truthy(commands.YapActions)
+    assert.is_truthy(commands.YapProjects)
+  end)
+
+  it("respects keymaps=false while retaining user commands", function()
+    local actions = require("yap.actions")
+    local old_set, old_command = vim.keymap.set, vim.api.nvim_create_user_command
+    local count, commands = 0, {}
+    vim.keymap.set = function() count = count + 1 end
+    vim.api.nvim_create_user_command = function(name) commands[name] = true end
+    actions.setup({ keymaps = false })
+    vim.keymap.set, vim.api.nvim_create_user_command = old_set, old_command
+    assert.are.equal(0, count)
+    assert.is_true(commands.YapActions)
+    assert.is_true(commands.YapProjects)
   end)
 end)
 
