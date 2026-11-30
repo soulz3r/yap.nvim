@@ -72,9 +72,10 @@ describe("YAP project configuration", function()
     vim.fn.delete(root, "rf")
   end)
 
-  it("rejects absolute output paths", function()
-    local valid = config.validate({ version = 1, build_directory = "/tmp/out" })
-    assert.is_false(valid)
+  it("rejects absolute and parent-relative output paths", function()
+    assert.is_false(config.validate({ version = 1, build_directory = "/tmp/out" }))
+    assert.is_false(config.validate({ version = 1, executable = "../outside/app" }))
+    assert.is_false(config.validate({ version = 1, executable = "C:\\outside\\app.exe" }))
   end)
 end)
 
@@ -98,6 +99,8 @@ describe("YAP project templates", function()
   it("discovers application source files for Make and CMake", function()
     local make = assert(generator.render("sample", "make", "application"))
     assert.is_truthy(make.Makefile:find("$(wildcard src/*.c)", 1, true))
+    local shell = assert(generator.render("sample", "shell", "application"))
+    assert.is_truthy(shell["build.sh"]:find("src/*.c", 1, true))
     local cmake = assert(generator.render("sample", "cmake", "application"))
     assert.is_truthy(cmake["CMakeLists.txt"]:find("CONFIGURE_DEPENDS src/*.c", 1, true))
   end)
@@ -164,7 +167,8 @@ describe("YAP generated project integration", function()
 
         assert.are.equal(0, result.code, result.stderr)
         local executable_name = "sample" .. (project_type == "engine_testbed" and "_testbed" or "")
-        assert.are.equal(1, vim.fn.filereadable(vim.fs.joinpath(root, "bin", executable_name)))
+        local executable_dir = build_system == "cmake" and "build/bin" or "bin"
+        assert.are.equal(1, vim.fn.filereadable(vim.fs.joinpath(root, executable_dir, executable_name)))
         vim.fn.delete(root, "rf")
       end
     end

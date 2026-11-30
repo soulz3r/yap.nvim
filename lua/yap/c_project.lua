@@ -204,7 +204,8 @@ local function make_files(name, build_system, project_type)
 	end
 	vim.list_extend(readme, {
 		"## Run", "",
-		engine and "    ./bin/" .. name .. "_testbed" or "    ./bin/" .. name,
+		(build_system == "cmake" and "    ./build/bin/" or "    ./bin/")
+			.. name .. (engine and "_testbed" or ""),
 		"", "## Clean", "",
 		build_system == "shell" and "    ./clean.sh"
 			or build_system == "cmake" and "    cmake --build build --target clean"
@@ -268,7 +269,8 @@ function M.create(name, build_system, project_type)
 	local config_ok, config_err = require("yap.project_config").save(project_dir, {
 		name = name, language = "c", standard = "c23", build_system = build_system,
 		build_directory = "build",
-		executable = "bin/" .. name .. (project_type == "engine_testbed" and "_testbed" or ""),
+		executable = (build_system == "cmake" and "build/bin/" or "bin/")
+			.. name .. (project_type == "engine_testbed" and "_testbed" or ""),
 		project_type = project_type, compiler = "clang", debugger = "lldb",
 	})
 	if not config_ok then
