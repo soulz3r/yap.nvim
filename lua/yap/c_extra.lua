@@ -7,6 +7,38 @@ local function contains(n,wanted)
  for c in n:iter_children() do if contains(c,wanted) then return true end end
  return false
 end
+local function struct_initializer()
+ local buf=vim.api.nvim_get_current_buf()
+ if vim.bo[buf].filetype~="c" then return end
+ local node=vim.treesitter.get_node({bufnr=buf})
+ while node and node:type()~="struct_specifier" do node=node:parent() end
+ if not node then return vim.notify("Place cursor inside a struct declaration",vim.log.levels.WARN) end
+ local field_list
+ local function find_fields(n)
+  if n:type()=="field_declaration_list" then field_list=n; return end
+  for child in n:iter_children() do if not field_list then find_fields(child) end end
+ end
+ find_fields(node)
+ if not field_list then return vim.notify("No struct fields found",vim.log.levels.WARN) end
+ local fields={}
+ for field in field_list:iter_children() do
+  if field:type()=="field_declaration" then
+   local clean=vim.treesitter.get_node_text(field,buf):gsub(";%s*$","")
+   local name=clean:match("([%a_][%w_]*)%s*%b[]%s*$") or clean:match("([%a_][%w_]*)%s*$")
+   if name then fields[#fields+1]=name end
+  end
+ end
+ if #fields==0 then return vim.notify("No supported fields found",vim.log.levels.WARN) end
+ local type_name=vim.fn.input("Struct type: ","struct "..(vim.treesitter.get_node_text(node,buf):match("^struct%s+([%w_]+)") or ""))
+ if type_name=="" then return end
+ local variable=vim.fn.input("Variable name: ","value"); if variable=="" then return end
+ local output={type_name.." "..variable.." = {"}
+ for _,name in ipairs(fields) do output[#output+1]="\t."..name.." = {0}," end
+ output[#output+1]="};"
+ local row=vim.api.nvim_win_get_cursor(0)[1]
+ vim.api.nvim_buf_set_lines(buf,row,row,false,output)
+end
+
 function M.setup()
  vim.api.nvim_create_user_command("CExtractDefinition",function()
   local b=vim.api.nvim_get_current_buf(); local n=ancestor(b,"declaration")
@@ -19,6 +51,7 @@ function M.setup()
   if table.concat(lines,"\n"):find(name.."%s*%(") then return vim.notify("Definition may already exist",vim.log.levels.WARN) end
   vim.list_extend(lines,{decl,"{","\t","}",""}); vim.fn.writefile(lines,target); vim.cmd.edit(vim.fn.fnameescape(target))
  end,{desc="Create C definition stub from header"})
+ vim.api.nvim_create_user_command("CStructInit",struct_initializer,{desc="Generate designated C struct initializer"})
  vim.api.nvim_create_user_command("CNewModule",function(a)
   local name=a.args; if not name:match("^[%w_%-]+$") then return vim.notify("Usage: :CNewModule name",vim.log.levels.ERROR) end
   local root=require("yap.projects").get_root(); vim.fn.mkdir(root.."/include","p"); vim.fn.mkdir(root.."/src","p")
