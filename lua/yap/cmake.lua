@@ -5,15 +5,17 @@ local function root()
 end
 local function run(args)
   local exe=vim.fn.exepath(args[1])
-  if exe=="" then return vim.notify(args[1].." is not installed",vim.log.levels.ERROR) end
-  args[1]=exe
+  if exe=="" and vim.fn.executable(args[1])~=1 then return vim.notify(args[1].." is not installed or executable",vim.log.levels.ERROR) end
+  if exe~="" then args[1]=exe end
   vim.cmd("botright 15new")
   vim.fn.termopen(args,{cwd=root()})
   vim.cmd("startinsert")
 end
 local function build_dir() return root().."/build" end
 function M.configure()
-  run({"cmake","-S",root(),"-B",build_dir(),"-DCMAKE_BUILD_TYPE=Debug","-DCMAKE_EXPORT_COMPILE_COMMANDS=ON"})
+  local args={"cmake","-S",root(),"-B",build_dir(),"-DCMAKE_BUILD_TYPE=Debug","-DCMAKE_EXPORT_COMPILE_COMMANDS=ON"}
+  if vim.fn.exepath("ninja")~="" then vim.list_extend(args,{"-G","Ninja"}) end
+  run(args)
 end
 function M.build()
   if vim.fn.isdirectory(build_dir())~=1 then return M.configure() end
