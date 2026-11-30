@@ -82,7 +82,7 @@ local function project_root(path)
 	-- A generated Ninja file inside build/ is not the source project root.
 	if vim.fs.basename(root) == "build" and vim.fn.filereadable(root .. "/build.ninja") == 1 then
 		local parent = vim.fs.dirname(root)
-		for _, marker in ipairs({ ".git", "meson.build", "CMakeLists.txt", "Makefile" }) do
+		for _, marker in ipairs(root_markers) do
 			if vim.fn.isdirectory(parent .. "/" .. marker) == 1
 				or vim.fn.filereadable(parent .. "/" .. marker) == 1
 			then
