@@ -1,25 +1,106 @@
-local M={}
-function M.setup()
- local dap=require("dap")
- local lldb=vim.fn.exepath("lldb-dap")
- local codelldb=vim.fn.exepath("codelldb")
- if lldb~="" then dap.adapters.yap_lldb={type="executable",command=lldb,name="lldb"}
- elseif codelldb~="" then dap.adapters.yap_lldb={type="server",port="${port}",executable={command=codelldb,args={"--port","${port}"}}}
- else vim.notify("YAP: install lldb-dap or codelldb for C/C++ debugging",vim.log.levels.WARN); return end
- local function root() return vim.fs.root(0,{"compile_commands.json","CMakeLists.txt","Makefile",".git"}) or vim.fn.getcwd() end
- local function program()
-  local r=root(); local n=vim.fn.fnamemodify(r,":t")
-  for _,p in ipairs({r.."/build/bin/"..n,r.."/build/"..n,r.."/bin/"..n,r.."/a.out"}) do if vim.fn.executable(p)==1 then return p end end
-  local p=vim.fn.input("Executable: ",r.."/","file")
-  if p~="" and vim.fn.executable(p)==1 then return p end
-  vim.notify("No executable selected",vim.log.levels.WARN); return nil
- end
- local configs={
-  {name="Launch C/C++ project",type="yap_lldb",request="launch",program=program,cwd="${workspaceFolder}",stopOnEntry=false},
-  {name="Launch with arguments",type="yap_lldb",request="launch",program=program,args=function() local s=vim.fn.input("Arguments: "); return s=="" and {} or vim.fn.split(s) end,cwd="${workspaceFolder}",stopOnEntry=false},
-  {name="Attach to process",type="yap_lldb",request="attach",pid=require("dap.utils").pick_process,cwd="${workspaceFolder}"},
- }
- dap.configurations.c=configs
- dap.configurations.cpp=vim.deepcopy(configs)
+local M = {}
+local configured = false
+local enabled = true
+local commands_registered = false
+
+local function project_program(root)
+  local config = require("yap.project_config").load(root)
+  if config and config.executable and config.executable ~= "" then
+    local path = vim.fs.normalize(vim.fs.joinpath(root, config.executable))
+    if vim.fn.executable(path) == 1 then return path end
+  end
+  local path = require("yap.projects").project_executable(root)
+  if vim.fn.executable(path) == 1 then return path end
+  local selected = vim.fn.input("Executable: ", root .. "/", "file")
+  if selected ~= "" and vim.fn.executable(selected) == 1 then return selected end
+  vim.notify("No executable selected or executable is not runnable", vim.log.levels.WARN)
+  return nil
 end
+
+local function configure_adapter(dap, root)
+  local config = require("yap.project_config").load(root) or {}
+  local candidates = {}
+  if config.debugger and config.debugger ~= "" then candidates[#candidates + 1] = config.debugger end
+  candidates[#candidates + 1] = "lldb-dap"
+  candidates[#candidates + 1] = "codelldb"
+  for _, candidate in ipairs(candidates) do
+    if candidate == "lldb" then candidate = "lldb-dap" end
+    if candidate == "codelldb" then
+      local path = vim.fn.exepath("codelldb")
+      if path ~= "" then
+        dap.adapters.yap_lldb = {
+          type = "server", port = "${port}",
+          executable = { command = path, args = { "--port", "${port}" } },
+        }
+        return true
+      end
+    elseif type(candidate) == "string" and candidate ~= "" then
+      local path = vim.fn.executable(candidate) == 1 and candidate or vim.fn.exepath(candidate)
+      if path ~= "" then
+        dap.adapters.yap_lldb = { type = "executable", command = path, name = "lldb" }
+        return true
+      end
+    end
+  end
+  vim.notify("YAP: install lldb-dap or codelldb, or set project debugger in .yap/project.json", vim.log.levels.WARN)
+  return false
+end
+
+function M.setup(opts)
+  opts = opts or {}
+  enabled = opts.enabled ~= false
+  if not enabled then return false end
+  if configured then return true end
+  local ok, dap = pcall(require, "dap")
+  if not ok then
+    if opts.notify_missing then vim.notify("YAP: nvim-dap is not installed; debugging integration is disabled", vim.log.levels.INFO) end
+    return false
+  end
+  if not configure_adapter(dap, require("yap.projects").get_root()) then return false end
+  local function root() return require("yap.projects").get_root() end
+  local function arguments()
+    local metadata = require("yap.project_registry").get(root()) or {}
+    if type(metadata.last_args) == "table" then return vim.deepcopy(metadata.last_args) end
+    local args, err = require("yap.projects").parse_args(vim.fn.input("Arguments: "))
+    if not args then vim.notify(err, vim.log.levels.ERROR); return {} end
+    return args
+  end
+  local configs = {
+    { name = "Launch C/C++ project", type = "yap_lldb", request = "launch", program = function() return project_program(root()) end, args = {}, cwd = root, stopOnEntry = false },
+    { name = "Launch with arguments", type = "yap_lldb", request = "launch", program = function() return project_program(root()) end, args = arguments, cwd = root, stopOnEntry = false },
+    { name = "Attach to process", type = "yap_lldb", request = "attach", pid = function() return require("dap.utils").pick_process() end, cwd = root },
+  }
+  dap.configurations.c, dap.configurations.cpp = configs, vim.deepcopy(configs)
+  configured = true
+  if not commands_registered then
+    vim.api.nvim_create_user_command("YapDebug", function() M.launch() end, {
+      desc = "Build and debug the current C/C++ project",
+    })
+    if opts.keymaps ~= false then
+      vim.keymap.set("n", "<leader>pd", M.launch, { desc = "YAP: Build and debug project" })
+    end
+    commands_registered = true
+  end
+  return true
+end
+
+function M.launch()
+  if not enabled then return vim.notify("YAP debugging is disabled in the plugin configuration", vim.log.levels.INFO) end
+  local ok, dap = pcall(require, "dap")
+  if not ok then return vim.notify("Install nvim-dap to use YAP debugging", vim.log.levels.WARN) end
+  if not configured and not M.setup({ keymaps = false }) then return end
+  if not configure_adapter(dap, require("yap.projects").get_root()) then return end
+  return require("yap.projects").build(nil, nil, function(success)
+    if success then dap.continue() end
+  end)
+end
+
+function M.stop()
+  local ok, dap = pcall(require, "dap")
+  if not ok then return false end
+  dap.terminate()
+  return true
+end
+
+function M.is_configured() return configured end
 return M

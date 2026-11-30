@@ -20,14 +20,7 @@ local function struct_initializer()
  end
  find_fields(node)
  if not field_list then return vim.notify("No struct fields found",vim.log.levels.WARN) end
- local fields={}
- for field in field_list:iter_children() do
-  if field:type()=="field_declaration" then
-   local clean=vim.treesitter.get_node_text(field,buf):gsub(";%s*$","")
-   local name=clean:match("([%a_][%w_]*)%s*%b[]%s*$") or clean:match("([%a_][%w_]*)%s*$")
-   if name then fields[#fields+1]=name end
-  end
- end
+ local fields=require("yap.c_ast").struct_fields(field_list,buf)
  if #fields==0 then return vim.notify("No supported fields found",vim.log.levels.WARN) end
  local type_name=vim.fn.input("Struct type: ","struct "..(vim.treesitter.get_node_text(node,buf):match("^struct%s+([%w_]+)") or ""))
  if type_name=="" then return end
@@ -45,7 +38,7 @@ function M.setup()
   if vim.bo[b].filetype~="c" or not n or not contains(n,"function_declarator") then return vim.notify("Cursor must be on a C function declaration",vim.log.levels.WARN) end
   local decl=vim.treesitter.get_node_text(n,b):gsub("%s*;$","")
   if decl:match("%f[%w_]static%f[^%w_]") or decl:match("%f[%w_]inline%f[^%w_]") then return vim.notify("Static/inline declarations are not extracted",vim.log.levels.WARN) end
-  local name=decl:match("([%a_][%w_]*)%s*%([^()]*%)%s*$"); local header=vim.api.nvim_buf_get_name(b)
+  local name=require("yap.c_ast").declarator_name(n,b); local header=vim.api.nvim_buf_get_name(b)
   if not name or not header:match("%.[Hh]$") then return vim.notify("Save a .h header and place cursor on a simple function declaration",vim.log.levels.WARN) end
   local target=header:gsub("%.[Hh]$",".c"); local lines=vim.fn.filereadable(target)==1 and vim.fn.readfile(target) or {'#include "'..vim.fn.fnamemodify(header,":t")..'"',""}
   if table.concat(lines,"\n"):find(name.."%s*%(") then return vim.notify("Definition may already exist",vim.log.levels.WARN) end
@@ -54,8 +47,14 @@ function M.setup()
  vim.api.nvim_create_user_command("CStructInit",struct_initializer,{desc="Generate designated C struct initializer"})
  vim.api.nvim_create_user_command("CNewModule",function(a)
   local name=a.args; if not name:match("^[%w_%-]+$") then return vim.notify("Usage: :CNewModule name",vim.log.levels.ERROR) end
-  local root=require("yap.projects").get_root(); vim.fn.mkdir(root.."/include","p"); vim.fn.mkdir(root.."/src","p")
-  local guard=name:upper():gsub("[^%w]","_").."_H"; local h=root.."/include/"..name..".h"; local c=root.."/src/"..name..".c"
+  local root=require("yap.projects").get_root()
+  local config=require("yap.project_config").load(root) or {}
+  local base=config.project_type=="engine_testbed" and "engine" or ""
+  local include_dir=base~="" and (base.."/include") or "include"
+  local source_dir=base~="" and (base.."/src") or "src"
+  vim.fn.mkdir(root.."/"..include_dir,"p"); vim.fn.mkdir(root.."/"..source_dir,"p")
+  local guard=name:upper():gsub("[^%w]","_").."_H"
+  local h=root.."/"..include_dir.."/"..name..".h"; local c=root.."/"..source_dir.."/"..name..".c"
   if vim.fn.filereadable(h)==1 or vim.fn.filereadable(c)==1 then return vim.notify("Module already exists",vim.log.levels.WARN) end
   vim.fn.writefile({"#ifndef "..guard,"#define "..guard,"","#endif /* "..guard.." */"},h)
   vim.fn.writefile({'#include "'..name..'.h"',""},c); vim.cmd.edit(vim.fn.fnameescape(c))

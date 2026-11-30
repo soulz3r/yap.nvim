@@ -1,0 +1,207 @@
+local function reset_module(name)
+  package.loaded[name] = nil
+  return require(name)
+end
+
+describe("YAP project argument parsing", function()
+  local projects
+  before_each(function() projects = reset_module("yap.projects") end)
+
+  it("splits plain arguments", function()
+    assert.are.same({ "one", "two" }, projects.parse_args("one two"))
+  end)
+  it("preserves quoted spaces and empty arguments", function()
+    assert.are.same({ "one two", "" }, projects.parse_args('"one two" ""'))
+  end)
+  it("handles escaped whitespace", function()
+    assert.are.same({ "one two" }, projects.parse_args("one\\ two"))
+  end)
+  it("rejects an unclosed quote", function()
+    local args, err = projects.parse_args('"unterminated')
+    assert.is_nil(args)
+    assert.is_truthy(err)
+  end)
+end)
+
+describe("YAP include formatter", function()
+  local formatter
+  before_each(function() formatter = reset_module("yap.include_formatter") end)
+
+  it("deduplicates and groups C standard headers", function()
+    local buf = vim.api.nvim_create_buf(true, false)
+    vim.bo[buf].filetype = "c"
+    vim.api.nvim_buf_set_name(buf, "/tmp/example.c")
+    vim.api.nvim_buf_set_lines(buf, 0, -1, false, {
+      '#include "zeta.h"', "#include <stdio.h>", '#include "example.h"',
+      "#include <stdio.h>", "", "int main(void) { return 0; }",
+    })
+    assert.is_true(formatter.format(buf))
+    assert.are.same({
+      "#include <stdio.h>", "", '#include "example.h"', "",
+      '#include "zeta.h"', "", "int main(void) { return 0; }",
+    }, vim.api.nvim_buf_get_lines(buf, 0, -1, false))
+    vim.api.nvim_buf_delete(buf, { force = true })
+  end)
+
+  it("supports C++ filetypes", function()
+    local buf = vim.api.nvim_create_buf(true, false)
+    vim.bo[buf].filetype = "cpp"
+    vim.api.nvim_buf_set_name(buf, "/tmp/example.cpp")
+    vim.api.nvim_buf_set_lines(buf, 0, -1, false, {
+      "#include <vector>", '#include "example.hpp"', "", "int main() { return 0; }",
+    })
+    assert.is_true(formatter.format(buf))
+    vim.api.nvim_buf_delete(buf, { force = true })
+  end)
+end)
+
+describe("YAP project configuration", function()
+  local config
+  before_each(function()
+    package.loaded["yap.project_config"] = nil
+    config = require("yap.project_config")
+  end)
+
+  it("round-trips project metadata", function()
+    local root = vim.fn.tempname()
+    vim.fn.mkdir(root, "p")
+    assert.is_true(config.save(root, { name = "sample", standard = "c23", tasks = {} }))
+    local loaded = assert(config.load(root))
+    assert.are.equal("sample", loaded.name)
+    assert.are.equal(1, loaded.version)
+    vim.fn.delete(root, "rf")
+  end)
+
+  it("rejects absolute and parent-relative output paths", function()
+    assert.is_false(config.validate({ version = 1, build_directory = "/tmp/out" }))
+    assert.is_false(config.validate({ version = 1, executable = "../outside/app" }))
+    assert.is_false(config.validate({ version = 1, executable = "C:\\outside\\app.exe" }))
+  end)
+end)
+
+describe("YAP task validation", function()
+  it("accepts argv-based tasks", function()
+    local valid = require("yap.tasks").validate_task({
+      command = "clang", args = { "-std=c23", "src/main.c" }, cwd = "build",
+    })
+    assert.is_true(valid)
+  end)
+
+  it("rejects non-string arguments", function()
+    local valid = require("yap.tasks").validate_task({ command = "clang", args = { 42 } })
+    assert.is_false(valid)
+  end)
+
+  it("rejects non-string task labels", function()
+    local valid = require("yap.tasks").validate_task({ command = "clang", label = 123 })
+    assert.is_false(valid)
+  end)
+end)
+
+describe("YAP project templates", function()
+  local generator = require("yap.c_project")
+
+  it("discovers application source files for Make and CMake", function()
+    local make = assert(generator.render("sample", "make", "application"))
+    assert.is_truthy(make.Makefile:find("$(wildcard src/*.c)", 1, true))
+    local shell = assert(generator.render("sample", "shell", "application"))
+    assert.is_truthy(shell["build.sh"]:find("src/*.c", 1, true))
+    local cmake = assert(generator.render("sample", "cmake", "application"))
+    assert.is_truthy(cmake["CMakeLists.txt"]:find("CONFIGURE_DEPENDS src/*.c", 1, true))
+  end)
+
+  it("discovers engine and testbed sources", function()
+    local make = assert(generator.render("sample", "make", "engine_testbed"))
+    assert.is_truthy(make.Makefile:find("$(wildcard engine/src/*.c)", 1, true))
+    local cmake = assert(generator.render("sample", "cmake", "engine_testbed"))
+    assert.is_truthy(cmake["engine/CMakeLists.txt"]:find("CONFIGURE_DEPENDS src/*.c", 1, true))
+  end)
+end)
+
+describe("YAP optional integrations", function()
+  it("loads the plugin without nvim-dap installed", function()
+    package.loaded["dap"] = nil
+    local yap = require("yap")
+    assert.is_table(yap.dap)
+    assert.is_false(yap.dap.setup({ enabled = true }))
+  end)
+end)
+
+describe("YAP generated project integration", function()
+  it("builds generated templates and discovers added source files", function()
+    if vim.fn.has("win32") == 1 then return end
+    local clang = vim.fn.exepath("clang")
+    local make = vim.fn.exepath("make")
+    local cmake = vim.fn.exepath("cmake")
+    local bash = vim.fn.exepath("bash")
+    if clang == "" or make == "" or cmake == "" or bash == "" then
+      pending("clang, make, cmake, and bash are required for template integration tests")
+      return
+    end
+
+    local generator = require("yap.c_project")
+    for _, build_system in ipairs({ "shell", "make", "cmake" }) do
+      for _, project_type in ipairs({ "application", "engine_testbed" }) do
+        local root = vim.fn.tempname()
+        vim.fn.mkdir(root, "p")
+        local files = assert(generator.render("sample", build_system, project_type))
+        for relative, content in pairs(files) do
+          local path = vim.fs.joinpath(root, relative)
+          vim.fn.mkdir(vim.fs.dirname(path), "p")
+          local lines = vim.split(content, "\n", { plain = true, trimempty = true })
+          assert.are.equal(0, vim.fn.writefile(lines, path), "could not write " .. relative)
+        end
+
+        local source_dir = project_type == "engine_testbed" and "engine/src" or "src"
+        local extra = vim.fs.joinpath(root, source_dir, "extra.c")
+        assert.are.equal(0, vim.fn.writefile({ "int sample_extra(void) { return 0; }" }, extra))
+        if project_type == "application" then
+          assert.are.equal(0, vim.fn.writefile({
+            '#include "sample.h"', "int sample_extra(void);", "int main(void)",
+            "{", "  return sample_run() + sample_extra();", "}",
+          }, vim.fs.joinpath(root, "src", "main.c")))
+        else
+          assert.are.equal(0, vim.fn.writefile({
+            '#include "sample.h"', '#include "testbed.h"', "int sample_extra(void);",
+            "int testbed_run(void)", "{", "  return sample_engine_init() + sample_extra();", "}",
+          }, vim.fs.joinpath(root, "testbed", "src", "testbed.c")))
+        end
+        local result
+        if build_system == "shell" then
+          result = vim.system({ bash, "build.sh" }, { cwd = root, text = true }):wait()
+        elseif build_system == "make" then
+          result = vim.system({ make, "-C", root }, { cwd = root, text = true }):wait()
+        else
+          local configure = vim.system({
+            cmake, "-S", root, "-B", vim.fs.joinpath(root, "build"), "-DCMAKE_C_COMPILER=clang",
+          }, { cwd = root, text = true }):wait()
+          assert.are.equal(0, configure.code, configure.stderr)
+          result = vim.system({ cmake, "--build", vim.fs.joinpath(root, "build") }, {
+            cwd = root, text = true,
+          }):wait()
+        end
+
+        assert.are.equal(0, result.code, result.stderr)
+        local executable_name = "sample" .. (project_type == "engine_testbed" and "_testbed" or "")
+        local executable_dir = build_system == "cmake" and "build/bin" or "bin"
+        local executable_path = vim.fs.joinpath(root, executable_dir, executable_name)
+        assert.are.equal(1, vim.fn.filereadable(executable_path),
+          build_system .. " / " .. project_type .. " did not produce " .. executable_path .. "\\n" .. (result.stdout or "") .. "\\n" .. (result.stderr or ""))
+        vim.fn.delete(root, "rf")
+      end
+    end
+  end)
+end)
+
+describe("YAP project root detection", function()
+  it("recognizes a project with only YAP metadata", function()
+    local root = vim.fn.tempname()
+    local metadata = vim.fs.joinpath(root, ".yap", "project.json")
+    vim.fn.mkdir(vim.fs.dirname(metadata), "p")
+    assert.are.equal(0, vim.fn.writefile({ '{"version":1,"name":"metadata-only"}' }, metadata))
+    local nested = vim.fs.joinpath(root, "src", "nested")
+    vim.fn.mkdir(nested, "p")
+    assert.are.equal(vim.fs.normalize(root), vim.fs.normalize(require("yap.projects").get_root(nested)))
+    vim.fn.delete(root, "rf")
+  end)
+end)

@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "work/**"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  tests:
+    name: Neovim tests (${{ matrix.os }}, ${{ matrix.nvim }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            nvim: v0.11.5
+          - os: windows-latest
+            nvim: v0.11.5
+          - os: ubuntu-latest
+            nvim: nightly
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Neovim
+        uses: rhysd/action-setup-vim@v1
+        with:
+          neovim: true
+          version: ${{ matrix.nvim }}
+      - name: Install test dependencies (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake make
+          git clone --depth 1 https://github.com/nvim-lua/plenary.nvim /tmp/plenary.nvim
+      - name: Run headless tests (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          nvim --headless --clean \
+            --cmd "set rtp+=/tmp/plenary.nvim" \
+            --cmd "set rtp+=." \
+            -c "lua require('plenary.test_harness').test_directory('tests', {minimal_init = 'tests/minimal_init.lua'})"
+      - name: Install test dependencies (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $plenary = Join-Path $env:RUNNER_TEMP "plenary.nvim"
+          git clone --depth 1 https://github.com/nvim-lua/plenary.nvim $plenary
+          "PLENARY_PATH=$plenary" >> $env:GITHUB_ENV
+      - name: Run headless tests (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $rtp = $env:PLENARY_PATH.Replace('\', '/')
+          nvim --headless --clean --cmd "set rtp+=$rtp" --cmd "set rtp+=." -c "lua require('plenary.test_harness').test_directory('tests', {minimal_init = 'tests/minimal_init.lua'})"
+      - name: Check Lua syntax
+        run: nvim --headless --clean -l scripts/check_lua.lua

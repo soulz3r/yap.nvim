@@ -27,14 +27,10 @@ With lazy.nvim:
 ```lua
 {
   "soulz3r/yap.nvim",
-  dependencies = {
-    "nvim-telescope/telescope.nvim",
-    "nvim-telescope/telescope-project.nvim",
-  },
   config = function()
     require("yap").setup({
       projects_dir = vim.fn.expand("~/projects"),
-      telescope = true,
+      telescope = false,
       highlights = {
         normal = { fg = "#D3C6AA", bg = "NONE" },
         border = { fg = "#859289", bg = "NONE" },
@@ -50,7 +46,47 @@ With lazy.nvim:
 }
 ```
 
-Set `projects_dir` to your project directory. If omitted, YAP uses `PROJECTS_DIR`, `D:/config/projects` on Windows, or `~/projects` elsewhere. Telescope integration is disabled by default; set `telescope = true` to enable it. When enabling it, install both Telescope and `telescope-project.nvim` as shown above.
+Set `projects_dir` to your project directory. If omitted, YAP uses `PROJECTS_DIR`, `D:/config/projects` on Windows, or `~/projects` elsewhere. Telescope integration is disabled by default and adds no dependency to the core plugin. To enable it, set `telescope = true` and add both `nvim-telescope/telescope.nvim` and `nvim-telescope/telescope-project.nvim` to your lazy.nvim spec.
+
+## Project configuration and tasks
+
+YAP reads optional project metadata from `.yap/project.json`. The C23 generator creates this file automatically:
+
+```json
+{
+  "version": 1,
+  "name": "my-project",
+  "language": "c",
+  "standard": "c23",
+  "build_system": "cmake",
+  "build_directory": "build",
+  "executable": "build/bin/my-project",
+  "compiler": "clang",
+  "debugger": "lldb-dap",
+  "tasks": {
+    "format": {
+      "label": "Format C sources",
+      "command": "clang-format",
+      "args": ["-i", "src/main.c"]
+    }
+  }
+}
+```
+
+The build system and build directory guide project detection; missing metadata falls back to automatic detection. Custom tasks use an executable plus an argument array, never shell-evaluated command strings. Task working directories must stay inside the project.
+
+- `:YapTasks` or `<leader>pt`: open built-in and project-defined tasks.
+- `:YapDebug` or `<leader>pd`: build the current project, then launch nvim-dap (when installed).
+- `:YapTask format`: run a named custom task.
+- `:YapTests`: discover and select CTest or Meson tests.
+- `:YapTest [filter]`: run all tests or filter by CTest regular expression / Meson test name.
+- `:YapSymbols` or `<leader>cS`: browse document symbols using LSP, with Tree-sitter fallback.
+
+nvim-dap is optional. If it is not installed, YAP's project and build features continue to work. Disable the debugger integration with `dap = { enabled = false }`.
+
+## Generated project modules
+
+Generated CMake and Make projects use source discovery rules so new files created by `:CNewModule` are included on the next build. Engine/testbed projects create new modules under `engine/include` and `engine/src`.
 
 ## CMake workflow
 

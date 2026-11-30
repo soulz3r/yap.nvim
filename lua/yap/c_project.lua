@@ -96,13 +96,11 @@ local function add_build_files(files, name, build_system, engine)
 		}
 		if engine then
 			vim.list_extend(script, {
-				'$CC $CFLAGS -Iengine/include -c engine/src/' .. name .. '.c -o build/' .. name .. '.o',
-				'$AR rcs build/lib' .. name .. '_engine.a build/' .. name .. '.o',
-				'$CC $CFLAGS -Iengine/include -Itestbed/include testbed/src/main.c testbed/src/testbed.c build/lib' .. name .. '_engine.a -o bin/' .. name .. '_testbed',
+				'$CC $CFLAGS -Iengine/include -Itestbed/include engine/src/*.c testbed/src/*.c -o bin/' .. name .. '_testbed',
 			})
 		else
 			vim.list_extend(script, {
-				'$CC $CFLAGS -Iinclude src/main.c src/' .. name .. '.c -o bin/' .. name,
+				'$CC $CFLAGS -Iinclude src/*.c -o bin/' .. name,
 			})
 		end
 		files["build.sh"] = join(script)
@@ -118,25 +116,20 @@ local function add_build_files(files, name, build_system, engine)
 		}
 		if engine then
 			vim.list_extend(makefile, {
-				"ENGINE_OBJECT := build/" .. name .. ".o",
-				"ENGINE_LIBRARY := build/lib" .. name .. "_engine.a",
-				"TARGET := bin/" .. name .. "_testbed", "",
+				"TARGET := bin/" .. name .. "_testbed",
+				"ENGINE_SOURCES := $(wildcard engine/src/*.c)",
+				"TESTBED_SOURCES := $(wildcard testbed/src/*.c)", "",
 				".PHONY: all clean", "all: $(TARGET)", "",
-				"$(ENGINE_OBJECT): engine/src/" .. name .. ".c engine/include/" .. name .. ".h",
-				"	mkdir -p build",
-				"	$(CC) $(CFLAGS) -Iengine/include -c $< -o $@", "",
-				"$(ENGINE_LIBRARY): $(ENGINE_OBJECT)",
-				"	$(AR) rcs $@ $<", "",
-				"$(TARGET): testbed/src/main.c testbed/src/testbed.c testbed/include/testbed.h engine/include/" .. name .. ".h $(ENGINE_LIBRARY)",
+				"$(TARGET): $(ENGINE_SOURCES) $(TESTBED_SOURCES)",
 				"	mkdir -p bin",
-				"	$(CC) $(CFLAGS) -Iengine/include -Itestbed/include testbed/src/main.c testbed/src/testbed.c $(ENGINE_LIBRARY) -o $@", "",
+				"	$(CC) $(CFLAGS) -Iengine/include -Itestbed/include $(ENGINE_SOURCES) $(TESTBED_SOURCES) -o $@", "",
 				"clean:", "	rm -rf build bin",
 			})
 		else
 			vim.list_extend(makefile, {
 				"CPPFLAGS += -Iinclude",
 				"TARGET := bin/" .. name,
-				"SOURCES := src/main.c src/" .. name .. ".c", "",
+				"SOURCES := $(wildcard src/*.c)", "",
 				".PHONY: all clean", "all: $(TARGET)", "",
 				"$(TARGET): $(SOURCES) include/" .. name .. ".h",
 				"	mkdir -p bin",
@@ -155,7 +148,8 @@ local function add_build_files(files, name, build_system, engine)
 		if engine then
 			vim.list_extend(root, { "add_subdirectory(engine)", "add_subdirectory(testbed)" })
 			files["engine/CMakeLists.txt"] = join({
-				"add_library(" .. name .. "_engine STATIC src/" .. name .. ".c)",
+				"file(GLOB ENGINE_SOURCES CONFIGURE_DEPENDS src/*.c)",
+				"add_library(" .. name .. "_engine STATIC ${ENGINE_SOURCES})",
 				"target_include_directories(" .. name .. "_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)",
 				"if(CMAKE_C_COMPILER_ID MATCHES \"Clang|GNU\")",
 				"	target_compile_options(" .. name .. "_engine PRIVATE -Wall -Wextra -Wpedantic)",
@@ -172,7 +166,8 @@ local function add_build_files(files, name, build_system, engine)
 			})
 		else
 			vim.list_extend(root, {
-				"add_executable(" .. name .. " src/main.c src/" .. name .. ".c)",
+				"file(GLOB PROJECT_SOURCES CONFIGURE_DEPENDS src/*.c)",
+				"add_executable(" .. name .. " ${PROJECT_SOURCES})",
 				"target_include_directories(" .. name .. " PRIVATE include)",
 				"set_target_properties(" .. name .. " PROPERTIES RUNTIME_OUTPUT_DIRECTORY \"${CMAKE_BINARY_DIR}/bin\")",
 				"if(CMAKE_C_COMPILER_ID MATCHES \"Clang|GNU\")",
@@ -209,7 +204,8 @@ local function make_files(name, build_system, project_type)
 	end
 	vim.list_extend(readme, {
 		"## Run", "",
-		engine and "    ./bin/" .. name .. "_testbed" or "    ./bin/" .. name,
+		(build_system == "cmake" and "    ./build/bin/" or "    ./bin/")
+			.. name .. (engine and "_testbed" or ""),
 		"", "## Clean", "",
 		build_system == "shell" and "    ./clean.sh"
 			or build_system == "cmake" and "    cmake --build build --target clean"
@@ -223,6 +219,18 @@ local function make_files(name, build_system, project_type)
 		"-std=c23", "-g", "-O0", "-Wall", "-Wextra", "-Wpedantic", "-Iinclude",
 	})
 	return files
+end
+
+function M.render(name, build_system, project_type)
+	if type(name) ~= "string" or not name:match("^[%a_][%w_%-]*$") then
+		return nil, "Invalid project name"
+	end
+	if not vim.tbl_contains({ "shell", "cmake", "make" }, build_system)
+		or not vim.tbl_contains({ "application", "engine_testbed" }, project_type)
+	then
+		return nil, "Invalid project template selection"
+	end
+	return make_files(name, build_system, project_type)
 end
 
 function M.create(name, build_system, project_type)
@@ -244,7 +252,8 @@ function M.create(name, build_system, project_type)
 		vim.notify("Path already exists: " .. project_dir, vim.log.levels.ERROR)
 		return
 	end
-	local files = make_files(name, build_system, project_type)
+	local files, render_err = M.render(name, build_system, project_type)
+	if not files then return vim.notify(render_err, vim.log.levels.ERROR) end
 	for relative, file_content in pairs(files) do
 		local path = project_dir .. "/" .. relative
 		vim.fn.mkdir(vim.fs.dirname(path), "p")
@@ -256,6 +265,16 @@ function M.create(name, build_system, project_type)
 	if build_system == "shell" then
 		vim.fn.setfperm(project_dir .. "/build.sh", "rwxr-xr-x")
 		vim.fn.setfperm(project_dir .. "/clean.sh", "rwxr-xr-x")
+	end
+	local config_ok, config_err = require("yap.project_config").save(project_dir, {
+		name = name, language = "c", standard = "c23", build_system = build_system,
+		build_directory = "build",
+		executable = (build_system == "cmake" and "build/bin/" or "bin/")
+			.. name .. (project_type == "engine_testbed" and "_testbed" or ""),
+		project_type = project_type, compiler = "clang", debugger = "lldb-dap",
+	})
+	if not config_ok then
+		vim.notify("Project was generated, but its YAP configuration could not be saved: " .. tostring(config_err), vim.log.levels.WARN)
 	end
 	registry.touch(project_dir)
 	local first_file = project_type == "engine_testbed" and "testbed/src/main.c" or "src/main.c"

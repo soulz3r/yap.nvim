@@ -173,7 +173,7 @@ function M.setup()
 	local group = vim.api.nvim_create_augroup("SoulCIncludeFormatter", { clear = true })
 	vim.api.nvim_create_autocmd("BufWritePre", {
 		group = group,
-		pattern = { "*.c", "*.h" },
+		pattern = { "*.c", "*.h", "*.cc", "*.cpp", "*.cxx", "*.hh", "*.hpp", "*.hxx" },
 		callback = function(args) M.format(args.buf) end,
 	})
 	vim.api.nvim_create_user_command("CIncludeFormat", function()
