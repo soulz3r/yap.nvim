@@ -430,6 +430,8 @@ function M.setup(opts)
 		return found
 	end
 
+	local show_project_actions
+
 	local function open_project_picker()
 		local directories = project_directories()
 		table.insert(directories, 1, { yap_add_directory = true })
@@ -488,7 +490,7 @@ function M.setup(opts)
 		}):find()
 	end
 
-	local function show_project_actions(path)
+	show_project_actions = function(path)
 		local metadata = registry.get(path) or {}
 		local summary = metadata.last_executable
 			and ("Last executable: " .. vim.fn.fnamemodify(metadata.last_executable, ":t"))
