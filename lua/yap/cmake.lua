@@ -14,7 +14,7 @@ end
 local function build_dir() return root().."/build" end
 function M.configure()
   local args={"cmake","-S",root(),"-B",build_dir(),"-DCMAKE_BUILD_TYPE=Debug","-DCMAKE_EXPORT_COMPILE_COMMANDS=ON"}
-  if vim.fn.exepath("ninja")~="" then vim.list_extend(args,{"-G","Ninja"}) end
+  if vim.fn.exepath("ninja")~="" and vim.fn.filereadable(build_dir().."/CMakeCache.txt")~=1 then vim.list_extend(args,{"-G","Ninja"}) end
   run(args)
 end
 function M.build()
