@@ -844,7 +844,7 @@ local function build(root, append, callback, selected_script)
 	local config = require("yap.project_config").load(root) or {}
 	local options = config.compiler and config.compiler ~= "" and { env = { CC = config.compiler } } or nil
 
-	run_command(command, root, append, function(code, elapsed)
+	local started = run_command(command, root, append, function(code, elapsed)
 		append(result_lines(code == 0, code, elapsed, action == "configure" and "CONFIGURATION" or "BUILD"))
 		if code == 0 and action == "configure" then
 			build(root, append, callback, selected_script)
@@ -852,6 +852,7 @@ local function build(root, append, callback, selected_script)
 		end
 		callback(code == 0)
 	end, "OUTPUT", options)
+	if not started then callback(false) end
 end
 
 local function clean(root, append, callback)
@@ -905,10 +906,11 @@ local function clean(root, append, callback)
 		return
 	end
 
-	run_command(command, root, append, function(code, elapsed)
+	local started = run_command(command, root, append, function(code, elapsed)
 		append(result_lines(code == 0, code, elapsed, "CLEAN"))
 		callback(code == 0, true)
 	end, "OUTPUT")
+	if not started then callback(false, true) end
 end
 
 function M.stop()
