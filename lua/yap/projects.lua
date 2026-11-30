@@ -942,6 +942,7 @@ function M.run_task(task, path)
 		if vim.fn.isdirectory(cwd) ~= 1 or not path_is_within(root, cwd) then
 			return vim.notify("Task working directory must resolve inside the project", vim.log.levels.ERROR)
 		end
+	end
   if task.args ~= nil and type(task.args) ~= "table" then return vim.notify("Task arguments must be an array", vim.log.levels.ERROR) end
   if task.env ~= nil then
     if type(task.env) ~= "table" then return vim.notify("Task environment must be a table", vim.log.levels.ERROR) end
