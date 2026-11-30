@@ -4,7 +4,7 @@ A small Neovim toolkit for C/C++ project workflows. YAP handles project detectio
 
 ## Features
 
-- Detect project roots from Git, Make, CMake, and common build metadata.
+- Detect project roots from Git, shell build scripts, CMake, Meson, Make, Ninja, and common build metadata.
 - Build using `build_all.bat`, `build.bat`, `build_all.sh`, or `build.sh`, with platform-aware priority.
 - Clean and rebuild using matching clean scripts.
 - Build and run the project executable from `bin/` or `build/bin/`, including generated engine/testbed executables.
@@ -116,11 +116,11 @@ Inside Telescope Projects: `<C-g>/gR` builds and runs, `<C-y>/gB` builds, `<C-e>
 | `<leader>mt` | Run CTest |
 | `<leader>mT` | List CMake targets |
 
-The `<leader>pa` action palette includes the guided project generator alongside project build/run/clean actions, C helpers, CMake commands, and debugger actions. Project build/run/clean commands automatically detect shell scripts, CMake, or Makefiles; choosing a specific build script is only relevant to shell-script projects.
+The `<leader>pa` action palette includes the guided project generator alongside project build/run/clean actions, C helpers, CMake commands, and debugger actions. Project build/run/clean commands automatically detect shell scripts, CMake, Meson, Makefiles, or standalone Ninja build files; choosing a specific build script is only relevant to shell-script projects.
  
 ## Build conventions
 
-YAP runs commands from the project root. Explicit shell build scripts take priority (Windows: `build_all.bat`, then `build.bat`; Unix: `build_all.sh`, then `build.sh`). Without a script, YAP detects `CMakeLists.txt` and configures `build/` on first build, or runs a root `Makefile`. Clean uses the matching clean script, CMake clean target, or Make clean target.
+YAP runs commands from the project root. Explicit shell build scripts take priority (Windows: `build_all.bat`, then `build.bat`; Unix: `build_all.sh`, then `build.sh`). Without a script, YAP detects `CMakeLists.txt` (configuring `build/` on first build), `meson.build` (configuring `build/` on first build), a root `Makefile`, or a standalone `build.ninja` (at the project root or in `build/`). Clean uses the matching clean script, CMake clean target, Meson clean operation, Make clean target, or Ninja clean tool.
 
 YAP searches for executables in `bin/`, `build/bin/`, and the CMake build root. It prefers the project-named executable, then the generated `<project>_testbed` executable, and lets you choose when multiple executables are available.
 
