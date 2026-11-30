@@ -291,7 +291,7 @@ function M.setup(opts)
 	local function open_yap_actions()
 		local cmake = require("yap.cmake")
 		local items = {
-			{ label = "Projects · Open project picker", run = function() telescope.extensions.project.project() end },
+			{ label = "Projects · Open project picker", run = open_project_picker },
 			{ label = "Project · Build and run", run = open_project_run_picker },
 			{ label = "Project · Build", run = projects.build },
 			{ label = "Project · Clean", run = projects.clean },
@@ -366,6 +366,85 @@ function M.setup(opts)
 		with_project(prompt_bufnr, open_build_script_picker)
 	end
 
+	local function project_directories()
+		local found = {}
+		local seen = {}
+		local markers = {
+			".git", "build.sh", "build.bat", "build_all.sh", "build_all.bat",
+			"compile_commands.json", "compile_flags.txt", "CMakeLists.txt",
+			"meson.build", "Makefile", "build.ninja",
+		}
+
+		local function add(path)
+			if type(path) ~= "string" or path == "" or vim.fn.isdirectory(path) ~= 1 then
+				return
+			end
+			path = vim.fs.normalize(vim.fn.fnamemodify(path, ":p"))
+			if seen[path] then return end
+			seen[path] = true
+			found[#found + 1] = path
+		end
+
+		for _, entry in ipairs(registry.list()) do
+			add(entry.root)
+		end
+
+		local base_dirs = {
+			opts.projects_dir or require("yap.config").projects_dir,
+		}
+		for _, base in ipairs(base_dirs) do
+			if vim.fn.isdirectory(base) == 1 then
+				for _, path in ipairs(vim.fn.globpath(base, "*", false, true)) do
+					if vim.fn.isdirectory(path) == 1 then
+						for _, marker in ipairs(markers) do
+							local candidate = path .. "/" .. marker
+							if vim.fn.isdirectory(candidate) == 1 or vim.fn.filereadable(candidate) == 1 then
+								add(path)
+								break
+							end
+						end
+					end
+				end
+			end
+		end
+
+		table.sort(found, function(a, b)
+			return a:lower() < b:lower()
+		end)
+		return found
+	end
+
+	local function open_project_picker()
+		local directories = project_directories()
+		if #directories == 0 then
+			vim.notify("No projects found. Generate one with <leader>pn.", vim.log.levels.INFO, { title = "YAP Projects" })
+			return
+		end
+
+		pickers.new(themes.get_dropdown({}), {
+			prompt_title = "YAP Projects",
+			finder = finders.new_table({
+				results = directories,
+				entry_maker = function(path)
+					local name = vim.fn.fnamemodify(path, ":t")
+					return {
+						value = path,
+						ordinal = name .. " " .. path,
+						display = name .. "  " .. path,
+					}
+				end,
+			}),
+			sorter = conf.generic_sorter({}),
+			previewer = false,
+			attach_mappings = function(prompt_bufnr)
+				actions.select_default:replace(function()
+					with_project(prompt_bufnr, function() end)
+				end)
+				return true
+			end,
+		}):find()
+	end
+
 	local function open_project_actions(prompt_bufnr)
 		with_project(prompt_bufnr, function(path)
 			local metadata = registry.get(path) or {}
@@ -426,9 +505,7 @@ function M.setup(opts)
 
 	if opts.keymaps ~= false then
 		vim.keymap.set("n", "<leader>pa", open_yap_actions, map_opts("YAP actions"))
-		vim.keymap.set("n", "<leader>pp", function()
-			telescope.extensions.project.project()
-		end, map_opts("Projects"))
+		vim.keymap.set("n", "<leader>pp", open_project_picker, map_opts("Projects"))
 
 		vim.keymap.set("n", "<leader>pr", open_project_run_picker, map_opts("Build and run project"))
 		vim.keymap.set("n", "<leader>pb", projects.build, map_opts("Build project"))
