@@ -84,6 +84,9 @@ local function project_root(path)
 	end
 
 	local root = vim.fs.root(path, root_markers) or path
+	if vim.fs.basename(root) == ".yap" and vim.fn.filereadable(root .. "/project.json") == 1 then
+		root = vim.fs.dirname(root)
+	end
 
 	-- A generated Ninja file inside build/ is not the source project root.
 	if vim.fs.basename(root) == "build" and vim.fn.filereadable(root .. "/build.ninja") == 1 then
