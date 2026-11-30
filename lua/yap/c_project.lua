@@ -6,6 +6,29 @@ local function make_files(name)
 	local header = name .. ".h"
 
 	return {
+		[".clang-format"] = table.concat({
+			"BasedOnStyle: WebKit",
+			"IndentWidth: 4",
+			"TabWidth: 4",
+			"UseTab: Never",
+			"BreakBeforeBraces: Attach",
+			"SortIncludes: false",
+			"IncludeBlocks: Preserve",
+			"AlignAfterOpenBracket: DontAlign",
+			"",
+		}, "\n"),
+		[".clang-tidy"] = table.concat({
+			"Checks: '-*,readability-identifier-naming'",
+			"",
+			"CheckOptions:",
+			"  - key: readability-identifier-naming.FunctionCase",
+			"    value: lower_case",
+			"  - key: readability-identifier-naming.VariableCase",
+			"    value: lower_case",
+			"  - key: readability-identifier-naming.GlobalConstantCase",
+			"    value: UPPER_CASE",
+			"",
+		}, "\n"),
 		["CMakeLists.txt"] = table.concat({
 			"cmake_minimum_required(VERSION 3.21)",
 			"",
@@ -16,20 +39,34 @@ local function make_files(name)
 			"set(CMAKE_C_EXTENSIONS OFF)",
 			"set(CMAKE_EXPORT_COMPILE_COMMANDS ON)",
 			"",
-			"add_executable(${PROJECT_NAME}",
-			"    src/main.c",
+			"add_library(${PROJECT_NAME}_lib",
 			"    src/" .. name .. ".c",
 			")",
 			"",
-			"target_include_directories(${PROJECT_NAME} PRIVATE include)",
+			"target_include_directories(${PROJECT_NAME}_lib PUBLIC include)",
 			"",
-			"if(CMAKE_C_COMPILER_ID MATCHES \"Clang|GNU\")",
-			"    target_compile_options(${PROJECT_NAME} PRIVATE -Wall -Wextra -Wpedantic)",
-			"endif()",
+			"add_executable(${PROJECT_NAME}",
+			"    src/main.c",
+			")",
+			"",
+			"target_link_libraries(${PROJECT_NAME} PRIVATE ${PROJECT_NAME}_lib)",
 			"",
 			"set_target_properties(${PROJECT_NAME} PROPERTIES",
 			"    RUNTIME_OUTPUT_DIRECTORY \"${CMAKE_BINARY_DIR}/bin\"",
 			")",
+			"",
+			"if(CMAKE_C_COMPILER_ID MATCHES \"Clang|GNU\")",
+			"    foreach(target ${PROJECT_NAME}_lib ${PROJECT_NAME})",
+			"        target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic)",
+			"    endforeach()",
+			"endif()",
+			"",
+			"include(CTest)",
+			"if(BUILD_TESTING)",
+			"    add_executable(${PROJECT_NAME}_tests tests/test_" .. symbol .. ".c)",
+			"    target_link_libraries(${PROJECT_NAME}_tests PRIVATE ${PROJECT_NAME}_lib)",
+			"    add_test(NAME ${PROJECT_NAME}_tests COMMAND ${PROJECT_NAME}_tests)",
+			"endif()",
 			"",
 		}, "\n"),
 		[".gitignore"] = table.concat({
@@ -40,7 +77,11 @@ local function make_files(name)
 			"# " .. name, "", "A small C23 project built with CMake.", "",
 			"## Build", "", "    cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug",
 			"    cmake --build build", "", "## Run", "",
-			"    ./build/bin/" .. name, "",
+			"    ./build/bin/" .. name, "", "## Test", "",
+			"    ctest --test-dir build --output-on-failure", "",
+			"## Format and lint", "",
+			"    clang-format -i src/*.c include/*.h tests/*.c",
+			"    clang-tidy src/*.c -- -Iinclude -std=c23", "",
 		}, "\n"),
 		["include/" .. header] = table.concat({
 			"#ifndef " .. guard, "#define " .. guard, "",
@@ -55,6 +96,13 @@ local function make_files(name)
 			'#include "' .. header .. '"', "", "#include <stdio.h>", "",
 			"int " .. symbol .. "_run(void)", "{",
 			'    puts("Hello from ' .. name .. '!");', "    return 0;", "}", "",
+		}, "\n"),
+		["tests/test_" .. symbol .. ".c"] = table.concat({
+			'#include "' .. header .. '"', "",
+			"#include <assert.h>", "",
+			"int main(void)", "{",
+			"    assert(" .. symbol .. "_run() == 0);",
+			"    return 0;", "}", "",
 		}, "\n"),
 	}
 end
@@ -71,11 +119,13 @@ function M.create(name)
 		return
 	end
 
-	vim.fn.mkdir(project_dir .. "/include", "p")
-	vim.fn.mkdir(project_dir .. "/src", "p")
-	for relative, content in pairs(make_files(name)) do
+	for _, directory in ipairs({ "include", "src", "tests" }) do
+		vim.fn.mkdir(project_dir .. "/" .. directory, "p")
+	end
+
+	for relative, file_content in pairs(make_files(name)) do
 		local path = project_dir .. "/" .. relative
-		local result = vim.fn.writefile(vim.split(content, "\n", { plain = true, trimempty = true }), path)
+		local result = vim.fn.writefile(vim.split(file_content, "\n", { plain = true, trimempty = true }), path)
 		if result ~= 0 then
 			vim.notify("Failed to write project file: " .. path, vim.log.levels.ERROR)
 			return
