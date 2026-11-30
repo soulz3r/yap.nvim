@@ -29,6 +29,17 @@ local function make_files(name)
 			"    value: UPPER_CASE",
 			"",
 		}, "\n"),
+		["compile_flags.txt"] = table.concat({
+			"-std=c23",
+			"-g",
+			"-O0",
+			"-Wall",
+			"-Wextra",
+			"-Wpedantic",
+			"-Iinclude",
+			"-Isrc",
+			"",
+		}, "\n"),
 		["CMakeLists.txt"] = table.concat({
 			"cmake_minimum_required(VERSION 3.21)",
 			"",
