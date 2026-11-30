@@ -19,7 +19,10 @@ end
 
 local function configure_adapter(dap, root)
   local config = require("yap.project_config").load(root) or {}
-  local candidates = { config.debugger, "lldb-dap", "codelldb" }
+  local candidates = {}
+  if config.debugger and config.debugger ~= "" then candidates[#candidates + 1] = config.debugger end
+  candidates[#candidates + 1] = "lldb-dap"
+  candidates[#candidates + 1] = "codelldb"
   for _, candidate in ipairs(candidates) do
     if candidate == "codelldb" then
       local path = vim.fn.exepath("codelldb")
