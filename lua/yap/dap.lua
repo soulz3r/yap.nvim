@@ -70,7 +70,13 @@ function M.setup(opts)
     { name = "Launch with arguments", type = "yap_lldb", request = "launch", program = function() return project_program(root()) end, args = arguments, cwd = root, stopOnEntry = false },
     { name = "Attach to process", type = "yap_lldb", request = "attach", pid = function() return require("dap.utils").pick_process() end, cwd = root },
   }
-  dap.configurations.c, dap.configurations.cpp = configs, vim.deepcopy(configs)
+  dap.configurations = dap.configurations or {}
+  for _, ft in ipairs({ "c", "cpp" }) do
+    dap.configurations[ft] = dap.configurations[ft] or {}
+    local existing = {}
+    for _, item in ipairs(dap.configurations[ft]) do existing[item.name] = true end
+    for _, item in ipairs(configs) do if not existing[item.name] then dap.configurations[ft][#dap.configurations[ft]+1] = vim.deepcopy(item) end end
+  end
   configured = true
   if not commands_registered then
     vim.api.nvim_create_user_command("YapDebug", function() M.launch() end, {

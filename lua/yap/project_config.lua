@@ -18,15 +18,30 @@ local function validate(config)
     local value = config[key]
     if value ~= nil then
       local normalized = value:gsub("\\", "/")
-      if normalized == "" or normalized:sub(1, 1) == "/" or normalized:match("^%a:/")
-        or normalized == ".." or normalized:match("^%.%./")
-        or normalized:match("/%.%./") or normalized:match("/%.%.$")
-      then
+      if normalized == "" or normalized:find("%z") or normalized:sub(1, 1) == "/" or normalized:match("^%a:") or normalized:match("^//") then
         return false, key .. " must be a relative path inside the project"
+      end
+      for component in normalized:gmatch("[^/]+") do
+        if component == ".." or component == "." then return false, key .. " must not contain dot or parent components" end
       end
     end
   end
-  if config.tasks ~= nil and type(config.tasks) ~= "table" then return false, "tasks must be an object" end
+  if config.tasks ~= nil then
+    if type(config.tasks) ~= "table" then return false, "tasks must be an object" end
+    for name, task in pairs(config.tasks) do
+      if type(name) ~= "string" or name == "" or type(task) ~= "table" then return false, "invalid task entry" end
+      if type(task.command) ~= "string" or vim.trim(task.command) == "" then return false, "each task requires a command" end
+      if task.args ~= nil then
+        if type(task.args) ~= "table" then return false, "task args must be an array" end
+        for _, arg in ipairs(task.args) do if type(arg) ~= "string" then return false, "task args must be strings" end end
+      end
+      if task.cwd ~= nil and type(task.cwd) ~= "string" then return false, "task cwd must be a string" end
+      if task.env ~= nil then
+        if type(task.env) ~= "table" then return false, "task env must be an object" end
+        for k,v in pairs(task.env) do if type(k) ~= "string" or type(v) ~= "string" then return false, "task env must contain strings" end end
+      end
+    end
+  end
   return true
 end
 
@@ -51,11 +66,13 @@ function M.save(root, config)
   config.version = 1
   local valid, err = validate(config)
   if not valid then return false, err end
-  local file = M.path(root)
+  local normalized_root = vim.fs.normalize(vim.fn.fnamemodify(root, ":p"))
+  if vim.fn.isdirectory(normalized_root) ~= 1 then return false, "project directory does not exist" end
+  local file = M.path(normalized_root)
   vim.fn.mkdir(vim.fs.dirname(file), "p")
   local ok, encoded = pcall(vim.json.encode, config)
   if not ok then return false, tostring(encoded) end
-  local temporary = file .. ".tmp"
+  local temporary = file .. ".tmp-" .. tostring(vim.fn.getpid()) .. "-" .. tostring(vim.uv.hrtime())
   if vim.fn.writefile({ encoded }, temporary) ~= 0 then return false, "could not write temporary project configuration" end
   local renamed, rename_err = vim.uv.fs_rename(temporary, file)
   if not renamed then vim.fn.delete(temporary); return false, rename_err or "could not replace project configuration" end
@@ -64,7 +81,11 @@ end
 
 function M.update(root, fields)
   if type(fields) ~= "table" then return false, "fields must be a table" end
-  local config = M.load(root) or { version = 1 }
+  local config, load_err = M.load(root)
+  if not config then
+    if load_err ~= "project configuration not found" then return false, "refusing to overwrite invalid project configuration: " .. tostring(load_err) end
+    config = { version = 1 }
+  end
   for key, value in pairs(fields) do config[key] = vim.deepcopy(value) end
   return M.save(root, config)
 end
