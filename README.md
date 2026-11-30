@@ -27,15 +27,10 @@ With lazy.nvim:
 ```lua
 {
   "soulz3r/yap.nvim",
-  dependencies = {
-    -- Optional: only needed when telescope = true.
-    "nvim-telescope/telescope.nvim",
-    "nvim-telescope/telescope-project.nvim",
-  },
   config = function()
     require("yap").setup({
       projects_dir = vim.fn.expand("~/projects"),
-      telescope = true,
+      telescope = false,
       highlights = {
         normal = { fg = "#D3C6AA", bg = "NONE" },
         border = { fg = "#859289", bg = "NONE" },
@@ -51,7 +46,7 @@ With lazy.nvim:
 }
 ```
 
-Set `projects_dir` to your project directory. If omitted, YAP uses `PROJECTS_DIR`, `D:/config/projects` on Windows, or `~/projects` elsewhere. Telescope integration is disabled by default; set `telescope = true` to enable it. When enabling it, install both Telescope and `telescope-project.nvim` as shown above.
+Set `projects_dir` to your project directory. If omitted, YAP uses `PROJECTS_DIR`, `D:/config/projects` on Windows, or `~/projects` elsewhere. Telescope integration is disabled by default and adds no dependency to the core plugin. To enable it, set `telescope = true` and add both `nvim-telescope/telescope.nvim` and `nvim-telescope/telescope-project.nvim` to your lazy.nvim spec.
 
 ## Project configuration and tasks
 
@@ -65,7 +60,7 @@ YAP reads optional project metadata from `.yap/project.json`. The C23 generator 
   "standard": "c23",
   "build_system": "cmake",
   "build_directory": "build",
-  "executable": "bin/my-project",
+  "executable": "build/bin/my-project",
   "compiler": "clang",
   "debugger": "lldb-dap",
   "tasks": {
@@ -84,7 +79,7 @@ The build system and build directory guide project detection; missing metadata f
 - `:YapDebug` or `<leader>pd`: build the current project, then launch nvim-dap (when installed).
 - `:YapTask format`: run a named custom task.
 - `:YapTests`: discover and select CTest or Meson tests.
-- `:YapTest [regex]`: run all tests or filter by CTest regular expression.
+- `:YapTest [filter]`: run all tests or filter by CTest regular expression / Meson test name.
 - `:YapSymbols` or `<leader>cS`: browse document symbols using LSP, with Tree-sitter fallback.
 
 nvim-dap is optional. If it is not installed, YAP's project and build features continue to work. Disable the debugger integration with `dap = { enabled = false }`.
