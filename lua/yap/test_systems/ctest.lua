@@ -30,8 +30,8 @@ function M.detect(root, config)
     while index <= #lines do
       if lines[index]:match("^%s*if%s*%(%s*BUILD_TESTING%s*%)")
         and lines[index + 1]
-        and (lines[index + 1]:find("YAP_EXAMPLE_TEST_SOURCES", 1, true)
-          or lines[index + 1]:find("PROJECT_TEST_SOURCES", 1, true)) then
+        and (lines[index + 1]:find("yap_example_test_sources", 1, true)
+          or lines[index + 1]:find("project_test_sources", 1, true)) then
         local depth = 1
         index = index + 1
         while index <= #lines and depth > 0 do
