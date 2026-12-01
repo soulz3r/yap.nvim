@@ -806,7 +806,7 @@ describe("YAP asynchronous test discovery", function()
       commands[#commands + 1] = command
       if callback then
         local stdout = command[1] == "ctest"
-          and '{"tests":[{"name":"unit"},{"name":"unit"},{"name":"integration"}]}'
+          and '{"tests":[{"name":"unit"},{"name":"yap_example_tests_3"},{"name":"integration"},{"name":"yap_example_tests_2"}]}'
           or ""
         callback({ code = 0, stdout = stdout, stderr = "" })
       end
