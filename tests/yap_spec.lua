@@ -1076,7 +1076,14 @@ describe("YAP C helper regressions", function()
     local node = {
       type = function() return "struct_specifier" end,
       parent = function() return declaration end,
-      iter_children = function() return function() return field_list end end,
+      iter_children = function()
+        local yielded = false
+        return function()
+          if yielded then return nil end
+          yielded = true
+          return field_list
+        end
+      end,
       end_ = function() return 3, 0 end,
     }
     local old_get_node, old_get_text = vim.treesitter.get_node, vim.treesitter.get_node_text
