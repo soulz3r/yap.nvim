@@ -8,6 +8,8 @@ local excluded = {
 }
 
 local function collect(root, predicate)
+  local config = require("yap.project_config").load(root) or {}
+  local configured_build = vim.fs.relpath(root, vim.fs.joinpath(root, config.build_directory or "build"))
   local found, pending = {}, { root }
   while #pending > 0 and #found < 1000 do
     local directory = table.remove(pending)
@@ -16,7 +18,10 @@ local function collect(root, predicate)
       local directories, files = {}, {}
       for name, kind in iterator, state, control do
         local path = vim.fs.joinpath(directory, name)
-        if kind == "directory" and not excluded[name] then
+        local relative = vim.fs.relpath(root, path)
+        local in_build = configured_build and relative and (relative == configured_build
+          or relative:sub(1, #configured_build + 1) == configured_build .. "/")
+        if kind == "directory" and not excluded[name] and not in_build then
           directories[#directories + 1] = path
         elseif kind == "file" and predicate(name) then
           files[#files + 1] = path
@@ -84,7 +89,7 @@ function M.inspect(path)
     { "ninja", "build.ninja" },
   }) do
     local marker = vim.fs.joinpath(root, pair[2])
-    local in_build = pair[1] == "ninja" and vim.fs.joinpath(root, "build", "build.ninja") or nil
+    local in_build = pair[1] == "ninja" and vim.fs.joinpath(root, config.build_directory or "build", "build.ninja") or nil
     if vim.fn.filereadable(marker) == 1 or (in_build and vim.fn.filereadable(in_build) == 1) then
       build_systems[#build_systems + 1] = pair[1]
     end
