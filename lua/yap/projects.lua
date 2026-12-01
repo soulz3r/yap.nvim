@@ -1093,13 +1093,26 @@ function M.build_cmake(path, callback)
   end, nil, "cmake")
 end
 
+local function format_arguments(args)
+  local values = {}
+  for _, value in ipairs(args or {}) do
+    if value == "" or value:find("[%s\\\"']") then
+      values[#values + 1] = '"' .. value:gsub("\\\\", "\\\\\\\\"):gsub('"', '\\\\"') .. '"'
+    else
+      values[#values + 1] = value
+    end
+  end
+  return table.concat(values, " ")
+end
+
 function M.run_cmake(path, args)
   local root = project_root(path)
   if vim.fn.filereadable(vim.fs.joinpath(root, "CMakeLists.txt")) ~= 1 then
     return vim.notify("No CMakeLists.txt found in the current project.", vim.log.levels.WARN, { title = "YAP CMake" })
   end
   if args == nil then
-    return vim.ui.input({ prompt = "CMake program arguments: " }, function(value)
+    local metadata = registry.get(root) or {}
+    return vim.ui.input({ prompt = "CMake program arguments: ", default = format_arguments(metadata.last_args) }, function(value)
       if value == nil then return end
       local parsed, err = M.parse_args(value)
       if not parsed then
