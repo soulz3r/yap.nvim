@@ -154,7 +154,9 @@ YAP's core project workflow does not require Telescope. Built-in pickers use Neo
 | `<leader>pd` | Build and debug the current project |
 | `<leader>pD` | Clear the saved project list (with confirmation) |
 
-The project picker lists registered projects and project folders found directly inside `projects_dir`, including hidden directories. Entries show their detected build system and last-opened date. Use `+ Add directory...` to register any folder manually, even when it has no Git/build markers. Selecting a project changes Neovim's working directory and opens its project action picker. Folders without a detected build system show folder, metadata, and custom-task actions instead of misleading build commands. Native and Telescope project pickers use the same discovery and project-action logic; listing a folder does not modify the registry. The action palette exposes project management, context-relevant C/C++ operations, and CMake operations only when the current project uses CMake. The `YapActions`, `YapProjects`, `YapProjectsAdd`, and `YapHealth` commands work without Telescope.
+The project picker lists registered projects and project folders found directly inside `projects_dir`, including hidden directories. Entries show their detected build system and last-opened date. Use `+ Add directory...` to register any folder manually, even when it has no Git/build markers. Selecting a project changes Neovim's working directory and opens its project action picker. Folders without a detected build system show folder, metadata, and custom-task actions instead of misleading build commands. Native and Telescope project pickers share the same project discovery, project actions, and action-palette definitions; the same action has the same label and behavior in either UI. The action palette shows contextual C/C++ actions and only the CMake-specific tools that are not already covered by generic Build, Run, Clean, and Test actions. The `YapActions`, `YapProjects`, `YapProjectsAdd`, and `YapHealth` commands work without Telescope.
+
+Project shortcuts resolve the root from the current file first, then fall back to the working directory for unnamed or special buffers. Actions opened from a project picker are explicitly bound to the selected project, even if the current buffer belongs to another project.
 
 ### Telescope integration
 
@@ -187,6 +189,8 @@ require("dressing").setup({
 This makes YAP's `vim.ui.select()` menus use Telescope's dropdown UI and keeps Dressing input prompts at the same 68% editor width. YAP does not require Dressing or Telescope for its core UI.
 
 ### C and C++ helpers
+
+`<leader>ce` (extract definition) and `<leader>cs` (struct initializer) are C-only Tree-sitter actions. The other helper mappings are buffer-local in C/C++ source and header buffers.
 
 | Keymap | Action |
 |---|---|
