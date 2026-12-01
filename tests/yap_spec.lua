@@ -1698,7 +1698,7 @@ describe("YAP CTest lifecycle", function()
     for path, content in pairs(files) do
       local absolute = vim.fs.joinpath(root, path)
       vim.fn.mkdir(vim.fs.dirname(absolute), "p")
-      assert.are.equal(0, vim.fn.writefile(vim.split(content, "\\n", { trimempty = true }), absolute))
+      assert.are.equal(0, vim.fn.writefile(vim.split(content, "\n", { trimempty = true }), absolute))
     end
 
     -- Replace YAP's sample runner with a user-owned runner and nested helper.
@@ -1740,7 +1740,7 @@ describe("YAP CTest lifecycle", function()
       cwd = root, text = true,
     }):wait()
     assert.are.equal(0, run.code, (run.stdout or "") .. (run.stderr or ""))
-    assert.is_truthy((run.stdout or ""):find("100%% tests passed", 1, true))
+    assert.is_truthy((run.stdout or ""):find("100% tests passed", 1, true))
 
     -- CONFIGURE_DEPENDS must also remove the registration when the last
     -- user test disappears, rather than leaving a stale CTest entry behind.
