@@ -141,7 +141,6 @@ function M.project_items(root)
     }
   end
 
-  local config = require("yap.project_config").load(root)
   if config and type(config.tasks) == "table" and next(config.tasks) then
     items[#items + 1] = { label = "Run project tasks", description = "Open tasks defined in .yap/project.json", run = function() require("yap.tasks").open(root) end }
   end

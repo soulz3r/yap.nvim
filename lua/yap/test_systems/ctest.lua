@@ -14,8 +14,8 @@ function M.detect(root, config)
   if vim.fn.filereadable(build .. "/CTestTestfile.cmake") == 1 then return true end
   if vim.fn.filereadable(root .. "/CMakeLists.txt") ~= 1 then return false end
 
-  local content = table.concat(vim.fn.readfile(root .. "/CMakeLists.txt"), "\n")
-  return content:match("include%s*%(%s*CTest%s*%)") ~= nil
+  local content = table.concat(vim.fn.readfile(root .. "/CMakeLists.txt"), "\n"):lower()
+  return content:match("include%s*%(%s*ctest%s*%)") ~= nil
     or content:match("enable_testing%s*%(") ~= nil
 end
 
