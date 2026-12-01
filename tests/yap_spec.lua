@@ -701,6 +701,19 @@ describe("YAP multi-configuration executable discovery", function()
   end)
 end)
 
+
+describe("YAP project metadata inspection", function()
+  it("reports malformed project configuration instead of silently treating it as absent", function()
+    local root = vim.fn.tempname()
+    vim.fn.mkdir(root .. "/.yap", "p")
+    assert.are.equal(0, vim.fn.writefile({ "{ invalid json" }, root .. "/.yap/project.json"))
+    local info = require("yap.project_inspection").inspect(root)
+    assert.is_true(info.has_project_config)
+    assert.is_truthy(info.config_error)
+    vim.fn.delete(root, "rf")
+  end)
+end)
+
 describe("YAP project task availability", function()
   local root
   before_each(function()
