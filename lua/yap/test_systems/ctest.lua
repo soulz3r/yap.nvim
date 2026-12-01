@@ -11,7 +11,10 @@ function M.detect(root, config)
   if config and config.test_system == "ctest" then return true end
 
   local build = build_directory(root)
-  if vim.fn.filereadable(build .. "/CTestTestfile.cmake") == 1 then return true end
+  local generated_files = vim.fs.find("CTestTestfile.cmake", { path = build, type = "file" })
+  for _, path in ipairs(generated_files) do
+    if table.concat(vim.fn.readfile(path), "\n"):match("add_test%s*%(") then return true end
+  end
   if vim.fn.filereadable(root .. "/CMakeLists.txt") ~= 1 then return false end
 
   local files = vim.fs.find("CMakeLists.txt", { path = root, type = "file" })
