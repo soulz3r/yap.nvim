@@ -14,7 +14,7 @@ function M.detect(root, config)
     relative = relative:gsub("\\", "/")
     if not relative:match("^build/") and not relative:match("^%.git/") then
       local content = table.concat(vim.fn.readfile(path), "\n")
-      if content:match("test%s*%(") then return true end
+      if content:match("^%s*test%s*%(") or content:match("\n%s*test%s*%(") then return true end
     end
   end
   return false
