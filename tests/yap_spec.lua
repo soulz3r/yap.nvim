@@ -1052,7 +1052,8 @@ describe("YAP CTest lifecycle", function()
   it("ignores a stale CTest manifest after test source files are removed", function()
     assert.are.equal(0, vim.fn.writefile({
       "cmake_minimum_required(VERSION 3.21)", "project(sample C)", "include(CTest)",
-      "if(BUILD_TESTING)", "  add_test(NAME sample_tests COMMAND sample_tests)", "endif()",
+      "file(GLOB_RECURSE PROJECT_TEST_SOURCES CONFIGURE_DEPENDS tests/*.c)",
+      "if(PROJECT_TEST_SOURCES)", "  add_test(NAME sample_tests COMMAND sample_tests)", "endif()",
     }, root .. "/CMakeLists.txt"))
     assert.are.equal(0, vim.fn.writefile({ "int main(void) { return 0; }" }, root .. "/src/main.c"))
     vim.fn.mkdir(root .. "/build", "p")
