@@ -40,8 +40,9 @@ local function collect(root, predicate)
 end
 local function languages(root)
   local result = {}
+  local has_c_source, has_cpp_source, has_c_header = false, false, false
   local extensions = {
-    c = "C", h = "C", cc = "C++", cpp = "C++", cxx = "C++",
+    c = "C", cc = "C++", cpp = "C++", cxx = "C++",
     hpp = "C++", hh = "C++", sh = "Bash", bash = "Bash", bats = "Bash",
     py = "Python", lua = "Lua", rs = "Rust", go = "Go", js = "JavaScript",
     mjs = "JavaScript", ts = "TypeScript", java = "Java", rb = "Ruby",
@@ -49,13 +50,25 @@ local function languages(root)
   }
   for _, path in ipairs(collect(root, function() return true end)) do
     local ext = path:match("%.([%w]+)$")
-    local language = ext and extensions[ext:lower()] or nil
+    local extension = ext and ext:lower() or nil
+    local language = extension and extensions[extension] or nil
     if language then
       result[language] = true
+      if extension == "c" then has_c_source = true end
+      if extension == "cc" or extension == "cpp" or extension == "cxx" then has_cpp_source = true end
+    elseif extension == "h" then
+      -- .h is shared by C and C++. Do not classify a C++ project as C merely
+      -- because it uses the common header extension.
+      has_c_header = true
     elseif not ext then
       local first = vim.fn.readfile(path, "", 1)[1] or ""
       if first:match("^#!.*bash") then result.Bash = true end
     end
+  end
+  if has_c_header and not has_c_source and not has_cpp_source then
+    -- Header-only projects are ambiguous. Do not offer a C compiler test
+    -- runner based on .h files alone.
+    result["C/C++ headers"] = true
   end
   local list = {}
   for name in pairs(result) do list[#list + 1] = name end
