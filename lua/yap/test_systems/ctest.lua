@@ -20,35 +20,7 @@ function M.detect(root, config)
 end
 
 function M.enable(root)
-  root = projects.get_root(root)
-  local path = vim.fs.joinpath(root, "CMakeLists.txt")
-  if vim.fn.filereadable(path) ~= 1 then
-    return vim.notify("Cannot enable CTest: CMakeLists.txt was not found.", vim.log.levels.ERROR, { title = "YAP Tests" })
-  end
-
-  local config = require("yap.project_config").load(root) or {}
-  if M.detect(root, config) then
-    return vim.notify("CTest is already enabled for this project.", vim.log.levels.INFO, { title = "YAP Tests" })
-  end
-
-  local lines = vim.fn.readfile(path)
-  if #lines > 0 and lines[#lines] ~= "" then lines[#lines + 1] = "" end
-  lines[#lines + 1] = "include(CTest)"
-  local permissions = vim.fn.getfperm(path)
-  local temporary = path .. ".yap-tmp-" .. tostring(vim.fn.getpid())
-  if vim.fn.writefile(lines, temporary) ~= 0 then
-    return vim.notify("Could not write the temporary CMakeLists.txt.", vim.log.levels.ERROR, { title = "YAP Tests" })
-  end
-  if permissions and permissions ~= "" then pcall(vim.fn.setfperm, temporary, permissions) end
-
-  local renamed, rename_err = vim.uv.fs_rename(temporary, path)
-  if not renamed then
-    vim.fn.delete(temporary)
-    return vim.notify("Could not update CMakeLists.txt: " .. tostring(rename_err), vim.log.levels.ERROR, { title = "YAP Tests" })
-  end
-
-  vim.notify("CTest enabled. Add tests with add_test() or add_subdirectory(tests).", vim.log.levels.INFO, { title = "YAP Tests" })
-  return true
+  return require("yap.test_systems.enable").enable(root, "cmake")
 end
 
 function M.discover(root)
