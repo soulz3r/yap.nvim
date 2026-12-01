@@ -2,8 +2,8 @@ local M = {}
 local projects = require("yap.projects")
 
 local function targets(root)
-  local path = vim.fs.joinpath(root, "Makefile")
-  if vim.fn.filereadable(path) ~= 1 then return {} end
+  local path = require("yap.makefile").find(root)
+  if not path then return {} end
 
   local found = {}
   for _, line in ipairs(vim.fn.readfile(path)) do
@@ -26,7 +26,7 @@ end
 
 function M.discover(root)
   local found = targets(root)
-  if #found == 0 then return {}, "No test, check, or yap-test target was found in Makefile" end
+  if #found == 0 then return {}, "No test, check, or yap-test target was found in the project Makefile" end
   return found
 end
 
