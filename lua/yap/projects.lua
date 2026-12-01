@@ -110,7 +110,8 @@ local function project_root(path)
 	local root = vim.fs.root(path, root_markers)
 	local registered = registered_project_root(path)
 	if registered then
-		local relative = root and vim.fs.relpath(root, registered) or nil
+		local marker_root = root and (vim.uv.fs_realpath(root) or root) or nil
+		local relative = marker_root and vim.fs.relpath(marker_root, registered) or nil
 		if not root or (relative and relative ~= "." and relative ~= ".." and not relative:match("^%.%.[/\\]")) then
 			root = registered
 		end
