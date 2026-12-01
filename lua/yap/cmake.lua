@@ -9,7 +9,7 @@ function M.clean()
     return vim.notify("Configure this CMake project before cleaning its build directory.", vim.log.levels.INFO, { title = "YAP CMake" })
   end
   vim.ui.select({ { label = "Cancel", confirm = false }, { label = "Clean CMake build", confirm = true } }, {
-    prompt = "Clean the CMake build directory?\n" .. root .. "\nGenerated build files will be removed.",
+    prompt = "Clean the CMake build directory?\n" .. root .. "\nGenerated binaries and object files will be removed; the CMake cache and project sources are kept.",
     format_item = function(item) return item.label end,
   }, function(choice)
     if choice and choice.confirm then projects.clean_cmake(root) end
