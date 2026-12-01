@@ -1207,6 +1207,9 @@ describe("YAP C helper regressions", function()
       }, { text = true }):wait()
       assert.are.equal(0, result.code, (result.stdout or "") .. (result.stderr or ""))
     end
+    captured = nil
+    vim.cmd("CExtractDefinition")
+    assert.is_nil(captured, "an existing function definition must not be duplicated")
     vim.treesitter.get_node, vim.treesitter.get_node_text = old_get_node, old_get_text
     package.loaded["yap.c_ast"] = old_ast
     change_plan.preview = old_preview
