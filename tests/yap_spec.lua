@@ -1049,6 +1049,24 @@ describe("YAP CTest lifecycle", function()
     end
   end)
 
+
+  it("keeps generated engine projects configurable after their test directory is removed", function()
+    local project = vim.fs.joinpath(root, "engine-project")
+    local files = require("yap.c_project").render("sample_engine", "cmake", "engine_testbed", "ctest")
+    for path, content in pairs(files) do
+      local absolute = vim.fs.joinpath(project, path)
+      vim.fn.mkdir(vim.fs.dirname(absolute), "p")
+      assert.are.equal(0, vim.fn.writefile(vim.split(content, "\n", { trimempty = true }), absolute))
+    end
+    vim.fn.delete(project .. "/tests", "rf")
+    if vim.fn.exepath("cmake") ~= "" then
+      local result = vim.system({ vim.fn.exepath("cmake"), "-S", project, "-B", project .. "/build" }, {
+        cwd = project, text = true,
+      }):wait()
+      assert.are.equal(0, result.code, (result.stdout or "") .. (result.stderr or ""))
+    end
+  end)
+
   it("ignores a stale CTest manifest after test source files are removed", function()
     assert.are.equal(0, vim.fn.writefile({
       "cmake_minimum_required(VERSION 3.21)", "project(sample C)", "include(CTest)",
