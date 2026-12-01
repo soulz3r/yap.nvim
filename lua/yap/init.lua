@@ -72,7 +72,13 @@ function M.setup(opts)
     vim.notify(ok and ("Removed " .. count .. " stale YAP project entries.") or "Could not prune YAP project entries.",
       ok and vim.log.levels.INFO or vim.log.levels.ERROR, { title = "YAP" })
   end, { desc = "Remove missing projects from the YAP registry" })
-  if config.telescope then require("yap.telescope").setup(config) end
+  if config.telescope then
+    local ok, err = pcall(function() require("yap.telescope").setup(config) end)
+    if not ok then
+      vim.notify("YAP Telescope integration could not be loaded: " .. tostring(err)
+        .. ". Core project actions remain available without Telescope.", vim.log.levels.WARN, { title = "YAP" })
+    end
+  end
   return M
 end
 return M
