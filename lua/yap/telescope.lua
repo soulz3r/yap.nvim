@@ -144,6 +144,7 @@ function M.setup(opts)
 					if not selected_history then
 						save_argument(history_path, history, input)
 					end
+					registry.update(root, { last_args = vim.deepcopy(args) })
 
 					actions.close(prompt_bufnr)
 
