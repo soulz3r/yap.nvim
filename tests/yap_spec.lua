@@ -84,6 +84,13 @@ describe("YAP project configuration", function()
     vim.fn.delete(root, "rf")
   end)
 
+  it("validates generated test-system metadata", function()
+    assert.is_true(config.validate({ version = 1, build_system = "cmake", test_system = "ctest" }))
+    assert.is_true(config.validate({ version = 1, build_system = "make", test_system = "none" }))
+    assert.is_false(config.validate({ version = 1, build_system = "make", test_system = "ctest" }))
+    assert.is_false(config.validate({ version = 1, build_system = "cmake", test_system = "unity" }))
+  end)
+
   it("rejects absolute and parent-relative output paths", function()
     assert.is_false(config.validate({ version = 1, build_directory = "/tmp/out" }))
     assert.is_false(config.validate({ version = 1, executable = "../outside/app" }))
