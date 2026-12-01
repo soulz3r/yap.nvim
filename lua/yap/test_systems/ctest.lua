@@ -107,8 +107,33 @@ function M.discover(root)
     if type(test.name) == "string" then names[#names + 1] = test.name end
   end
   table.sort(names)
-  if #names == 0 then return {}, "No CTest tests are currently registered in this project" end
-  return names
+
+  -- Older YAP versions appended the same sample suite under numbered target
+  -- names. Present one live representative, preferring the original name.
+  local has_yap_base, smallest_yap_suffix = false, nil
+  local filtered = {}
+  for _, name in ipairs(names) do
+    if name == "yap_example_tests" then
+      has_yap_base = true
+      filtered[#filtered + 1] = name
+    else
+      local suffix = name:match("^yap_example_tests_(%d+)$")
+      if suffix then
+        local number = tonumber(suffix)
+        if not smallest_yap_suffix or number < smallest_yap_suffix.number then
+          smallest_yap_suffix = { name = name, number = number }
+        end
+      else
+        filtered[#filtered + 1] = name
+      end
+    end
+  end
+  if not has_yap_base and smallest_yap_suffix then
+    filtered[#filtered + 1] = smallest_yap_suffix.name
+  end
+  table.sort(filtered)
+  if #filtered == 0 then return {}, "No CTest tests are currently registered in this project" end
+  return filtered
 end
 function M.run(root, selected)
   local ctest = vim.fn.exepath("ctest")
@@ -135,7 +160,8 @@ function M.run(root, selected)
           local args = { "--test-dir", directory, "--output-on-failure" }
           if configuration then vim.list_extend(args, { "-C", configuration }) end
           if selected and selected ~= "" and selected ~= "All tests" then
-            vim.list_extend(args, { "-R", selected })
+            local exact = "^" .. vim.fn.escape(selected, [[\.^$*+?(){}|[]]]) .. "$"
+            vim.list_extend(args, { "-R", exact })
           end
           projects.run_task({ command = ctest, args = args, label = "CTest" }, root)
         end)
