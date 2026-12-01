@@ -181,7 +181,7 @@ function M.enable(root, system)
     end
   end
 
-  local command_hint = system == "make" and " or make yap-test"
+  local command_hint = system == "make" and " or make test"
     or (system == "shell" or system == "script" or system == nil) and " or bash tests/run.sh"
     or ""
   vim.notify(
