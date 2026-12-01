@@ -78,25 +78,10 @@ function M.enable(root)
   return require("yap.test_systems.enable").enable(root, "cmake")
 end
 
-function M.discover(root)
-  local directory = build_directory(root)
-  local cmake, ctest = vim.fn.exepath("cmake"), vim.fn.exepath("ctest")
-  if cmake == "" then return {}, "cmake is not installed or available in PATH" end
-  if ctest == "" then return {}, "ctest is not installed or available in PATH" end
-
-  -- Reconfigure before querying CTest so additions, removals, and renames are
-  -- reflected in the generated test manifest rather than stale build files.
-  local configure = vim.system({ cmake, "-S", root, "-B", directory }, {
-    cwd = root, text = true,
-  }):wait()
-  if configure.code ~= 0 then
-    return {}, vim.trim((configure.stderr or "") .. "\n" .. (configure.stdout or ""))
+local function parse_discovery(result)
+  if result.code ~= 0 then
+    return {}, vim.trim((result.stderr or "") .. "\n" .. (result.stdout or ""))
   end
-
-  local result = vim.system({ ctest, "--test-dir", directory, "--show-only=json-v1" }, {
-    cwd = root, text = true,
-  }):wait()
-  if result.code ~= 0 then return {}, vim.trim(result.stderr or "CTest test discovery failed") end
   local ok, data = pcall(vim.json.decode, result.stdout or "")
   if not ok or type(data) ~= "table" or type(data.tests) ~= "table" then
     return {}, "CTest returned invalid test discovery data"
@@ -134,6 +119,55 @@ function M.discover(root)
   table.sort(filtered)
   if #filtered == 0 then return {}, "No CTest tests are currently registered in this project" end
   return filtered
+end
+
+local function discovery_commands(root)
+  local cmake, ctest = vim.fn.exepath("cmake"), vim.fn.exepath("ctest")
+  if cmake == "" then return nil, "cmake is not installed or available in PATH" end
+  if ctest == "" then return nil, "ctest is not installed or available in PATH" end
+  local directory = build_directory(root)
+  return {
+    configure = { cmake, "-S", root, "-B", directory },
+    list = { ctest, "--test-dir", directory, "--show-only=json-v1" },
+    directory = directory,
+  }
+end
+
+function M.discover(root)
+  local commands, err = discovery_commands(root)
+  if not commands then return {}, err end
+
+  -- This synchronous form remains available for callers that explicitly need
+  -- a return value. The interactive picker uses discover_async below.
+  local configure = vim.system(commands.configure, { cwd = root, text = true }):wait()
+  if configure.code ~= 0 then
+    return {}, vim.trim((configure.stderr or "") .. "\n" .. (configure.stdout or ""))
+  end
+  local result = vim.system(commands.list, { cwd = root, text = true }):wait()
+  return parse_discovery(result)
+end
+
+function M.discover_async(root, callback)
+  local commands, err = discovery_commands(root)
+  if not commands then callback({}, err); return false end
+
+  local ok, process = pcall(vim.system, commands.configure, { cwd = root, text = true }, function(configure)
+    vim.schedule(function()
+      if configure.code ~= 0 then
+        callback({}, vim.trim((configure.stderr or "") .. "\n" .. (configure.stdout or "")))
+        return
+      end
+      local list_ok, list_process = pcall(vim.system, commands.list, { cwd = root, text = true }, function(result)
+        vim.schedule(function()
+          local items, discover_err = parse_discovery(result)
+          callback(items, discover_err)
+        end)
+      end)
+      if not list_ok then callback({}, tostring(list_process)) end
+    end)
+  end)
+  if not ok then callback({}, tostring(process)); return false end
+  return true
 end
 function M.run(root, selected)
   local ctest = vim.fn.exepath("ctest")
