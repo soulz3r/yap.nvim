@@ -108,8 +108,8 @@ function M.setup(opts)
   local relative=target and vim.fs.relpath(root,target)
   if not relative then return vim.notify("The generated definition would be outside the project root",vim.log.levels.ERROR) end
   local exists=vim.fn.filereadable(target)==1
-  local original=exists and (table.concat(vim.fn.readfile(target),"\n").."\n")
-    or ('#include "'..include_name..'"\n\n')
+  local expected_content=exists and (table.concat(vim.fn.readfile(target),"\n").."\n") or nil
+  local original=expected_content or ('#include "'..include_name..'"\n\n')
   if original:find(name.."%s*%(") then return vim.notify("Definition may already exist",vim.log.levels.WARN) end
   if not original:find("#include%s*[<\"]stdlib%.h[>\"]") then
     original = '#include <stdlib.h>\n' .. original
@@ -118,7 +118,7 @@ function M.setup(opts)
   local content=original..(original:sub(-1)=="\n" and "" or "\n")..addition
   local plan=require("yap.change_plan").new(root,"Extract C definition · "..name,{
     {path=relative,content=content,operation=exists and "replace" or "create",
-      expected_content=exists and original or nil,preview=addition,reason="Append the function definition to the matching source file."},
+      expected_content=expected_content,preview=addition,reason="Append the function definition to the matching source file."},
   },"Review the generated definition before modifying the source file.")
   require("yap.change_plan").preview(plan,function() vim.cmd.edit(vim.fn.fnameescape(target)) end)
  end,{desc="Create C definition stub from header"})
