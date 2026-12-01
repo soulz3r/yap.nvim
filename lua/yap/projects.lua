@@ -1068,6 +1068,17 @@ function M.run_cmake(path, args)
   if vim.fn.filereadable(vim.fs.joinpath(root, "CMakeLists.txt")) ~= 1 then
     return vim.notify("No CMakeLists.txt found in the current project.", vim.log.levels.WARN, { title = "YAP CMake" })
   end
+  if args == nil then
+    return vim.ui.input({ prompt = "CMake program arguments: " }, function(value)
+      if value == nil then return end
+      local parsed, err = M.parse_args(value)
+      if not parsed then
+        return vim.notify(err, vim.log.levels.ERROR, { title = "YAP CMake" })
+      end
+      require("yap.project_registry").update(root, { last_args = vim.deepcopy(parsed) })
+      M.run_cmake(root, parsed)
+    end)
+  end
   local append = open_output(root, "Run CMake Executable", "BUILD")
   build(root, append, function(ok)
     if not ok then return end
