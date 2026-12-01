@@ -23,11 +23,16 @@ end
 
 function M.detect(root, config)
   local cmake_lists = vim.fs.find("CMakeLists.txt", { path = root, type = "file" })
-  local testing_enabled, test_registered = false, false
+  local testing_enabled, test_registered, yap_managed = false, false, false
   for _, path in ipairs(cmake_lists) do
     local relative = (vim.fs.relpath(root, path) or ""):gsub("\\", "/")
     if not relative:match("^build/") and not relative:match("^%.git/") then
       local content = table.concat(vim.fn.readfile(path), "\n"):lower()
+      if content:find("project_test_sources", 1, true)
+        or content:find("yap_example_test_sources", 1, true)
+        or content:find("test_sources", 1, true) then
+        yap_managed = true
+      end
       if content:match("^[ \t]*include%s*%(%s*ctest%s*%)")
         or content:match("\n[ \t]*include%s*%(%s*ctest%s*%)")
         or content:match("^[ \t]*enable_testing%s*%(")
@@ -38,17 +43,30 @@ function M.detect(root, config)
   end
   if not (testing_enabled and test_registered) then return false end
 
-  -- Ignore stale generated CTest manifests when the project has no test sources.
-  for _, directory in ipairs({ "tests", "test" }) do
-    local path = vim.fs.joinpath(root, directory)
-    if vim.fn.isdirectory(path) == 1 then
-      local sources = vim.fs.find(function(name)
-        return name:match("%.[ch]$") or name:match("%.sh$") or name:match("%.py$") or name:match("%.bats$")
-      end, { path = path, type = "file" })
-      if #sources > 0 then return true end
+  if yap_managed then
+    -- YAP-generated source globs must have real files. A stale CTest manifest
+    -- must not keep a deleted sample suite visible in the project picker.
+    for _, directory in ipairs({ "tests", "test" }) do
+      local path = vim.fs.joinpath(root, directory)
+      if vim.fn.isdirectory(path) == 1 then
+        local sources = vim.fs.find(function(name)
+          return name:match("%.[ch]$") or name:match("%.sh$") or name:match("%.py$") or name:match("%.bats$")
+        end, { path = path, type = "file" })
+        if #sources > 0 then return true end
+      end
     end
+    return false
   end
-  return false
+
+  -- Preserve detection for user-authored CTest projects whose tests may live
+  -- outside conventional test/ and tests/ directories.
+  local build = build_directory(root)
+  local generated_files = vim.fs.find("CTestTestfile.cmake", { path = build, type = "file" })
+  for _, path in ipairs(generated_files) do
+    local generated = table.concat(vim.fn.readfile(path), "\n")
+    if generated:match("add_test%s*%(") then return true end
+  end
+  return true
 end
 function M.enable(root)
   return require("yap.test_systems.enable").enable(root, "cmake")
