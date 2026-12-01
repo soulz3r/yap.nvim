@@ -32,7 +32,10 @@ function M.setup(opts)
   M.git.projects_dir = config.projects_dir
   require("yap.ui").setup(config.highlights)
   M.c.setup({ keymaps = config.keymaps })
-  M.cmake.setup(vim.tbl_extend("force", config.cmake, { keymaps = config.keymaps }))
+  M.cmake.setup(vim.tbl_extend("force", config.cmake, {
+    keymaps = config.keymaps,
+    tests_enabled = config.tests.enabled ~= false,
+  }))
   M.c_extra.setup({ keymaps = config.keymaps })
   M.include_formatter.setup()
   M.dap.setup(vim.tbl_extend("force", config.dap, { keymaps = config.keymaps }))
