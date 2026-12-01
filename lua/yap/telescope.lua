@@ -262,10 +262,11 @@ function M.setup(opts)
 			finder = finders.new_table({
 				results = items,
 				entry_maker = function(item)
+					local display = item.label .. (item.description and "  ·  " .. item.description or "")
 					return {
 						value = item,
-						display = item.label,
-						ordinal = item.label,
+						display = display,
+						ordinal = display,
 					}
 				end,
 			}),
@@ -283,56 +284,8 @@ function M.setup(opts)
 		}):find()
 	end
 
-	local function prompt_command(command, prompt)
-		vim.ui.input({ prompt = prompt }, function(value)
-			if value and vim.trim(value) ~= "" then
-				vim.cmd(command .. " " .. vim.fn.fnameescape(vim.trim(value)))
-			end
-		end)
-	end
-
 	local function open_yap_actions()
-		local items = {
-			{ label = "Projects · Open project picker", run = open_project_picker },
-			{ label = "Projects · Add current directory", run = function()
-				local ok, path = registry.add(vim.fn.getcwd())
-				if ok then vim.notify("Added project: " .. path, vim.log.levels.INFO, { title = "YAP Projects" })
-				else vim.notify(path, vim.log.levels.ERROR, { title = "YAP Projects" }) end
-			end },
-			{ label = "Projects · Add directory...", run = function()
-				vim.ui.input({ prompt = "Project directory: ", default = vim.fn.getcwd() .. "/", completion = "dir" }, function(value)
-					if not value or vim.trim(value) == "" then return end
-					local ok, path = registry.add(value)
-					if ok then vim.notify("Added project: " .. path, vim.log.levels.INFO, { title = "YAP Projects" })
-					else vim.notify(path, vim.log.levels.ERROR, { title = "YAP Projects" }) end
-				end)
-			end },
-			{ label = "Projects · Generate project", run = function() require("yap.c_project").prompt() end },
-			{ label = "Projects · Clone GitHub repository", run = function() require("yap.git").prompt() end },
-			{ label = "Projects · Clear saved list", run = function() vim.cmd("YapProjectsClear") end },
-			{ label = "Projects · Prune missing projects", run = function() vim.cmd("YapProjectsPrune") end },
-			{ label = "YAP · Health check", run = function() require("yap.health").check() end },
-		}
-		local root = projects.get_root()
-		if vim.fn.isdirectory(root) == 1 then
-			for _, item in ipairs(require("yap.actions").project_items(root)) do
-				items[#items + 1] = { label = "Project · " .. item.label, run = item.run }
-			end
-		end
-		local ft = vim.bo.filetype
-		if vim.tbl_contains({ "c", "cpp", "objc", "objcpp", "h", "hpp" }, ft) then
-			vim.list_extend(items, {
-				{ label = "C · Create module", run = function() prompt_command("CNewModule", "New module name: ") end },
-				{ label = "C · Switch source/header", run = function() vim.cmd("CSwitchHeader") end },
-				{ label = "C · Insert include", run = function() vim.cmd("YapInsertInclude") end },
-				{ label = "C · Project information", run = function() vim.cmd("CProjectInfo") end },
-				{ label = "C · Extract function definition", run = function() vim.cmd("CExtractDefinition") end },
-				{ label = "C · Generate struct initializer", run = function() vim.cmd("CStructInit") end },
-				{ label = "C · Format buffer", run = function() vim.cmd("CFormat") end },
-				{ label = "C · Format includes", run = function() vim.cmd("CIncludeFormat") end },
-			})
-		end
-		open_action_picker("YAP Actions", items)
+		open_action_picker("YAP Actions", require("yap.actions").palette_items({ open_projects = open_project_picker }))
 	end
 
 	local function with_project(prompt_bufnr, callback)

@@ -92,6 +92,22 @@ function M.setup(opts)
   opts = opts or {}
   if opts.enabled == false then return end
   vim.api.nvim_create_user_command("YapSymbols", function() M.open() end, { desc = "Browse current C/C++ document symbols" })
-  if opts.keymaps ~= false then vim.keymap.set("n", "<leader>cS", M.open, { desc = "YAP: Document symbols" }) end
+  if opts.keymaps ~= false then
+    local group = vim.api.nvim_create_augroup("YapSymbolKeymaps", { clear = true })
+    local filetypes = { "c", "cpp", "h", "hpp", "hh", "hxx" }
+    local function attach(args)
+      vim.keymap.set("n", "<leader>cS", M.open, {
+        buffer = args.buf, silent = true, desc = "YAP: Document symbols",
+      })
+    end
+    vim.api.nvim_create_autocmd("FileType", {
+      group = group, pattern = filetypes, callback = attach,
+    })
+    for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+      if vim.api.nvim_buf_is_loaded(buf) and vim.tbl_contains(filetypes, vim.bo[buf].filetype) then
+        attach({ buf = buf })
+      end
+    end
+  end
 end
 return M

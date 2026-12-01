@@ -1,20 +1,20 @@
 local M = {}
 local projects = require("yap.projects")
 -- Compatibility facade: all operations share YAP's project process engine and output UI.
-function M.configure() return projects.configure() end
-function M.build() return projects.build() end
-function M.clean() return require("yap.actions").clean(projects.get_root()) end
-function M.run() return projects.run() end
-function M.test()
-  local root = projects.get_root()
+function M.configure(path) return projects.configure(path) end
+function M.build(path) return projects.build(path) end
+function M.clean(path) return require("yap.actions").clean(projects.get_root(path)) end
+function M.run(path, args) return projects.run(path, args) end
+function M.test(path)
+  local root = projects.get_root(path)
   local ctest = require("yap.test_systems.ctest")
   if not ctest.detect(root, require("yap.project_config").load(root)) then
     return vim.notify("No registered CTest suite was detected in this CMake project.", vim.log.levels.INFO, { title = "YAP CMake" })
   end
   return ctest.run(root)
 end
-function M.targets()
-  local root = projects.get_root()
+function M.targets(path)
+  local root = projects.get_root(path)
   local config = require("yap.project_config").load(root)
   local directory = vim.fs.joinpath(root, (config and config.build_directory) or "build")
   if vim.fn.filereadable(vim.fs.joinpath(directory, "CMakeCache.txt")) ~= 1 then
