@@ -17,6 +17,9 @@ function M.targets()
   local root = projects.get_root()
   local config = require("yap.project_config").load(root)
   local directory = vim.fs.joinpath(root, (config and config.build_directory) or "build")
+  if vim.fn.filereadable(vim.fs.joinpath(directory, "CMakeCache.txt")) ~= 1 then
+    return vim.notify("Configure the CMake project before listing its targets.", vim.log.levels.INFO, { title = "YAP CMake" })
+  end
   local cmake = vim.fn.exepath("cmake")
   if cmake == "" then return vim.notify("cmake is not installed or available in PATH", vim.log.levels.ERROR) end
   return projects.run_task({ command = cmake, args = { "--build", directory, "--target", "help" } }, root)
