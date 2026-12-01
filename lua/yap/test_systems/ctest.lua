@@ -37,6 +37,7 @@ function M.detect(root, config)
           or lines[index + 1]:find("project_test_sources", 1, true))
       local starts_yap_source_guard = lines[index]:match("^%s*if%s*%(%s*yap_example_test_sources%s*%)")
         or lines[index]:match("^%s*if%s*%(%s*project_test_sources%s*%)")
+        or lines[index]:match("^%s*if%s*%(%s*yap_test_sources%s*%)")
       if starts_yap_block or starts_yap_source_guard then
         local depth = 1
         index = index + (starts_yap_block and 1 or 0)
