@@ -8,10 +8,16 @@ end
 
 function M.detect(root, config)
   local files = vim.fs.find("meson.build", { path = root, type = "file" })
+  local ignored = { [".git"] = true, ["build"] = true, ["node_modules"] = true, ["vendor"] = true,
+    [".venv"] = true, ["target"] = true, ["dist"] = true, [".cache"] = true }
+  local configured_build = vim.fs.relpath(root, build_directory(root))
   for _, path in ipairs(files) do
     local relative = vim.fs.relpath(root, path) or ""
     relative = relative:gsub("\\", "/")
-    if not relative:match("^build/") and not relative:match("^%.git/") then
+    local first = relative:match("^([^/]+)")
+    local in_build = configured_build and (relative == configured_build
+      or relative:sub(1, #configured_build + 1) == configured_build .. "/")
+    if not in_build and not ignored[first] then
       local content = table.concat(vim.fn.readfile(path), "\n")
       if content:match("^%s*test%s*%(") or content:match("\n%s*test%s*%(") then return true end
     end
