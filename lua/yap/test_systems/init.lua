@@ -64,42 +64,73 @@ function M.run(root, selected, selected_system)
   return systems[name].run(root, selected)
 end
 
+local function missing_tools(name)
+  local requirements = {
+    ctest = { "cmake", "ctest" },
+    meson = { "meson" },
+    make = { "make" },
+    bats = { "bats" },
+    bash = { "bash" },
+    script = { "bash" },
+  }
+  local missing = {}
+  for _, tool in ipairs(requirements[name] or {}) do
+    if vim.fn.exepath(tool) == "" and not (tool == "make" and vim.fn.exepath("gmake") ~= "") then
+      missing[#missing + 1] = tool
+    end
+  end
+  if name == "script" and vim.fn.exepath("clang") == "" and vim.fn.exepath("gcc") == "" and vim.fn.exepath("cc") == "" then
+    missing[#missing + 1] = "C compiler (clang, gcc, or cc)"
+  end
+  return missing
+end
+
+local function show_tests(root, name)
+  local missing = missing_tools(name)
+  if #missing > 0 then
+    return vim.notify(
+      M.label(name) .. " tests were detected, but required tools are missing: " .. table.concat(missing, ", "),
+      vim.log.levels.WARN, { title = "YAP Tests" }
+    )
+  end
+
+  local function finish(items, err)
+    if #items == 0 then
+      return vim.notify(err or ("No " .. M.label(name) .. " tests were discovered"), vim.log.levels.INFO, { title = "YAP Tests" })
+    end
+    vim.ui.select(items, {
+      prompt = M.label(name) .. " tests",
+      format_item = function(item) return item end,
+    }, function(choice) if choice then systems[name].run(root, choice) end end)
+  end
+
+  if systems[name].discover_async then
+    vim.notify("Refreshing " .. M.label(name) .. " test discovery…", vim.log.levels.INFO, { title = "YAP Tests" })
+    return systems[name].discover_async(root, finish)
+  end
+  local items, err = systems[name].discover(root)
+  return finish(items, err)
+end
+
 function M.open(root)
   root = require("yap.projects").get_root(root)
   local available = M.available(root)
   if #available == 0 then
     return vim.notify("No supported test system was detected for this project.", vim.log.levels.INFO, { title = "YAP Tests" })
   end
-  if #available == 1 then
-    local name = available[1]
-    local items, err = systems[name].discover(root)
-    if #items == 0 then
-      return vim.notify(err or ("No " .. M.label(name) .. " tests were discovered"), vim.log.levels.INFO, { title = "YAP Tests" })
-    end
-    return vim.ui.select(items, {
-      prompt = M.label(name) .. " tests",
-      format_item = function(item) return item end,
-    }, function(choice) if choice then systems[name].run(root, choice) end end)
-  end
+  if #available == 1 then return show_tests(root, available[1]) end
 
   local choices = {}
   for _, name in ipairs(available) do
-    choices[#choices + 1] = { name = name, label = M.label(name) }
+    local missing = missing_tools(name)
+    local label = M.label(name)
+    if #missing > 0 then label = label .. " · missing: " .. table.concat(missing, ", ") end
+    choices[#choices + 1] = { name = name, label = label }
   end
   vim.ui.select(choices, {
     prompt = "Choose a test system",
     format_item = function(item) return item.label end,
   }, function(choice)
-    if not choice then return end
-    local items, err = systems[choice.name].discover(root)
-    if #items == 0 then
-      return vim.notify(err or ("No " .. M.label(choice.name) .. " tests were discovered"), vim.log.levels.INFO, { title = "YAP Tests" })
-    end
-    vim.ui.select(items, {
-      prompt = M.label(choice.name) .. " tests",
-      format_item = function(item) return item end,
-    }, function(test) if test then systems[choice.name].run(root, test) end end)
+    if choice then show_tests(root, choice.name) end
   end)
 end
-
-return M
