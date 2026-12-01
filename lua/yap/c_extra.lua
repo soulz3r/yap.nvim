@@ -37,6 +37,24 @@ local function contains(n,wanted)
  for c in n:iter_children() do if contains(c,wanted) then return true end end
  return false
 end
+local function implementation_target(root, header)
+ local relative = vim.fs.relpath(root, header)
+ if not relative then return nil end
+ relative = relative:gsub("\\", "/")
+ for _, mapping in ipairs({
+  { "engine/include/", "engine/src/" },
+  { "testbed/include/", "testbed/src/" },
+  { "include/", "src/" },
+ }) do
+  if relative:sub(1, #mapping[1]) == mapping[1] then
+   local suffix = relative:sub(#mapping[1] + 1)
+   local target_relative = mapping[2] .. suffix:gsub("%.[Hh]$", ".c")
+   return vim.fs.joinpath(root, target_relative), suffix
+  end
+ end
+ return header:gsub("%.[Hh]$", ".c"), vim.fn.fnamemodify(header, ":t")
+end
+
 local function struct_initializer()
  local buf=vim.api.nvim_get_current_buf()
  if vim.bo[buf].filetype~="c" then return end
@@ -75,13 +93,13 @@ function M.setup(opts)
   if decl:match("%f[%w_]static%f[^%w_]") or decl:match("%f[%w_]inline%f[^%w_]") then return vim.notify("Static/inline declarations are not extracted",vim.log.levels.WARN) end
   local name=require("yap.c_ast").declarator_name(n,b); local header=vim.api.nvim_buf_get_name(b)
   if not name or not header:match("%.[Hh]$") then return vim.notify("Save a .h header and place cursor on a simple function declaration",vim.log.levels.WARN) end
-  local target=header:gsub("%.[Hh]$",".c")
   local root=require("yap.projects").get_root(header)
-  local relative=vim.fs.relpath(root,target)
+  local target, include_name=implementation_target(root, header)
+  local relative=target and vim.fs.relpath(root,target)
   if not relative then return vim.notify("The generated definition would be outside the project root",vim.log.levels.ERROR) end
   local exists=vim.fn.filereadable(target)==1
   local original=exists and (table.concat(vim.fn.readfile(target),"\n").."\n")
-    or ('#include "'..vim.fn.fnamemodify(header,":t")..'"\n\n')
+    or ('#include "'..include_name..'"\n\n')
   if original:find(name.."%s*%(") then return vim.notify("Definition may already exist",vim.log.levels.WARN) end
   local addition=table.concat({decl,"{","\t","}",""},"\n")
   local content=original..(original:sub(-1)=="\n" and "" or "\n")..addition
