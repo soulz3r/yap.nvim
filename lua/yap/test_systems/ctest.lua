@@ -21,11 +21,42 @@ local function build_configuration(directory)
   return vim.fn.has("win32") == 1 and "Debug" or nil
 end
 
+local ignored_cmake_directories = {
+  [".git"] = true, ["build"] = true, ["node_modules"] = true, ["vendor"] = true,
+  [".venv"] = true, ["target"] = true, ["dist"] = true, [".cache"] = true,
+  ["__pycache__"] = true, [".tox"] = true, [".pytest_cache"] = true,
+}
+
+local function find_cmake_lists(root, configured_build)
+  local found, pending = {}, { root }
+  while #pending > 0 and #found < 1000 do
+    local directory = table.remove(pending)
+    local ok, iterator, state, control = pcall(vim.fs.dir, directory)
+    if ok and iterator then
+      local directories = {}
+      for name, kind in iterator, state, control do
+        local path = vim.fs.joinpath(directory, name)
+        local relative = vim.fs.relpath(root, path)
+        local in_build = configured_build and relative and (relative == configured_build
+          or relative:sub(1, #configured_build + 1) == configured_build .. "/")
+        if kind == "directory" and not ignored_cmake_directories[name] and not in_build then
+          directories[#directories + 1] = path
+        elseif kind == "file" and name == "CMakeLists.txt" then
+          found[#found + 1] = path
+        end
+      end
+      table.sort(directories)
+      for index = #directories, 1, -1 do pending[#pending + 1] = directories[index] end
+    end
+  end
+  table.sort(found)
+  return found
+end
+
 function M.detect(root, config)
-  local cmake_lists = vim.fs.find("CMakeLists.txt", { path = root, type = "file" })
-  local ignored = { [".git"] = true, ["build"] = true, ["node_modules"] = true, ["vendor"] = true,
-    [".venv"] = true, ["target"] = true, ["dist"] = true, [".cache"] = true }
   local configured_build = vim.fs.relpath(root, build_directory(root))
+  local cmake_lists = find_cmake_lists(root, configured_build)
+  local ignored = ignored_cmake_directories
   local testing_enabled, test_registered, non_yap_test_registered, yap_managed, yap_example_managed, yap_bash_managed =
     false, false, false, false, false, false
   local function has_non_yap_registration(content)
