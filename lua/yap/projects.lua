@@ -807,6 +807,17 @@ local function executable_directories(root)
   return directories
 end
 
+local function binary_directories(root)
+  local build = build_directory(root)
+  local directories = { root .. "/bin", build .. "/bin" }
+  for _, configuration in ipairs(build_configurations(root)) do
+    directories[#directories + 1] = build .. "/bin/" .. configuration
+    directories[#directories + 1] = build .. "/" .. configuration .. "/bin"
+    directories[#directories + 1] = build .. "/" .. configuration
+  end
+  return directories
+end
+
 local function find_project_executable(root)
 	local config = require("yap.project_config").load(root)
 	if config and config.executable and config.executable ~= "" then
@@ -825,18 +836,7 @@ end
 
 local function find_bin_executables(root)
 	local found, seen = {}, {}
-	local directories = executable_directories(root)
-	for index = #directories, 1, -1 do
-		local directory = directories[index]
-		if directory == root or directory == root .. "/bin" or directory == build_directory(root) .. "/bin"
-			or directory:find("/bin/", 1, true) or directory:match("/Debug$") or directory:match("/Release$")
-			or directory:match("/RelWithDebInfo$") or directory:match("/MinSizeRel$") then
-			directories[index] = directory
-		else
-			directories[index] = nil
-		end
-	end
-	for _, directory in ipairs(directories) do
+	for _, directory in ipairs(binary_directories(root)) do
 		if vim.fn.isdirectory(directory) == 1 then
 			for _, file in ipairs(vim.fn.glob(directory .. "/*", false, true)) do
 				if vim.fn.isdirectory(file) == 0 then
