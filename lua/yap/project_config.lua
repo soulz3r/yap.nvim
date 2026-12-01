@@ -1,5 +1,5 @@
 local M = {}
-local string_fields = { "name", "language", "standard", "build_system", "build_directory", "executable", "compiler", "debugger" }
+local string_fields = { "name", "language", "standard", "build_system", "build_directory", "executable", "compiler", "debugger", "test_system" }
 
 local function path(root)
   return vim.fs.joinpath(root, ".yap", "project.json")
@@ -13,6 +13,12 @@ local function validate(config)
   end
   if config.build_system ~= nil and not vim.tbl_contains({ "shell", "cmake", "meson", "make", "ninja" }, config.build_system) then
     return false, "build_system must be shell, cmake, meson, make, or ninja"
+  end
+  if config.test_system ~= nil and not vim.tbl_contains({ "none", "ctest" }, config.test_system) then
+    return false, "test_system must be none or ctest"
+  end
+  if config.test_system == "ctest" and config.build_system ~= "cmake" then
+    return false, "CTest requires the CMake build system"
   end
   for _, key in ipairs({ "build_directory", "executable" }) do
     local value = config[key]
