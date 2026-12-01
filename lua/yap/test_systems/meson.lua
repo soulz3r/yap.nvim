@@ -50,6 +50,29 @@ function M.discover(root)
   return names
 end
 
+function M.discover_async(root, callback)
+  local directory = build_directory(root)
+  if vim.fn.isdirectory(directory) ~= 1
+    or vim.fn.filereadable(vim.fs.joinpath(directory, "meson-private", "coredata.dat")) ~= 1 then
+    return callback({})
+  end
+  local meson = vim.fn.exepath("meson")
+  if meson == "" then return callback({}, "meson is not installed or available in PATH") end
+  vim.system({ meson, "introspect", "--tests", directory }, { cwd = root, text = true }, function(result)
+    vim.schedule(function()
+      if result.code ~= 0 then return callback({}, vim.trim(result.stderr or "Meson test discovery failed")) end
+      local ok, data = pcall(vim.json.decode, result.stdout or "")
+      if not ok or type(data) ~= "table" then return callback({}, "Meson returned invalid test discovery data") end
+      local names = {}
+      for _, test in ipairs(data) do
+        if type(test.name) == "string" then names[#names + 1] = test.name end
+      end
+      table.sort(names)
+      callback(names)
+    end)
+  end)
+end
+
 function M.run(root, selected)
   local meson = vim.fn.exepath("meson")
   if meson == "" then return vim.notify("meson is not installed or available in PATH", vim.log.levels.ERROR) end
