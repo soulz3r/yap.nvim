@@ -5,6 +5,12 @@ local function join(items)
 	return table.concat(items, "\n") .. "\n"
 end
 
+local function default_compiler()
+	for _, name in ipairs({ "clang", "gcc", "cc" }) do
+		if vim.fn.exepath(name) ~= "" then return name end
+	end
+end
+
 local function common_files()
 	return {
 		[".clang-format"] = join({
@@ -111,7 +117,8 @@ local function add_build_files(files, name, build_system, engine)
 		})
 	elseif build_system == "make" then
 		local makefile = {
-			"ifeq ($(origin CC), default)", "CC := clang", "endif", "AR ?= ar",
+			"# Uses GNU Make's default CC=cc unless CC is set in the environment.",
+			"AR ?= ar",
 			"CFLAGS ?= -std=c23 -g -O0 -Wall -Wextra -Wpedantic", "",
 		}
 		if engine then
@@ -397,7 +404,7 @@ function M.create(name, build_system, project_type, parent_dir, test_system)
 	local config_ok, config_err = require("yap.project_config").save(staging, {
 		name=name, language="c", standard="c23", build_system=build_system, build_directory="build",
 		executable=(build_system=="cmake" and "build/bin/" or "bin/")..name..(project_type=="engine_testbed" and "_testbed" or ""),
-		project_type=project_type, test_system=test_system, compiler="clang", debugger="lldb-dap",
+		project_type=project_type, test_system=test_system, compiler=default_compiler(), debugger="lldb-dap",
 	})
 	if not config_ok then return rollback("Could not write project metadata: "..tostring(config_err)) end
 	local renamed, rename_err = vim.uv.fs_rename(staging, project_dir)
@@ -450,7 +457,7 @@ function M.prompt()
 						return vim.notify("Destination already exists: " .. destination, vim.log.levels.ERROR, { title = "YAP" })
 					end
 
-					local required = { "clang" }
+					local required = {}
 					if build_choice.value == "shell" then required[#required + 1] = "bash"
 					elseif build_choice.value == "cmake" then required[#required + 1] = "cmake"
 					else required[#required + 1] = "make" end
@@ -458,6 +465,7 @@ function M.prompt()
 					for _, tool in ipairs(required) do
 						if vim.fn.exepath(tool) == "" then missing[#missing + 1] = tool end
 					end
+					if not default_compiler() then missing[#missing + 1] = "C compiler (clang, gcc, or cc)" end
 					local label = "Create " .. destination
 					if #missing > 0 then label = label .. "  (missing: " .. table.concat(missing, ", ") .. ")" end
 					local choices = {
