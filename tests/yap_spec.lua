@@ -647,6 +647,19 @@ end)
 
 
 
+
+  it("does not classify source files inside generated or vendored directories", function()
+    local root = vim.fn.tempname()
+    vim.fn.mkdir(root .. "/vendor", "p")
+    vim.fn.mkdir(root .. "/build", "p")
+    vim.fn.mkdir(root .. "/scripts", "p")
+    assert.are.equal(0, vim.fn.writefile({ "int vendor(void) { return 0; }" }, root .. "/vendor/main.cpp"))
+    assert.are.equal(0, vim.fn.writefile({ "int generated(void) { return 0; }" }, root .. "/build/main.c"))
+    assert.are.equal(0, vim.fn.writefile({ "#!/bin/bash", "exit 0" }, root .. "/scripts/build.sh"))
+    assert.are.same({ "Bash" }, require("yap.project_inspection").languages(root))
+    vim.fn.delete(root, "rf")
+  end)
+
 describe("YAP Makefile discovery", function()
   it("recognizes GNUmakefile and lowercase makefile consistently", function()
     local root = vim.fn.tempname()
