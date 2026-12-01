@@ -26,8 +26,9 @@ function M.detect(root)
     return nil
   end
 
-  local order = config.build_system == "cmake" and { "ctest", "bats", "meson" }
-    or config.build_system == "meson" and { "meson", "bats", "ctest" }
+  local build_system = config.build_system or require("yap.projects").detect_build_system(root)
+  local order = build_system == "cmake" and { "ctest", "bats", "meson" }
+    or build_system == "meson" and { "meson", "bats", "ctest" }
     or { "bats", "ctest", "meson" }
   for _, name in ipairs(order) do
     if systems[name].detect(root, config) then return name end
