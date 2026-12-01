@@ -19,7 +19,8 @@ function M.detect(root, config)
 end
 
 function M.discover(root)
-  return files(root)
+  if #files(root) == 0 then return {}, "No C test sources were found under tests/" end
+  return { "All C tests" }
 end
 
 function M.run(root, selected)
@@ -31,9 +32,7 @@ function M.run(root, selected)
   if vim.fn.filereadable(runner) ~= 1 then
     return vim.notify("tests/run.sh is missing. Regenerate the test runner or restore the file.", vim.log.levels.ERROR, { title = "YAP Tests" })
   end
-  local args = { runner }
-  if selected then args[#args + 1] = selected end
-  return projects.run_task({ command = bash, args = args, label = "C tests" }, root)
+  return projects.run_task({ command = bash, args = { runner }, label = "C tests" }, root)
 end
 
 return M
