@@ -118,11 +118,13 @@ local function project_info(root)
     "Languages: " .. (#info.languages > 0 and table.concat(info.languages, ", ") or "Not detected"),
     "Primary build system: " .. (info.build_system or "Not detected"),
     "Build systems found: " .. (#info.build_systems > 0 and table.concat(info.build_systems, ", ") or "None detected"),
+    "Project configuration: " .. (info.config_error and "Invalid" or info.has_project_config and "Valid" or "Not present"),
     "Test systems: " .. (#info.test_systems > 0 and table.concat(info.test_systems, ", ") or "None detected"),
     "Available tools: " .. (#vim.tbl_keys(info.tools) > 0 and table.concat((function() local keys = vim.tbl_keys(info.tools); table.sort(keys); return keys end)(), ", ") or "None detected"),
     "Last opened: " .. (metadata.last_opened and os.date("%Y-%m-%d %H:%M", metadata.last_opened) or "Not recorded"),
     "Last executable: " .. (metadata.last_executable or "Not recorded"),
   }
+  if info.config_error then table.insert(lines, 8, "Configuration error: " .. tostring(info.config_error)) end
   require("yap.ui").open_text(lines, " YAP Project ")
 end
 
