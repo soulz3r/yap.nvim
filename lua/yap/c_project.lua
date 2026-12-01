@@ -255,6 +255,13 @@ local function make_files(name, build_system, project_type, test_system)
 	else
 		vim.list_extend(readme, { "    make", "" })
 	end
+	if test_system == "ctest" then
+		vim.list_extend(readme, {
+			"## Tests", "",
+			"CTest is enabled for this project. Build first, then run:", "",
+			"    ctest --test-dir build --output-on-failure", "",
+		})
+	end
 	vim.list_extend(readme, {
 		"## Run", "",
 		(build_system == "cmake" and "    ./build/bin/" or "    ./bin/")
