@@ -89,6 +89,7 @@ describe("YAP project configuration", function()
     assert.is_true(config.validate({ version = 1, build_system = "make", test_system = "none" }))
     assert.is_true(config.validate({ version = 1, build_system = "meson", test_system = "meson" }))
     assert.is_true(config.validate({ version = 1, test_system = "bats" }))
+    assert.is_true(config.validate({ version = 1, test_system = "bash" }))
     assert.is_true(config.validate({ version = 1, build_system = "make", test_system = "script" }))
     assert.is_true(config.validate({ version = 1, build_system = "make", test_system = "make" }))
     assert.is_false(config.validate({ version = 1, build_system = "make", test_system = "ctest" }))
@@ -591,6 +592,34 @@ describe("YAP generated CTest projects", function()
   end)
 end)
 
+
+describe("YAP feature toggles", function()
+  it("hides disabled test, task, CMake, and debug actions", function()
+    local root = vim.fn.tempname()
+    vim.fn.mkdir(root .. "/src", "p")
+    vim.fn.mkdir(root .. "/.yap", "p")
+    assert.are.equal(0, vim.fn.writefile({ "int main(void) { return 0; }" }, root .. "/src/main.c"))
+    assert.are.equal(0, vim.fn.writefile({ "project(sample C)", "include(CTest)" }, root .. "/CMakeLists.txt"))
+    assert.are.equal(0, vim.fn.writefile({
+      '{"version":1,"tasks":{"format":{"command":"clang-format"}}}'
+    }, root .. "/.yap/project.json"))
+    local actions = require("yap.actions")
+    local old_set, old_command = vim.keymap.set, vim.api.nvim_create_user_command
+    vim.keymap.set = function() end
+    vim.api.nvim_create_user_command = function() end
+    actions.setup({
+      keymaps = true,
+      features = { tasks = false, tests = false, cmake = false, dap = false },
+    })
+    vim.keymap.set, vim.api.nvim_create_user_command = old_set, old_command
+    local labels = vim.tbl_map(function(item) return item.label end, actions.project_items(root))
+    for _, label in ipairs({ "Run tests", "Enable tests", "Run project tasks", "CMake · Configure", "Build and debug" }) do
+      assert.is_false(vim.tbl_contains(labels, label), "unexpected disabled action: " .. label)
+    end
+    vim.fn.delete(root, "rf")
+  end)
+end)
+
 describe("YAP core keymaps", function()
   it("registers project workflows without Telescope", function()
     local actions = require("yap.actions")
@@ -633,6 +662,58 @@ describe("YAP core keymaps", function()
     assert.are.equal(0, count)
     assert.is_true(commands.YapActions)
     assert.is_true(commands.YapProjects)
+  end)
+end)
+
+
+describe("YAP C helper regressions", function()
+  it("preserves letters in include names", function()
+    local c = require("yap.c")
+    c.setup({ keymaps = false })
+    local buf = vim.api.nvim_create_buf(true, false)
+    vim.api.nvim_set_current_buf(buf)
+    vim.api.nvim_buf_set_lines(buf, 0, -1, false, { "int main(void) {" , "}" })
+    local old_input = vim.ui.input
+    vim.ui.input = function(_, callback) callback("string.h") end
+    vim.cmd("YapInsertInclude")
+    vim.ui.input = old_input
+    assert.are.equal("#include <string.h>", vim.api.nvim_buf_get_lines(buf, 1, 2, false)[1])
+    vim.api.nvim_buf_delete(buf, { force = true })
+  end)
+
+  it("inserts a struct initializer after the closing declaration line", function()
+    local field_list = {
+      type = function() return "field_declaration_list" end,
+      iter_children = function() return function() end end,
+    }
+    local node = {
+      type = function() return "struct_specifier" end,
+      parent = function() return nil end,
+      iter_children = function() return function() return field_list end end,
+      end_ = function() return 3, 0 end,
+    }
+    local old_get_node, old_get_text = vim.treesitter.get_node, vim.treesitter.get_node_text
+    local old_input, old_ast = vim.fn.input, package.loaded["yap.c_ast"]
+    vim.treesitter.get_node = function() return node end
+    vim.treesitter.get_node_text = function() return "struct Widget" end
+    vim.fn.input = function(prompt)
+      return prompt:match("Struct type") and "struct Widget" or "widget"
+    end
+    package.loaded["yap.c_ast"] = { struct_fields = function() return { "count" } end }
+    require("yap.c_extra").setup({ keymaps = false })
+    local buf = vim.api.nvim_create_buf(true, false)
+    vim.api.nvim_set_current_buf(buf)
+    vim.bo[buf].filetype = "c"
+    vim.api.nvim_buf_set_lines(buf, 0, -1, false, { "struct Widget {", "  int count;", "};" })
+    vim.api.nvim_win_set_cursor(0, { 1, 0 })
+    vim.cmd("CStructInit")
+    local lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
+    assert.are.equal("};", lines[3])
+    assert.are.equal("struct Widget widget = {", lines[4])
+    assert.are.equal("\t.count = {0},", lines[5])
+    vim.treesitter.get_node, vim.treesitter.get_node_text = old_get_node, old_get_text
+    vim.fn.input, package.loaded["yap.c_ast"] = old_input, old_ast
+    vim.api.nvim_buf_delete(buf, { force = true })
   end)
 end)
 
@@ -998,7 +1079,9 @@ describe("YAP C test-system choices", function()
     vim.fn.mkdir(root, "p")
     vim.fn.mkdir(root .. "/src", "p")
     assert.are.equal(0, vim.fn.writefile({ "int main() { return 0; }" }, root .. "/src/main.cpp"))
+    assert.are.equal(0, vim.fn.writefile({ "struct Widget;" }, root .. "/include/widget.h"))
     local info = require("yap.project_inspection").inspect(root)
+    assert.is_false(info.has_c_sources)
     assert.are.same({}, require("yap.test_systems.enable").choices(info.build_system, info))
     vim.fn.delete(root, "rf")
   end)
