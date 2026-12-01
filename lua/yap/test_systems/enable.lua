@@ -157,6 +157,7 @@ local function add_c_native_registration(info, system, changes)
       end
     end
     local base = table.concat(cleaned, "\n"):gsub("\n+$", "")
+    local target = unique_name(base, "yap_example_tests")
     local registration_lines = {}
     if not base:lower():match("include%s*%(%s*ctest%s*%)") then
       registration_lines[#registration_lines + 1] = "include(CTest)"
@@ -165,8 +166,8 @@ local function add_c_native_registration(info, system, changes)
       "if(BUILD_TESTING)",
       '  file(GLOB_RECURSE YAP_EXAMPLE_TEST_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/tests/yap_example/*.c")',
       "  if(YAP_EXAMPLE_TEST_SOURCES)",
-      "    add_executable(yap_example_tests ${YAP_EXAMPLE_TEST_SOURCES})",
-      "    add_test(NAME yap_example_tests COMMAND yap_example_tests)",
+      "    add_executable(" .. target .. " ${YAP_EXAMPLE_TEST_SOURCES})",
+      "    add_test(NAME " .. target .. " COMMAND " .. target .. ")",
       "  endif()",
       "endif()",
     })
