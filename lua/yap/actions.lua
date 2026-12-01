@@ -120,8 +120,9 @@ function M.project_items(root)
         items[#items + 1] = { label = "Run tests", description = "Discover and run project tests", run = function() tests.open(root) end }
       end
     end
-    if package.loaded["dap"] or pcall(require, "dap") then
-      items[#items + 1] = { label = "Build and debug", description = "Build the project and launch nvim-dap", run = function() require("yap.dap").launch() end }
+    local dap_ok, dap = pcall(require, "yap.dap")
+    if dap_ok and dap.available and dap.available() then
+      items[#items + 1] = { label = "Build and debug", description = "Build the project and launch nvim-dap", run = dap.launch }
     end
   end
 
