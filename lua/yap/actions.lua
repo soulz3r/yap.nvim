@@ -193,6 +193,13 @@ function M.project_items(root)
   if features.cmake and info.has_cmake then
     local cmake = require("yap.cmake")
     items[#items + 1] = { label = "CMake · Configure", description = "Configure the existing CMake build directory", run = cmake.configure }
+    if build_system ~= "cmake" then
+      items[#items + 1] = { label = "CMake · Build", description = "Build with CMake, even when another build system is preferred", run = cmake.build }
+      items[#items + 1] = { label = "CMake · Run", description = "Build with CMake, then run its executable", run = cmake.run }
+      if require("yap.tasks").can_clean(root, "cmake") then
+        items[#items + 1] = { label = "CMake · Clean", description = "Confirm, then clean the CMake build directory", run = cmake.clean }
+      end
+    end
     if info.cmake_configured then
       items[#items + 1] = { label = "CMake · List targets", description = "Inspect targets registered with CMake", run = cmake.targets }
     end
