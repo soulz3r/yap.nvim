@@ -1196,7 +1196,13 @@ function M.rerun(path)
 	local previous
 	local selected_root = path and project_root(path) or nil
 	for root, run in pairs(last_runs) do
-		local matches_root = not selected_root or vim.fs.normalize(root) == vim.fs.normalize(selected_root)
+		local recorded_root = vim.fs.normalize(root)
+		local wanted_root = selected_root and vim.fs.normalize(selected_root) or nil
+		if paths.is_windows then
+			recorded_root = recorded_root:lower()
+			if wanted_root then wanted_root = wanted_root:lower() end
+		end
+		local matches_root = not wanted_root or recorded_root == wanted_root
 		if matches_root and type(run) == "table" then
 			local metadata = registry.get(root) or {}
 			local timestamp = run.last_run or metadata.last_run or 0
