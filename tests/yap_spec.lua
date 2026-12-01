@@ -1119,6 +1119,8 @@ describe("YAP C helper regressions", function()
     vim.bo[cbuf].filetype, vim.bo[cppbuf].filetype = "c", "cpp"
     require("yap.c_extra").setup({ keymaps = true })
     assert.is_truthy(autocmd)
+    assert.is_true(maps[cbuf]["<leader>ce"])
+    assert.is_nil(maps[cppbuf]["<leader>ce"])
     autocmd.callback({ buf = cbuf })
     autocmd.callback({ buf = cppbuf })
     assert.is_true(maps[cbuf]["<leader>ce"])
