@@ -195,11 +195,12 @@ local function add_c_native_registration(info, system, changes)
       "test('" .. test_name .. "', " .. variable .. ")",
     }), "Register the sample C suite with Meson.")
   elseif system == "make" then
-    local path = vim.fs.joinpath(info.root, "Makefile")
+    local path = info.makefile_path or vim.fs.joinpath(info.root, "Makefile")
+    local relative = vim.fs.relpath(info.root, path) or "Makefile"
     local old = read(path) or ""
     local target = choose_make_target(old)
     if not target then return false, "Makefile already defines test, check, and yap-test targets; YAP will not overwrite them." end
-    append_change(changes, "Makefile", old, join({
+    append_change(changes, relative, old, join({
       ".PHONY: " .. target,
       target .. ":",
       "\tbash tests/run.sh",
@@ -225,11 +226,12 @@ local function add_bash_meson(info, changes)
 end
 
 local function add_bash_make(info, changes)
-  local path = vim.fs.joinpath(info.root, "Makefile")
+  local path = info.makefile_path or vim.fs.joinpath(info.root, "Makefile")
+  local relative = vim.fs.relpath(info.root, path) or "Makefile"
   local old = read(path) or ""
   local target = choose_make_target(old)
   if not target then return false, "Makefile already defines test, check, and yap-test targets; YAP will not overwrite them." end
-  append_change(changes, "Makefile", old, join({
+  append_change(changes, relative, old, join({
     ".PHONY: " .. target,
     target .. ":",
     "\tbash tests/bash/run.sh",
