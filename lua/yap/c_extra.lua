@@ -72,12 +72,6 @@ local function struct_initializer()
  if not field_list then return vim.notify("No struct fields found",vim.log.levels.WARN) end
  local fields=require("yap.c_ast").struct_fields(field_list,buf)
  if #fields==0 then return vim.notify("No supported fields found",vim.log.levels.WARN) end
- local type_name=vim.fn.input("Struct type: ","struct "..(vim.treesitter.get_node_text(node,buf):match("^struct%s+([%w_]+)") or ""))
- if type_name=="" then return end
- local variable=vim.fn.input("Variable name: ","value"); if variable=="" then return end
- local output={type_name.." "..variable.." = {"}
- for _,name in ipairs(fields) do output[#output+1]="\t."..name.." = {0}," end
- output[#output+1]="};"
  local insertion_node = node
  local parent = node:parent()
  while parent do
@@ -88,7 +82,24 @@ local function struct_initializer()
   parent = parent:parent()
  end
  local end_row = select(1, insertion_node:end_())
- vim.api.nvim_buf_set_lines(buf,end_row,end_row,false,output)
+ local changedtick = vim.api.nvim_buf_get_changedtick(buf)
+ local default_type = "struct " .. (vim.treesitter.get_node_text(node,buf):match("^struct%s+([%w_]+)") or "")
+ vim.ui.input({ prompt = "Struct type: ", default = default_type }, function(type_name)
+  type_name = type_name and vim.trim(type_name) or ""
+  if type_name == "" then return end
+  vim.ui.input({ prompt = "Variable name: ", default = "value" }, function(variable)
+   variable = variable and vim.trim(variable) or ""
+   if variable == "" then return end
+   if not vim.api.nvim_buf_is_valid(buf) then return end
+   if vim.api.nvim_buf_get_changedtick(buf) ~= changedtick then
+    return vim.notify("Buffer changed while the initializer was being prepared; run the command again", vim.log.levels.WARN)
+   end
+   local output={type_name.." "..variable.." = {"}
+   for _,name in ipairs(fields) do output[#output+1]="\t."..name.." = {0}," end
+   output[#output+1]="};"
+   vim.api.nvim_buf_set_lines(buf,end_row,end_row,false,output)
+  end)
+ end)
 end
 
 function M.setup(opts)
