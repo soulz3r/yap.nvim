@@ -7,7 +7,6 @@ local function build_directory(root)
 end
 
 function M.detect(root, config)
-  if config and config.build_system and config.build_system ~= "cmake" then return false end
   local build = build_directory(root)
   local generated_files = vim.fs.find("CTestTestfile.cmake", { path = build, type = "file" })
   for _, path in ipairs(generated_files) do
@@ -72,13 +71,29 @@ function M.run(root, selected)
   local ctest = vim.fn.exepath("ctest")
   if ctest == "" then return vim.notify("ctest is not installed or available in PATH", vim.log.levels.ERROR) end
 
-  projects.build(root, nil, function(ok)
-    if not ok then return end
-    local args = { "--test-dir", build_directory(root), "--output-on-failure" }
-    if selected and selected ~= "" and selected ~= "All tests" then
-      vim.list_extend(args, { "-R", selected })
-    end
-    projects.run_task({ command = ctest, args = args, label = "CTest" }, root)
+  local cmake = vim.fn.exepath("cmake")
+  if cmake == "" then
+    return vim.notify("cmake is required to configure and build this CTest suite.", vim.log.levels.ERROR, { title = "YAP Tests" })
+  end
+  local directory = build_directory(root)
+  local function fail(stage, result)
+    local detail = vim.trim((result.stderr or "") .. "\n" .. (result.stdout or ""))
+    vim.notify(stage .. " failed.\n" .. detail, vim.log.levels.ERROR, { title = "YAP Tests" })
+  end
+  vim.system({ cmake, "-S", root, "-B", directory }, { cwd = root, text = true }, function(configure)
+    vim.schedule(function()
+      if configure.code ~= 0 then return fail("CMake configuration", configure) end
+      vim.system({ cmake, "--build", directory }, { cwd = root, text = true }, function(build)
+        vim.schedule(function()
+          if build.code ~= 0 then return fail("CMake build", build) end
+          local args = { "--test-dir", directory, "--output-on-failure" }
+          if selected and selected ~= "" and selected ~= "All tests" then
+            vim.list_extend(args, { "-R", selected })
+          end
+          projects.run_task({ command = ctest, args = args, label = "CTest" }, root)
+        end)
+      end)
+    end)
   end)
 end
 

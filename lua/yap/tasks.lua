@@ -75,6 +75,5 @@ function M.setup(opts)
   if opts.enabled == false then return end
   vim.api.nvim_create_user_command("YapTasks", function() M.open() end, { desc = "Choose a YAP project task" })
   vim.api.nvim_create_user_command("YapTask", function(args) M.run(args.args) end, { nargs = 1, desc = "Run a named YAP project task" })
-  if opts.keymaps ~= false then vim.keymap.set("n", "<leader>pt", M.open, { desc = "YAP: Project tasks" }) end
 end
 return M

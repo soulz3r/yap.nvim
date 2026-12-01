@@ -84,9 +84,6 @@ function M.setup(opts)
     vim.api.nvim_create_user_command("YapDebug", function() M.launch() end, {
       desc = "Build and debug the current C/C++ project",
     })
-    if opts.keymaps ~= false then
-      vim.keymap.set("n", "<leader>pd", M.launch, { desc = "YAP: Build and debug project" })
-    end
     commands_registered = true
   end
   return true
