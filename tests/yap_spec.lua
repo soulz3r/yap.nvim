@@ -711,6 +711,53 @@ describe("YAP test picker behavior", function()
   end)
 end)
 
+
+describe("YAP project action consistency", function()
+  it("avoids duplicate generic and CMake-specific actions", function()
+    local root = vim.fn.tempname()
+    vim.fn.mkdir(root .. "/src", "p")
+    assert.are.equal(0, vim.fn.writefile({ "int main(void) { return 0; }" }, root .. "/src/main.c"))
+    assert.are.equal(0, vim.fn.writefile({ "cmake_minimum_required(VERSION 3.21)", "project(sample C)" }, root .. "/CMakeLists.txt"))
+    local labels = vim.tbl_map(function(item) return item.label end, require("yap.actions").project_items(root))
+    assert.is_true(vim.tbl_contains(labels, "Build only"))
+    assert.is_true(vim.tbl_contains(labels, "CMake · Configure"))
+    assert.is_true(vim.tbl_contains(labels, "CMake · List targets"))
+    for _, duplicate in ipairs({ "CMake · Build", "CMake · Run", "CMake · Clean", "CMake · Run tests" }) do
+      assert.is_false(vim.tbl_contains(labels, duplicate), "duplicate action: " .. duplicate)
+    end
+    vim.fn.delete(root, "rf")
+  end)
+
+  it("respects disabled task, test, CMake, and debugger features in project actions", function()
+    local root = vim.fn.tempname()
+    vim.fn.mkdir(root .. "/src", "p")
+    vim.fn.mkdir(root .. "/tests/bash", "p")
+    vim.fn.mkdir(root .. "/.yap", "p")
+    assert.are.equal(0, vim.fn.writefile({ "int main(void) { return 0; }" }, root .. "/src/main.c"))
+    assert.are.equal(0, vim.fn.writefile({ "cmake_minimum_required(VERSION 3.21)", "project(sample C)" }, root .. "/CMakeLists.txt"))
+    assert.are.equal(0, vim.fn.writefile({ "#!/bin/sh", "exit 0" }, root .. "/tests/bash/run.sh"))
+    assert.are.equal(0, vim.fn.writefile({ "#!/bin/sh", "exit 0" }, root .. "/tests/bash/example.test.sh"))
+    assert.are.equal(0, vim.fn.writefile({ '{"version":1,"tasks":{"format":{"command":"clang-format"}}}' }, root .. "/.yap/project.json"))
+    local actions = require("yap.actions")
+    local old_set, old_command = vim.keymap.set, vim.api.nvim_create_user_command
+    local maps = {}
+    vim.keymap.set = function(_, lhs) maps[lhs] = true end
+    vim.api.nvim_create_user_command = function() end
+    actions.setup({ keymaps = true, features = { tests = false, tasks = false, cmake = false, dap = false } })
+    vim.keymap.set, vim.api.nvim_create_user_command = old_set, old_command
+    local labels = vim.tbl_map(function(item) return item.label end, actions.project_items(root))
+    assert.is_false(vim.tbl_contains(labels, "Run tests"))
+    assert.is_false(vim.tbl_contains(labels, "Enable tests"))
+    assert.is_false(vim.tbl_contains(labels, "Run project tasks"))
+    assert.is_false(vim.tbl_contains(labels, "CMake · Configure"))
+    assert.is_false(maps["<leader>pt"])
+    assert.is_false(maps["<leader>pT"])
+    assert.is_false(maps["<leader>pd"])
+    actions.setup({ keymaps = false, features = { tests = true, tasks = true, cmake = true, dap = true } })
+    vim.fn.delete(root, "rf")
+  end)
+end)
+
 describe("YAP project root detection", function()
   it("recognizes a project with only YAP metadata", function()
     local root = vim.fn.tempname()
