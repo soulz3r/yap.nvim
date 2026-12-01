@@ -472,8 +472,8 @@ function M.prompt()
 			end
 			if build_choice.value == "cmake" then
 				select_option("Choose a testing setup:", {
-					{ label = "No tests (default)", value = "none" },
-					{ label = "CTest", value = "ctest" },
+					{ label = "CTest (recommended)", value = "ctest" },
+					{ label = "No tests", value = "none" },
 				}, choose_tests)
 			else
 				select_option("Choose a testing setup:", {
