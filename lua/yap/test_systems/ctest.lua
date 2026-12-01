@@ -21,11 +21,61 @@ local function build_configuration(directory)
   return vim.fn.has("win32") == 1 and "Debug" or nil
 end
 
+local ignored_cmake_directories = {
+  [".git"] = true, ["build"] = true, ["node_modules"] = true, ["vendor"] = true,
+  [".venv"] = true, ["target"] = true, ["dist"] = true, [".cache"] = true,
+  ["__pycache__"] = true, [".tox"] = true, [".pytest_cache"] = true,
+}
+
+local function has_c_test_source(directory)
+  if vim.fn.isdirectory(directory) ~= 1 then return false end
+  local pending = { directory }
+  while #pending > 0 do
+    local current = table.remove(pending)
+    local ok, iterator, state, control = pcall(vim.fs.dir, current)
+    if ok and iterator then
+      for name, kind in iterator, state, control do
+        if kind == "file" and name:match("%.c$") then
+          return true
+        elseif kind == "directory" and not ignored_cmake_directories[name] then
+          pending[#pending + 1] = vim.fs.joinpath(current, name)
+        end
+      end
+    end
+  end
+  return false
+end
+
+local function find_cmake_lists(root, configured_build)
+  local found, pending = {}, { root }
+  while #pending > 0 and #found < 1000 do
+    local directory = table.remove(pending)
+    local ok, iterator, state, control = pcall(vim.fs.dir, directory)
+    if ok and iterator then
+      local directories = {}
+      for name, kind in iterator, state, control do
+        local path = vim.fs.joinpath(directory, name)
+        local relative = vim.fs.relpath(root, path)
+        local in_build = configured_build and relative and (relative == configured_build
+          or relative:sub(1, #configured_build + 1) == configured_build .. "/")
+        if kind == "directory" and not ignored_cmake_directories[name] and not in_build then
+          directories[#directories + 1] = path
+        elseif kind == "file" and name == "CMakeLists.txt" then
+          found[#found + 1] = path
+        end
+      end
+      table.sort(directories)
+      for index = #directories, 1, -1 do pending[#pending + 1] = directories[index] end
+    end
+  end
+  table.sort(found)
+  return found
+end
+
 function M.detect(root, config)
-  local cmake_lists = vim.fs.find("CMakeLists.txt", { path = root, type = "file" })
-  local ignored = { [".git"] = true, ["build"] = true, ["node_modules"] = true, ["vendor"] = true,
-    [".venv"] = true, ["target"] = true, ["dist"] = true, [".cache"] = true }
   local configured_build = vim.fs.relpath(root, build_directory(root))
+  local cmake_lists = find_cmake_lists(root, configured_build)
+  local ignored = ignored_cmake_directories
   local testing_enabled, test_registered, non_yap_test_registered, yap_managed, yap_example_managed, yap_bash_managed =
     false, false, false, false, false, false
   local function has_non_yap_registration(content)
@@ -37,9 +87,10 @@ function M.detect(root, config)
           or lines[index + 1]:find("project_test_sources", 1, true))
       local starts_yap_source_guard = lines[index]:match("^%s*if%s*%(%s*yap_example_test_sources%s*%)")
         or lines[index]:match("^%s*if%s*%(%s*project_test_sources%s*%)")
+        or lines[index]:match("^%s*if%s*%(%s*yap_test_sources%s*%)")
       if starts_yap_block or starts_yap_source_guard then
         local depth = 1
-        index = index + (starts_yap_block and 1 or 0)
+        index = index + 1
         while index <= #lines and depth > 0 do
           if lines[index]:match("^%s*if%s*%(") then depth = depth + 1 end
           if lines[index]:match("^%s*endif%s*%(") then depth = depth - 1 end
@@ -83,20 +134,15 @@ function M.detect(root, config)
     local live_yap_suite = false
     if yap_example_managed then
       -- Legacy YAP sample registrations compile only tests/yap_example/*.c.
-      local sources = vim.fs.find(function(name) return name:match("%.c$") ~= nil end, {
-        path = vim.fs.joinpath(root, "tests", "yap_example"), type = "file",
-      })
-      live_yap_suite = live_yap_suite or #sources > 0
+      live_yap_suite = live_yap_suite
+        or has_c_test_source(vim.fs.joinpath(root, "tests", "yap_example"))
     end
     if yap_managed then
-      -- Generated CMake templates glob only C sources below tests/.
+      -- Generated CMake templates discover C sources recursively below tests/.
       for _, directory in ipairs({ "tests", "test" }) do
-        local path = vim.fs.joinpath(root, directory)
-        if vim.fn.isdirectory(path) == 1 then
-          local sources = vim.fs.find(function(name) return name:match("%.c$") ~= nil end, {
-            path = path, type = "file",
-          })
-          if #sources > 0 then live_yap_suite = true; break end
+        if has_c_test_source(vim.fs.joinpath(root, directory)) then
+          live_yap_suite = true
+          break
         end
       end
     end

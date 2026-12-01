@@ -189,11 +189,15 @@ local function add_build_files(files, name, build_system, engine)
 			})
 		else
 			vim.list_extend(root, {
-				"file(GLOB_RECURSE PROJECT_SOURCES CONFIGURE_DEPENDS src/*.c)",
-				"add_executable(" .. name .. " ${PROJECT_SOURCES})",
-				"target_include_directories(" .. name .. " PRIVATE include)",
+				"file(GLOB_RECURSE PROJECT_LIBRARY_SOURCES CONFIGURE_DEPENDS \"${CMAKE_CURRENT_SOURCE_DIR}/src/*.c\")",
+				"list(REMOVE_ITEM PROJECT_LIBRARY_SOURCES \"${CMAKE_CURRENT_SOURCE_DIR}/src/main.c\")",
+				"add_library(" .. name .. "_core STATIC ${PROJECT_LIBRARY_SOURCES})",
+				"target_include_directories(" .. name .. "_core PUBLIC \"${CMAKE_CURRENT_SOURCE_DIR}/include\")",
+				"add_executable(" .. name .. " src/main.c)",
+				"target_link_libraries(" .. name .. " PRIVATE " .. name .. "_core)",
 				"set_target_properties(" .. name .. " PROPERTIES RUNTIME_OUTPUT_DIRECTORY \"${CMAKE_BINARY_DIR}/bin\")",
 				"if(CMAKE_C_COMPILER_ID MATCHES \"Clang|GNU\")",
+				"	target_compile_options(" .. name .. "_core PRIVATE -Wall -Wextra -Wpedantic)",
 				"	target_compile_options(" .. name .. " PRIVATE -Wall -Wextra -Wpedantic)",
 				"endif()",
 			})
@@ -215,12 +219,27 @@ local function test_files(name, engine)
 	}) }
 	if engine then
 		files["tests/CMakeLists.txt"] = join({
-			"file(GLOB_RECURSE TEST_SOURCES CONFIGURE_DEPENDS *.c)",
-			"if(TEST_SOURCES)",
-			"\tadd_executable(" .. name .. "_tests ${TEST_SOURCES})",
-			"\ttarget_include_directories(" .. name .. "_tests PRIVATE ${PROJECT_SOURCE_DIR}/engine/include)",
-			"\ttarget_link_libraries(" .. name .. "_tests PRIVATE " .. name .. "_engine)",
-			"\tadd_test(NAME " .. name .. "_tests COMMAND " .. name .. "_tests)",
+			"file(GLOB_RECURSE YAP_TEST_SOURCES CONFIGURE_DEPENDS \"${CMAKE_CURRENT_SOURCE_DIR}/*.c\")",
+			"if(YAP_TEST_SOURCES)",
+			"	add_executable(" .. name .. "_tests ${YAP_TEST_SOURCES})",
+			"	target_link_libraries(" .. name .. "_tests PRIVATE " .. name .. "_engine)",
+			"	if(CMAKE_C_COMPILER_ID MATCHES \"Clang|GNU\")",
+			"		target_compile_options(" .. name .. "_tests PRIVATE -Wall -Wextra -Wpedantic)",
+			"	endif()",
+			"	add_test(NAME " .. name .. "_tests COMMAND " .. name .. "_tests)",
+			"endif()",
+		})
+	else
+		files["tests/CMakeLists.txt"] = join({
+			"# Test sources are discovered recursively so nested suites work without editing this file.",
+			"file(GLOB_RECURSE YAP_TEST_SOURCES CONFIGURE_DEPENDS \"${CMAKE_CURRENT_SOURCE_DIR}/*.c\")",
+			"if(YAP_TEST_SOURCES)",
+			"	add_executable(" .. name .. "_tests ${YAP_TEST_SOURCES})",
+			"	target_link_libraries(" .. name .. "_tests PRIVATE " .. name .. "_core)",
+			"	if(CMAKE_C_COMPILER_ID MATCHES \"Clang|GNU\")",
+			"		target_compile_options(" .. name .. "_tests PRIVATE -Wall -Wextra -Wpedantic)",
+			"	endif()",
+			"	add_test(NAME " .. name .. "_tests COMMAND " .. name .. "_tests)",
 			"endif()",
 		})
 	end
@@ -276,15 +295,9 @@ local function make_files(name, build_system, project_type, test_system)
 			files["CMakeLists.txt"] = files["CMakeLists.txt"]:gsub("add_subdirectory%(testbed%)", "add_subdirectory(testbed)\ninclude(CTest)\nif(BUILD_TESTING AND EXISTS \"${CMAKE_CURRENT_SOURCE_DIR}/tests/CMakeLists.txt\")\n\tadd_subdirectory(tests)\nendif()")
 		else
 			files["CMakeLists.txt"] = files["CMakeLists.txt"] .. join({
-				"include(CTest)", "if(BUILD_TESTING)",
-				"\tfile(GLOB_RECURSE PROJECT_TEST_SOURCES CONFIGURE_DEPENDS tests/*.c)",
-				"\tif(PROJECT_TEST_SOURCES)",
-				"\t\tfile(GLOB_RECURSE PROJECT_LIBRARY_SOURCES CONFIGURE_DEPENDS src/*.c)",
-				'\t\tlist(FILTER PROJECT_LIBRARY_SOURCES EXCLUDE REGEX "/main\\.c$")',
-				"\t\tadd_executable(" .. name .. "_tests ${PROJECT_TEST_SOURCES} ${PROJECT_LIBRARY_SOURCES})",
-				"\t\ttarget_include_directories(" .. name .. "_tests PRIVATE include)",
-				"\t\tadd_test(NAME " .. name .. "_tests COMMAND " .. name .. "_tests)",
-				"\tendif()",
+				"include(CTest)",
+				'if(BUILD_TESTING AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/CMakeLists.txt")',
+				"	add_subdirectory(tests)",
 				"endif()",
 			})
 		end
@@ -310,7 +323,7 @@ local function make_files(name, build_system, project_type, test_system)
 	if test_system == "ctest" then
 		vim.list_extend(readme, {
 			"## Tests", "",
-			"Tests live under tests/. The generated test_main.c is the test entry point and nested test source files are compiled recursively. Add test functions to the suite and call them from test_main.c.",
+			"Tests live under tests/. CMake discovers every .c file recursively, including nested folders. Keep exactly one main() in the test sources: extend the generated test_main.c with your test functions, or replace it with your own test runner.",
 			"",
 			"    cmake -S . -B build",
 			"    cmake --build build",
