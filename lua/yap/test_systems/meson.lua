@@ -29,7 +29,7 @@ function M.discover(root)
   local directory = build_directory(root)
   if vim.fn.isdirectory(directory) ~= 1
     or vim.fn.filereadable(vim.fs.joinpath(directory, "meson-private", "coredata.dat")) ~= 1 then
-    return { "All tests" }
+    return {}
   end
   local meson = vim.fn.exepath("meson")
   if meson == "" then return {}, "meson is not installed or available in PATH" end
@@ -46,7 +46,7 @@ function M.discover(root)
     if type(test.name) == "string" then names[#names + 1] = test.name end
   end
   table.sort(names)
-  if #names == 0 then return { "All tests" } end
+  if #names == 0 then return {} end
   return names
 end
 
