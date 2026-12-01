@@ -30,9 +30,48 @@ local function valid_task(task)
 end
 M.validate_task = valid_task
 
+local function has_clean_action(root, build_system)
+  if not build_system then return false end
+  local config = project_config.load(root) or {}
+  if build_system == "shell" then
+    for _, name in ipairs({ "clean_all.sh", "clean.sh", "clean_all.bat", "clean.bat" }) do
+      if vim.fn.filereadable(vim.fs.joinpath(root, name)) == 1 then return true end
+    end
+    return false
+  end
+  local directory = vim.fs.joinpath(root, config.build_directory or "build")
+  if build_system == "cmake" then return vim.fn.filereadable(vim.fs.joinpath(directory, "CMakeCache.txt")) == 1 end
+  if build_system == "meson" then return vim.fn.filereadable(vim.fs.joinpath(directory, "meson-private", "coredata.dat")) == 1 end
+  if build_system == "ninja" then
+    return vim.fn.filereadable(vim.fs.joinpath(root, "build.ninja")) == 1
+      or vim.fn.filereadable(vim.fs.joinpath(directory, "build.ninja")) == 1
+  end
+  if build_system == "make" then
+    local makefile = vim.fs.joinpath(root, "Makefile")
+    if vim.fn.filereadable(makefile) ~= 1 then return false end
+    for _, line in ipairs(vim.fn.readfile(makefile)) do
+      if line:match("^clean%s*:") then return true end
+    end
+  end
+  return false
+end
+
 function M.list(root)
   root = projects.get_root(root)
-  local items = vim.deepcopy(builtins)
+  local build_system = projects.detect_build_system(root)
+  local items = {}
+  for _, item in ipairs(builtins) do
+    if (item.name == "build" or item.name == "run") and build_system then
+      items[#items + 1] = vim.deepcopy(item)
+    elseif (item.name == "clean" or item.name == "rebuild") and has_clean_action(root, build_system) then
+      items[#items + 1] = vim.deepcopy(item)
+    elseif item.name == "test" and #require("yap.test_systems").available(root) > 0 then
+      items[#items + 1] = vim.deepcopy(item)
+    elseif item.name == "debug" then
+      local ok, dap = pcall(require, "yap.dap")
+      if ok and dap.available and dap.available() then items[#items + 1] = vim.deepcopy(item) end
+    end
+  end
   local config = project_config.load(root)
   for name, task in pairs(config and config.tasks or {}) do
     if type(name) == "string" then
