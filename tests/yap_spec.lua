@@ -1232,7 +1232,7 @@ describe("YAP project inspection and safe test plans", function()
     assert.is_truthy(makefile, vim.inspect(change_paths))
     local target = makefile:match("([%w_.%-]+):\n\tbash tests/bash/run%.sh")
     assert.is_truthy(target, makefile)
-    assert.is_not_equal("test", target)
+    assert.are_not.equal("test", target)
     assert.is_truthy(makefile:find("test:\n\t@echo existing test", 1, true))
     assert.is_true(require("yap.change_plan").apply(plan))
     if vim.fn.exepath("make") ~= "" and vim.fn.exepath("bash") ~= "" then
