@@ -14,7 +14,7 @@ local function validate(config)
   if config.build_system ~= nil and not vim.tbl_contains({ "shell", "cmake", "meson", "make", "ninja" }, config.build_system) then
     return false, "build_system must be shell, cmake, meson, make, or ninja"
   end
-  if config.test_system ~= nil and not vim.tbl_contains({ "none", "ctest", "meson", "bats" }, config.test_system) then
+  if config.test_system ~= nil and not vim.tbl_contains({ "none", "ctest", "meson", "bats", "script" }, config.test_system) then
     return false, "test_system must be none, ctest, meson, or bats"
   end
   if config.test_system == "ctest" and config.build_system ~= "cmake" then
