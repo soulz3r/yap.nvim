@@ -908,6 +908,19 @@ describe("YAP shared project discovery and actions", function()
     assert.is_true(vim.tbl_contains(labels, "Open project directory"))
     assert.is_true(vim.tbl_contains(labels, "Inspect project"))
   end)
+
+  it("does not duplicate generic build actions with CMake-specific menu entries", function()
+    local project = vim.fs.joinpath(projects_dir, "cmake-project")
+    vim.fn.mkdir(project, "p")
+    assert.are.equal(0, vim.fn.writefile({ "project(sample C)", "include(CTest)" }, project .. "/CMakeLists.txt"))
+    local labels = vim.tbl_map(function(item) return item.label end, require("yap.actions").project_items(project))
+    assert.is_true(vim.tbl_contains(labels, "Build only"))
+    assert.is_true(vim.tbl_contains(labels, "CMake · Configure"))
+    assert.is_true(vim.tbl_contains(labels, "CMake · List targets"))
+    for _, duplicate in ipairs({ "CMake · Build", "CMake · Run", "CMake · Clean", "CMake · Run tests" }) do
+      assert.is_false(vim.tbl_contains(labels, duplicate), "duplicate menu action: " .. duplicate)
+    end
+  end)
 end)
 
 
