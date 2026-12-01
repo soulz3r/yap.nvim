@@ -26,7 +26,11 @@ local function safe_destination(root, relative)
   local current = root
   for part in relative:gmatch("[^/]+") do
     current = vim.fs.joinpath(current, part)
+    local stat = vim.uv.fs_lstat(current)
     local real = vim.uv.fs_realpath(current)
+    -- A dangling symlink has no realpath yet, but mkdir/write operations can
+    -- follow it and create files outside the project. Reject unresolved links.
+    if stat and stat.type == "link" and not real then return false end
     if real and not within(root_real, real) then return false end
   end
   return true
