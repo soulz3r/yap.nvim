@@ -1288,6 +1288,24 @@ describe("YAP CTest lifecycle", function()
     assert.is_false(require("yap.test_systems.ctest").detect(root, {}))
   end)
 
+
+  it("preserves independent CTest suites when the old YAP sample directory is deleted", function()
+    assert.are.equal(0, vim.fn.writefile({
+      "cmake_minimum_required(VERSION 3.21)", "project(sample C)", "include(CTest)",
+      "if(BUILD_TESTING)",
+      '  file(GLOB_RECURSE YAP_EXAMPLE_TEST_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/tests/yap_example/*.c")',
+      "  if(YAP_EXAMPLE_TEST_SOURCES)",
+      "    add_executable(yap_example_tests ${YAP_EXAMPLE_TEST_SOURCES})",
+      "    add_test(NAME yap_example_tests COMMAND yap_example_tests)",
+      "  endif()",
+      "endif()",
+      "if(BUILD_TESTING)",
+      "  add_test(NAME user_owned_tests COMMAND user_test_runner)",
+      "endif()",
+    }, root .. "/CMakeLists.txt"))
+    assert.is_true(require("yap.test_systems.ctest").detect(root, {}))
+  end)
+
   it("does not append another YAP CTest target when enabling the suite repeatedly", function()
     assert.are.equal(0, vim.fn.writefile({ "int main(void) { return 0; }" }, root .. "/src/main.c"))
     assert.are.equal(0, vim.fn.writefile({
