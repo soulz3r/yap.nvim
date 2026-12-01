@@ -446,7 +446,14 @@ function M.prompt(root)
     local plan, err = M.plan(root, choice.system)
     if not plan then return vim.notify(err, vim.log.levels.ERROR, { title = "YAP Tests" }) end
     change_plan.preview(plan, function()
-      vim.notify("Test setup added. Open the project test action to discover and run it.", vim.log.levels.INFO, { title = "YAP Tests" })
+      vim.notify("Test setup added. Opening the test picker; choose Run all tests to try the example.", vim.log.levels.INFO, { title = "YAP Tests" })
+      vim.schedule(function()
+        local ok, err = pcall(require("yap.tests").open, root)
+        if not ok then
+          vim.notify("Test setup succeeded, but the test picker could not open: " .. tostring(err),
+            vim.log.levels.WARN, { title = "YAP Tests" })
+        end
+      end)
     end)
   end)
 end
