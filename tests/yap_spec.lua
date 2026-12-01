@@ -746,6 +746,27 @@ describe("YAP project task availability", function()
     assert.is_false(vim.tbl_contains(names, "debug"))
   end)
 
+
+  it("hides and blocks the test task when the Tests feature is disabled", function()
+    vim.fn.mkdir(root .. "/tests", "p")
+    assert.are.equal(0, vim.fn.writefile({ '@test "sample" { true; }' }, root .. "/tests/sample.bats"))
+    local tasks, tests = require("yap.tasks"), require("yap.tests")
+    local old_command, old_notify, old_open = vim.api.nvim_create_user_command, vim.notify, tests.open
+    vim.api.nvim_create_user_command = function() end
+    vim.notify = function() end
+    local opened = false
+    tests.open = function() opened = true end
+    tasks.setup({ tests_enabled = false })
+    local names = vim.tbl_map(function(item) return item.name end, tasks.list(root))
+    assert.is_false(vim.tbl_contains(names, "test"))
+    tasks.run("test", root)
+    assert.is_false(opened)
+    tasks.setup({ tests_enabled = true })
+    tests.open = old_open
+    vim.notify = old_notify
+    vim.api.nvim_create_user_command = old_command
+  end)
+
   it("keeps custom tasks available in a folder without a build system", function()
     vim.fn.mkdir(root .. "/.yap", "p")
     assert.are.equal(0, vim.fn.writefile({
