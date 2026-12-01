@@ -285,13 +285,11 @@ function M.palette_items()
   end
 
   local ft = vim.bo.filetype
-  if vim.tbl_contains({ "c", "cpp", "objc", "objcpp", "h", "hpp", "hh", "hxx" }, ft) then
-    vim.list_extend(items, {
+  if vim.tbl_contains({ "c", "cpp", "h", "hpp", "hh", "hxx" }, ft) then
+    local c_items = {
       { label = "C · Switch source/header", description = "Open the matching implementation or header", run = function() vim.cmd("CSwitchHeader") end },
       { label = "C · Insert include", description = "Insert an include directive at the cursor", run = function() vim.cmd("YapInsertInclude") end },
       { label = "C · Project information", description = "Inspect compile metadata and attached language servers", run = function() vim.cmd("CProjectInfo") end },
-      { label = "C · Extract definition", description = "Create a function definition stub from a header declaration", run = function() vim.cmd("CExtractDefinition") end },
-      { label = "C · Struct initializer", description = "Generate designated fields for the struct under the cursor", run = function() vim.cmd("CStructInit") end },
       { label = "C · Create module", description = "Preview and create a matching header/source pair", run = function()
         vim.ui.input({ prompt = "New C module name: " }, function(name)
           if name and vim.trim(name) ~= "" then vim.cmd("CNewModule " .. vim.fn.fnameescape(vim.trim(name))) end
@@ -299,7 +297,14 @@ function M.palette_items()
       end },
       { label = "C · Format buffer", description = "Format the current buffer with clang-format", run = function() vim.cmd("CFormat") end },
       { label = "C · Format includes", description = "Deduplicate and group the include block", run = function() vim.cmd("CIncludeFormat") end },
-    })
+    }
+    if ft == "c" or ft == "h" then
+      vim.list_extend(c_items, {
+        { label = "C · Extract definition", description = "Create a function definition stub from a header declaration", run = function() vim.cmd("CExtractDefinition") end },
+        { label = "C · Struct initializer", description = "Generate designated fields for the struct under the cursor", run = function() vim.cmd("CStructInit") end },
+      })
+    end
+    vim.list_extend(items, c_items)
   end
 
   return items
