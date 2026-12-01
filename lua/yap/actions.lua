@@ -190,10 +190,10 @@ function M.project_items(root)
 
   if features.cmake and info.has_cmake then
     local cmake = require("yap.cmake")
-    vim.list_extend(items, {
-      { label = "CMake · Configure", description = "Configure the existing CMake build directory", run = cmake.configure },
-      { label = "CMake · List targets", description = "Inspect targets registered with CMake", run = cmake.targets },
-    })
+    items[#items + 1] = { label = "CMake · Configure", description = "Configure the existing CMake build directory", run = cmake.configure }
+    if info.cmake_configured then
+      items[#items + 1] = { label = "CMake · List targets", description = "Inspect targets registered with CMake", run = cmake.targets }
+    end
   end
 
   items[#items + 1] = { label = "Inspect project", description = "Review detected languages, build systems, test suites, and available tools", run = function() project_info(root) end }
