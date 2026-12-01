@@ -200,11 +200,13 @@ When clangd attaches, YAP provides `gd` definition, `gD` declaration, `gr` refer
 | Keymap | Action |
 |---|---|
 | `<leader>mc` | Configure the CMake project |
+| `<leader>mb` | Build explicitly with CMake |
+| `<leader>mr` | Build with CMake, then run its executable |
 | `<leader>mC` | Confirm, then clean the CMake build directory |
 | `<leader>mt` | Configure, build, and run CTest |
 | `<leader>mT` | List CMake targets |
 
-Use the core project mappings for general build operations: `<leader>pb` builds, `<leader>pr` builds and runs, `<leader>pc` cleans the project's selected build system, and `<leader>pB` cleans and rebuilds it. The `YapCMakeBuild`, `YapCMakeRun`, and `YapCMakeClean` commands remain available for explicit CMake operations.
+The `<leader>m` mappings always target CMake, even if the project also has a shell build script. The core project mappings `<leader>pb`, `<leader>pr`, `<leader>pc`, and `<leader>pB` use the project's preferred build system.
 
 Set `keymaps = false` to disable YAP's mappings while keeping its commands available. Disabling `tests`, `tasks`, `cmake`, or `dap` also removes that feature's project actions and keymaps instead of leaving menu entries that lead to disabled functionality.
 
