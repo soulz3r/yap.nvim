@@ -11,7 +11,8 @@ function M.detect(root, config)
   local build = build_directory(root)
   local generated_files = vim.fs.find("CTestTestfile.cmake", { path = build, type = "file" })
   for _, path in ipairs(generated_files) do
-    if table.concat(vim.fn.readfile(path), "\n"):match("add_test%s*%(") then return true end
+    local generated = table.concat(vim.fn.readfile(path), "\n")
+    if generated:match("add_test%s*%(") then return true end
   end
   if vim.fn.filereadable(root .. "/CMakeLists.txt") ~= 1 then return false end
 
@@ -21,11 +22,16 @@ function M.detect(root, config)
     local relative = (vim.fs.relpath(root, path) or ""):gsub("\\", "/")
     if not relative:match("^build/") and not relative:match("^%.git/") then
       local content = table.concat(vim.fn.readfile(path), "\n"):lower()
-      if content:match("include%s*%(%s*ctest%s*%)")
-        or content:match("enable_testing%s*%(") then
+      if content:match("^[ \\t]*include%s*%(%s*ctest%s*%)")
+        or content:match("\\n[ \\t]*include%s*%(%s*ctest%s*%)")
+        or content:match("^[ \\t]*enable_testing%s*%(")
+        or content:match("\\n[ \\t]*enable_testing%s*%(") then
         testing_enabled = true
       end
-      if content:match("add_test%s*%(") then test_registered = true end
+      if content:match("^[ \\t]*add_test%s*%(")
+        or content:match("\\n[ \\t]*add_test%s*%(") then
+        test_registered = true
+      end
     end
   end
   return testing_enabled and test_registered
