@@ -52,7 +52,21 @@ With lazy.nvim:
 }
 ```
 
-Set `projects_dir` to your project directory. If omitted, YAP uses `PROJECTS_DIR`, `D:/config/projects` on Windows, or `~/projects` elsewhere. Telescope integration is disabled by default and adds no dependency to the core plugin. To enable it, set `telescope = true` and add both `nvim-telescope/telescope.nvim` and `nvim-telescope/telescope-project.nvim` to your lazy.nvim spec.
+Set `projects_dir` to your project directory. If omitted, YAP uses `PROJECTS_DIR`, `D:/config/projects` on Windows, or `~/projects` elsewhere. Telescope integration is disabled by default and adds no dependency to the core plugin. To enable it, set `telescope = true` and add both `nvim-telescope/telescope.nvim` and `nvim-telescope/telescope-project.nvim` to your lazy.nvim spec. If Telescope is requested but unavailable, YAP reports the problem and keeps its native project workflow working.
+
+Individual integrations can be disabled without disabling the rest of YAP:
+
+```lua
+require("yap").setup({
+  tasks = { enabled = false },
+  tests = { enabled = false },
+  cmake = { enabled = false },
+  dap = { enabled = false },
+  keymaps = false,
+})
+```
+
+These switches also hide the corresponding entries from YAP's action menus. Disabling the CMake-specific integration removes its dedicated commands and menu entries; the core project runner can still build and run a detected CMake project.
 
 ## Project configuration and tasks
 
