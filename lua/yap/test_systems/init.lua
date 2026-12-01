@@ -5,6 +5,7 @@ local systems = {
   meson = require("yap.test_systems.meson"),
   bats = require("yap.test_systems.bats"),
   script = require("yap.test_systems.script"),
+  make = require("yap.test_systems.make"),
 }
 
 local labels = {
@@ -12,6 +13,7 @@ local labels = {
   meson = "Meson",
   bats = "Bats",
   script = "C test runner",
+  make = "Make",
 }
 
 function M.label(name)
@@ -28,9 +30,10 @@ function M.detect(root)
   end
 
   local build_system = config.build_system or require("yap.projects").detect_build_system(root)
-  local order = build_system == "cmake" and { "ctest", "script", "bats", "meson" }
-    or build_system == "meson" and { "meson", "script", "bats", "ctest" }
-    or { "script", "bats", "ctest", "meson" }
+  local order = build_system == "cmake" and { "ctest", "script", "bats", "meson", "make" }
+    or build_system == "meson" and { "meson", "script", "bats", "ctest", "make" }
+    or build_system == "make" and { "make", "script", "bats", "ctest", "meson" }
+    or { "script", "make", "bats", "ctest", "meson" }
   for _, name in ipairs(order) do
     if systems[name].detect(root, config) then return name end
   end
