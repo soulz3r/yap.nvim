@@ -140,7 +140,7 @@ function M.project_items(root)
       { label = "Build and run", description = "Build the project, then launch its executable", run = function() run(root) end },
       { label = "Build only", description = "Compile without running", run = function() projects.build(root) end },
     })
-    if require("yap.tasks").can_clean(root, build_system) then
+    if require("yap.tasks").can_clean(root) then
       vim.list_extend(items, {
         { label = "Clean", description = "Confirm, then run the project clean script or target", run = function() confirm_cleanup(root, false) end },
         { label = "Clean and rebuild", description = "Confirm before cleaning generated files and rebuilding", run = function() confirm_cleanup(root, true) end },
@@ -188,7 +188,7 @@ function M.project_items(root)
     items[#items + 1] = { label = "Run project tasks", description = "Open tasks defined in .yap/project.json", run = function() require("yap.tasks").open(root) end }
   end
 
-  if features.cmake and build_system == "cmake" then
+  if features.cmake and info.has_cmake then
     local cmake = require("yap.cmake")
     vim.list_extend(items, {
       { label = "CMake · Configure", description = "Configure the existing CMake build directory", run = cmake.configure },
