@@ -693,9 +693,14 @@ describe("YAP multi-configuration executable discovery", function()
     assert.are.equal(0, vim.fn.writefile({ "CMAKE_CONFIGURATION_TYPES:STRING=Debug;Release" }, root .. "/build/CMakeCache.txt"))
     local executable = directory .. "/" .. name .. suffix
     assert.are.equal(0, vim.fn.writefile({ "binary" }, executable))
-    if vim.fn.has("win32") ~= 1 then vim.fn.setfperm(executable, "rwxr-xr-x") end
+    if vim.fn.has("win32") ~= 1 then vim.fn.setfperm(executable, "rwxr-x") end
+    vim.fn.mkdir(root .. "/build/bin/Release", "p")
+    local release_executable = root .. "/build/bin/Release/" .. name .. suffix
+    assert.are.equal(0, vim.fn.writefile({ "binary" }, release_executable))
+    if vim.fn.has("win32") ~= 1 then vim.fn.setfperm(release_executable, "rwxr-x") end
     assert.are.equal(vim.fs.normalize(executable), vim.fs.normalize(require("yap.projects").project_executable(root)))
     local _, found = require("yap.projects").list_executables(root)
+    assert.are.equal(1, #found)
     assert.is_true(vim.tbl_contains(vim.tbl_map(vim.fs.normalize, found), vim.fs.normalize(executable)))
     vim.fn.delete(root, "rf")
   end)
