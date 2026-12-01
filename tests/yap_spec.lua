@@ -1081,11 +1081,24 @@ describe("YAP secondary build-system actions", function()
     assert.are.equal(0, vim.fn.writefile({ "#!/usr/bin/env bash", "exit 0" }, root .. "/build.sh"))
     assert.are.equal(0, vim.fn.writefile({ "CMAKE_BUILD_TYPE:STRING=Debug" }, root .. "/build/CMakeCache.txt"))
     assert.are.equal(0, vim.fn.writefile({ '{"version":1,"build_system":"shell"}' }, root .. "/.yap/project.json"))
-    local labels = vim.tbl_map(function(item) return item.label end, require("yap.actions").project_items(root))
+    local items = require("yap.actions").project_items(root)
+    local labels = vim.tbl_map(function(item) return item.label end, items)
     assert.is_true(vim.tbl_contains(labels, "Build and run"))
     assert.is_true(vim.tbl_contains(labels, "CMake · Build"))
     assert.is_true(vim.tbl_contains(labels, "CMake · Run"))
     assert.is_true(vim.tbl_contains(labels, "CMake · Clean"))
+
+    local cmake = require("yap.cmake")
+    local old_build, old_run, old_clean = cmake.build, cmake.run, cmake.clean
+    local calls = {}
+    cmake.build = function(path) calls.build = path end
+    cmake.run = function(path) calls.run = path end
+    cmake.clean = function(path) calls.clean = path end
+    for _, item in ipairs(items) do
+      if item.label == "CMake · Build" or item.label == "CMake · Run" or item.label == "CMake · Clean" then item.run() end
+    end
+    cmake.build, cmake.run, cmake.clean = old_build, old_run, old_clean
+    assert.are.same({ build = root, run = root, clean = root }, calls)
     vim.fn.delete(root, "rf")
   end)
 end)
