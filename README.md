@@ -92,7 +92,7 @@ The build system and build directory guide project detection; missing metadata f
 - `:YapTask format`: run a named custom task.
 - `:YapTests`: choose a detected test system, then run all tests or select an individual CTest, Meson, Make, Bats, or Bash test.
 - `:YapTest [filter]`: run the complete detected suite when no filter is supplied, or filter by CTest regular expression / Meson test name / Make target, or run one Bats or Bash test file.
-- Existing projects are inspected for languages, build-system markers, test suites, and available tools. CTest is detected from registered CMake tests, Meson from `test()` declarations, Make from `test`, `check`, or `yap-test` targets, Bats from recursively discovered `*.bats` files, the Bash runner from `tests/bash/run.sh` plus `*.test.sh` files, and the generated C runner from `tests/run.sh`. Projects without a detected suite expose `Enable tests`. Bash projects can add Bats tests, a dependency-free Bash runner, integrate with an existing Meson or Make build, or explicitly introduce CMake/CTest. C projects retain CTest/Meson/Make integration and a standalone C runner. C++-only projects are not incorrectly offered a C compiler runner. YAP shows a change plan with file paths and a preview of the additions, then asks before applying it. Existing files are never overwritten, configuration edits are checked against their preview snapshot, and build targets are checked for collisions. CTest/Meson test execution configures and builds through the selected build system rather than accidentally invoking an unrelated shell build script.
+- Existing projects are inspected for languages, build-system markers, test suites, and available tools. CTest is detected from registered CMake tests, Meson from `test()` declarations, Make from `test`, `check`, or `yap-test` targets, Bats from recursively discovered `*.bats` files, the Bash runner from `tests/bash/run.sh` plus `*.test.sh` files, and the generated C runner from `tests/run.sh`. Projects without a detected suite expose `Enable tests`. Bash projects can add Bats tests, a dependency-free Bash runner, integrate with an existing Meson or Make build, or explicitly introduce CMake/CTest. C projects retain CTest/Meson/Make integration and a standalone C runner. C++-only projects are not incorrectly offered a C compiler runner. YAP shows a change plan with file paths and a preview of the additions, then asks before applying it. Existing files are never overwritten, configuration edits are checked against their preview snapshot, and build targets are checked for collisions. After setup is applied, YAP opens the test picker so the new example suite is immediately discoverable; it does not run tests without your selection. CTest/Meson test execution configures and builds through the selected build system rather than accidentally invoking an unrelated shell build script.
 - `:YapSymbols` or `<leader>cS`: browse document symbols using LSP, with Tree-sitter fallback.
 
 nvim-dap is optional. If it is not installed, YAP's project and build features continue to work. Disable the debugger integration with `dap = { enabled = false }`.
@@ -118,6 +118,8 @@ The float uses the plugin-owned `YapFloatNormal`, `YapFloatBorder`, and `YapFloa
 YAP's core project workflow does not require Telescope. Built-in pickers use Neovim's `vim.ui.select()` and `vim.ui.input()`, so they work with the default UI or a UI plugin such as dressing.nvim.
 
 ### Core project workflow
+
+Keymap prefixes are grouped by job: `<leader>p` is the project workflow, `<leader>c` is for C/C++ helpers, `<leader>l` is for LSP, and `<leader>m` is reserved for CMake-specific operations. Use `<leader>pa` to browse the available actions instead of memorizing every mapping.
 
 | Keymap | Action |
 |---|---|
@@ -197,12 +199,12 @@ When clangd attaches, YAP provides `gd` definition, `gD` declaration, `gr` refer
 
 | Keymap | Action |
 |---|---|
-| `<leader>mc` | Configure |
-| `<leader>mb` | Build |
-| `<leader>mr` | Run |
-| `<leader>mC` | Clean |
-| `<leader>mt` | Run CTest |
-| `<leader>mT` | List targets |
+| `<leader>mc` | Configure the CMake project |
+| `<leader>mC` | Confirm, then clean the CMake build directory |
+| `<leader>mt` | Configure, build, and run CTest |
+| `<leader>mT` | List CMake targets |
+
+Use the core project mappings for general build operations: `<leader>pb` builds, `<leader>pr` builds and runs, `<leader>pc` cleans the project's selected build system, and `<leader>pB` cleans and rebuilds it. The `YapCMakeBuild`, `YapCMakeRun`, and `YapCMakeClean` commands remain available for explicit CMake operations.
 
 Set `keymaps = false` to disable YAP's mappings while keeping its commands available. Disabling `tests`, `tasks`, `cmake`, or `dap` also removes that feature's project actions and keymaps instead of leaving menu entries that lead to disabled functionality.
 
