@@ -114,19 +114,22 @@ function M.project_items(root)
     if build_system == "shell" then
       items[#items + 1] = { label = "Choose build script", description = "Select a project shell build script", run = function() build_script(root) end }
     end
-    local test_systems = require("yap.test_systems")
-    local test_system = test_systems.detect(root)
-    if test_system then
-      items[#items + 1] = {
-        label = "Run tests",
-        description = "Run " .. test_systems.label(test_system) .. " tests",
-        run = function() require("yap.tests").open(root) end,
-      }
-    end
     local dap_ok, dap = pcall(require, "yap.dap")
     if dap_ok and dap.available and dap.available() then
       items[#items + 1] = { label = "Build and debug", description = "Build the project and launch nvim-dap", run = dap.launch }
     end
+  end
+
+  -- Test suites can exist independently of a build system (for example,
+  -- a Bash-only repository containing Bats tests).
+  local test_systems = require("yap.test_systems")
+  local test_system = test_systems.detect(root)
+  if test_system then
+    items[#items + 1] = {
+      label = "Run tests",
+      description = "Run " .. test_systems.label(test_system) .. " tests",
+      run = function() require("yap.tests").open(root) end,
+    }
   end
 
   local config = require("yap.project_config").load(root)

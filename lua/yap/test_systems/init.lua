@@ -26,7 +26,10 @@ function M.detect(root)
     return nil
   end
 
-  for _, name in ipairs({ "bats", "ctest", "meson" }) do
+  local order = config.build_system == "cmake" and { "ctest", "bats", "meson" }
+    or config.build_system == "meson" and { "meson", "bats", "ctest" }
+    or { "bats", "ctest", "meson" }
+  for _, name in ipairs(order) do
     if systems[name].detect(root, config) then return name end
   end
 end

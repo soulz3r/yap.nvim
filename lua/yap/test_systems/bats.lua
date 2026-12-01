@@ -9,6 +9,7 @@ local function test_files(root)
   local files = {}
   for _, path in ipairs(found) do
     local relative = vim.fs.relpath(root, path)
+    if relative then relative = relative:gsub("\\", "/") end
     if relative and not relative:match("^%.git/") and not relative:match("^build/") then
       files[#files + 1] = relative
     end
@@ -33,7 +34,14 @@ function M.run(root, selected)
     return vim.notify("Bats is not installed or available in PATH. Install bats-core to run this suite.", vim.log.levels.ERROR, { title = "YAP Tests" })
   end
 
-  local files = selected and { selected } or test_files(root)
+  local available = test_files(root)
+  local files = available
+  if selected then
+    if not vim.tbl_contains(available, selected) then
+      return vim.notify("Selected Bats file is not part of this project: " .. selected, vim.log.levels.ERROR, { title = "YAP Tests" })
+    end
+    files = { selected }
+  end
   if #files == 0 then
     return vim.notify("No .bats files were found in this project.", vim.log.levels.INFO, { title = "YAP Tests" })
   end
