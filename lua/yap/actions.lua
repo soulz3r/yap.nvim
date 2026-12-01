@@ -298,7 +298,7 @@ function M.palette_items()
       { label = "C · Format buffer", description = "Format the current buffer with clang-format", run = function() vim.cmd("CFormat") end },
       { label = "C · Format includes", description = "Deduplicate and group the include block", run = function() vim.cmd("CIncludeFormat") end },
     }
-    if ft == "c" or ft == "h" then
+    if ft == "c" then
       vim.list_extend(c_items, {
         { label = "C · Extract definition", description = "Create a function definition stub from a header declaration", run = function() vim.cmd("CExtractDefinition") end },
         { label = "C · Struct initializer", description = "Generate designated fields for the struct under the cursor", run = function() vim.cmd("CStructInit") end },
