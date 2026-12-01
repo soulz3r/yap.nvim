@@ -53,8 +53,8 @@ local function has_clean_action(root, build_system)
       or vim.fn.filereadable(vim.fs.joinpath(directory, "build.ninja")) == 1
   end
   if build_system == "make" then
-    local makefile = vim.fs.joinpath(root, "Makefile")
-    if vim.fn.filereadable(makefile) ~= 1 then return false end
+    local makefile = require("yap.makefile").find(root)
+    if not makefile then return false end
     for _, line in ipairs(vim.fn.readfile(makefile)) do
       if line:match("^clean%s*:") then return true end
     end
