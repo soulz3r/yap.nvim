@@ -51,7 +51,8 @@ local function has_clean_action(root, forced_system)
       end
     elseif build_system == "cmake" then
       local directory = vim.fs.joinpath(root, config.build_directory or "build")
-      if vim.fn.filereadable(vim.fs.joinpath(directory, "CMakeCache.txt")) == 1 then return true end
+      if vim.fn.filereadable(vim.fs.joinpath(root, "CMakeLists.txt")) == 1
+        and vim.fn.filereadable(vim.fs.joinpath(directory, "CMakeCache.txt")) == 1 then return true end
     elseif build_system == "meson" then
       local directory = vim.fs.joinpath(root, config.build_directory or "build")
       if vim.fn.filereadable(vim.fs.joinpath(directory, "meson-private", "coredata.dat")) == 1 then return true end
