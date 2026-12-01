@@ -1848,6 +1848,23 @@ describe("YAP CTest lifecycle", function()
   end)
 
 
+  it("preserves user CTest registrations after an empty generated C suite", function()
+    assert.are.equal(0, vim.fn.writefile({
+      "cmake_minimum_required(VERSION 3.21)", "project(sample C)", "include(CTest)",
+      "add_subdirectory(tests)",
+    }, root .. "/CMakeLists.txt"))
+    vim.fn.mkdir(root .. "/tests", "p")
+    assert.are.equal(0, vim.fn.writefile({
+      'file(GLOB_RECURSE YAP_TEST_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/*.c")',
+      "if(YAP_TEST_SOURCES)",
+      "  add_executable(sample_tests ${YAP_TEST_SOURCES})",
+      "  add_test(NAME sample_tests COMMAND sample_tests)",
+      "endif()",
+      "add_test(NAME user_owned_tests COMMAND user_test_runner)",
+    }, root .. "/tests/CMakeLists.txt"))
+    assert.is_true(require("yap.test_systems.ctest").detect(root, {}))
+  end)
+
   it("does not mistake Bash files for sources of a generated CTest executable", function()
     assert.are.equal(0, vim.fn.writefile({
       "cmake_minimum_required(VERSION 3.21)", "project(sample C)", "include(CTest)",
