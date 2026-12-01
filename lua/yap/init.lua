@@ -15,6 +15,7 @@ M.include_formatter = require("yap.include_formatter")
 M.dap = require("yap.dap")
 M.lsp = require("yap.lsp")
 M.actions = require("yap.actions")
+M.health = require("yap.health")
 
 local setup_done = false
 local defaults = {
@@ -55,6 +56,7 @@ function M.setup(opts)
       end
     end)
   end, { desc = "Clear saved YAP project entries without deleting folders" })
+  vim.api.nvim_create_user_command("YapHealth", M.health.check, { desc = "Check YAP dependencies and project configuration" })
   vim.api.nvim_create_user_command("YapProjectsPrune", function()
     local ok, count = M.project_registry.prune()
     vim.notify(ok and ("Removed " .. count .. " stale YAP project entries.") or "Could not prune YAP project entries.",
