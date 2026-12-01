@@ -45,9 +45,11 @@ function M.setup(opts)
   if opts.tests_enabled ~= false then commands.YapCMakeTest = M.test end
   for name, callback in pairs(commands) do vim.api.nvim_create_user_command(name, callback, { desc = name:gsub("YapCMake", "CMake ") }) end
   if opts.keymaps ~= false then
-    -- General build/run/clean actions live under <leader>p. The <leader>m
-    -- group is reserved for operations that explicitly target CMake.
+    -- The <leader>p group uses the project's preferred build system.
+    -- The <leader>m group always targets CMake explicitly.
     vim.keymap.set("n", "<leader>mc", M.configure, { desc = "CMake: Configure project" })
+    vim.keymap.set("n", "<leader>mb", M.build, { desc = "CMake: Build project" })
+    vim.keymap.set("n", "<leader>mr", M.run, { desc = "CMake: Build and run executable" })
     vim.keymap.set("n", "<leader>mC", M.clean, { desc = "CMake: Clean build directory (confirm)" })
     if opts.tests_enabled ~= false then
       vim.keymap.set("n", "<leader>mt", M.test, { desc = "CMake: Run CTest" })
