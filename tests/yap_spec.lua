@@ -408,9 +408,13 @@ describe("YAP shared project discovery and actions", function()
 
   it("discovers hidden project directories without registering ordinary folders", function()
     local found = require("yap.project_discovery").list(projects_dir)
-    local paths = vim.tbl_map(function(item) return item.root end, found)
-    assert.is_truthy(vim.tbl_contains(paths, vim.fs.normalize(projects_dir .. "/.hidden-project")))
-    assert.is_false(vim.tbl_contains(paths, vim.fs.normalize(projects_dir .. "/ordinary-folder")))
+    local function normalize(path)
+      path = vim.fs.normalize(path)
+      return vim.fn.has("win32") == 1 and path:lower() or path
+    end
+    local paths = vim.tbl_map(function(item) return normalize(item.root) end, found)
+    assert.is_truthy(vim.tbl_contains(paths, normalize(projects_dir .. "/.hidden-project")))
+    assert.is_false(vim.tbl_contains(paths, normalize(projects_dir .. "/ordinary-folder")))
   end)
 
   it("shows build actions only for projects with a detected build system", function()
