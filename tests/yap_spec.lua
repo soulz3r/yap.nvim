@@ -286,6 +286,20 @@ describe("YAP test-system detection", function()
     vim.fn.delete(root, "rf")
   end)
 
+  it("offers Enable tests when a build project has no registered test suite", function()
+    local root = vim.fn.tempname()
+    vim.fn.mkdir(root, "p")
+    assert.are.equal(0, vim.fn.writefile({
+      "cmake_minimum_required(VERSION 3.21)",
+      "project(existing C)",
+      "include(CTest)",
+    }, root .. "/CMakeLists.txt"))
+    assert.is_nil(systems.detect(root))
+    local labels = vim.tbl_map(function(item) return item.label end, require("yap.actions").project_items(root))
+    assert.is_true(vim.tbl_contains(labels, "Enable tests"))
+    vim.fn.delete(root, "rf")
+  end)
+
   it("detects existing CTest and Meson projects without YAP metadata", function()
     local cmake_root = vim.fn.tempname()
     vim.fn.mkdir(cmake_root, "p")
