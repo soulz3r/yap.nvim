@@ -121,7 +121,20 @@ function M.enable(root)
   return require("yap.test_systems.enable").enable(root, "cmake")
 end
 
-local function parse_discovered_names(stdout)
+local function has_duplicate_yap_sample_targets(root)
+  local path = vim.fs.joinpath(root, "CMakeLists.txt")
+  if vim.fn.filereadable(path) ~= 1 then return false end
+  local content = table.concat(vim.fn.readfile(path), "\n"):lower()
+  if not content:find("yap_example_test_sources", 1, true) then return false end
+
+  local registrations = 0
+  for name in content:gmatch("add_test%s*%(%s*name%s+([%w_]+)") do
+    if name:match("^yap_example_tests") then registrations = registrations + 1 end
+  end
+  return registrations > 1
+end
+
+local function parse_discovered_names(stdout, root)
   local ok, data = pcall(vim.json.decode, stdout or "")
   if not ok or type(data) ~= "table" or type(data.tests) ~= "table" then
     return {}, "CTest returned invalid test discovery data"
@@ -132,32 +145,38 @@ local function parse_discovered_names(stdout)
   end
   table.sort(names)
 
-  -- Older YAP versions appended the same sample suite under numbered target
-  -- names. Present one live representative, preferring the original name.
-  local has_yap_base, smallest_yap_suffix = false, nil
-  local filtered = {}
-  for _, name in ipairs(names) do
-    if name == "yap_example_tests" then
-      has_yap_base = true
-      filtered[#filtered + 1] = name
-    else
-      local suffix = name:match("^yap_example_tests_(%d+)$")
-      if suffix then
-        local number = tonumber(suffix)
-        if not smallest_yap_suffix or number < smallest_yap_suffix.number then
-          smallest_yap_suffix = { name = name, number = number }
-        end
-      else
+  -- Only collapse numbered YAP entries when the source CMake file proves
+  -- that an older YAP version appended duplicate sample registrations.
+  -- User-authored tests with similar names must remain independently visible.
+  if root and has_duplicate_yap_sample_targets(root) then
+    local has_yap_base, smallest_yap_suffix = false, nil
+    local filtered = {}
+    for _, name in ipairs(names) do
+      if name == "yap_example_tests" then
+        has_yap_base = true
         filtered[#filtered + 1] = name
+      else
+        local suffix = name:match("^yap_example_tests_(%d+)$")
+        if suffix then
+          local number = tonumber(suffix)
+          if not smallest_yap_suffix or number < smallest_yap_suffix.number then
+            smallest_yap_suffix = { name = name, number = number }
+          end
+        else
+          filtered[#filtered + 1] = name
+        end
       end
     end
+    if not has_yap_base and smallest_yap_suffix then filtered[#filtered + 1] = smallest_yap_suffix.name end
+    names = filtered
+    table.sort(names)
   end
-  if not has_yap_base and smallest_yap_suffix then filtered[#filtered + 1] = smallest_yap_suffix.name end
-  table.sort(filtered)
-  if #filtered == 0 then return {}, "No CTest tests are currently registered in this project" end
-  return filtered
+
+  if #names == 0 then return {}, "No CTest tests are currently registered in this project" end
+  return names
 end
 
+M._parse_discovered_names = parse_discovered_names
 local function ctest_tools()
   local cmake, ctest = vim.fn.exepath("cmake"), vim.fn.exepath("ctest")
   if cmake == "" then return nil, nil, "cmake is not installed or available in PATH" end
@@ -177,7 +196,7 @@ function M.discover(root)
     cwd = root, text = true,
   }):wait()
   if result.code ~= 0 then return {}, vim.trim(result.stderr or "CTest test discovery failed") end
-  return parse_discovered_names(result.stdout)
+  return parse_discovered_names(result.stdout, root)
 end
 
 function M.discover_async(root, callback)
@@ -192,7 +211,7 @@ function M.discover_async(root, callback)
       vim.system({ ctest, "--test-dir", directory, "--show-only=json-v1" }, { cwd = root, text = true }, function(result)
         vim.schedule(function()
           if result.code ~= 0 then return callback({}, vim.trim(result.stderr or "CTest test discovery failed")) end
-          local names, err = parse_discovered_names(result.stdout)
+          local names, err = parse_discovered_names(result.stdout, root)
           callback(names, err)
         end)
       end)
