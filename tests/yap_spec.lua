@@ -1341,8 +1341,11 @@ describe("YAP C test-system choices", function()
     local root = vim.fn.tempname()
     vim.fn.mkdir(root, "p")
     vim.fn.mkdir(root .. "/src", "p")
+    vim.fn.mkdir(root .. "/include", "p")
     assert.are.equal(0, vim.fn.writefile({ "int main() { return 0; }" }, root .. "/src/main.cpp"))
+    assert.are.equal(0, vim.fn.writefile({ "#pragma once", "int example(void);" }, root .. "/include/example.h"))
     local info = require("yap.project_inspection").inspect(root)
+    assert.is_false(vim.tbl_contains(info.languages, "C"))
     assert.are.same({}, require("yap.test_systems.enable").choices(info.build_system, info))
     vim.fn.delete(root, "rf")
   end)
@@ -1367,6 +1370,23 @@ describe("YAP additional test suites", function()
   end)
 end)
 
+
+
+describe("YAP generated C runner detection", function()
+  it("does not advertise a stale runner after its C test sources are removed", function()
+    local root = vim.fn.tempname()
+    vim.fn.mkdir(root .. "/tests", "p")
+    assert.are.equal(0, vim.fn.writefile({ "#!/usr/bin/env bash", "exit 0" }, root .. "/tests/run.sh"))
+    local runner = require("yap.test_systems.script")
+    assert.is_false(runner.detect(root, {}))
+    vim.fn.mkdir(root .. "/tests/nested", "p")
+    assert.are.equal(0, vim.fn.writefile({ "int test_example(void) { return 0; }" }, root .. "/tests/nested/example.c"))
+    assert.is_true(runner.detect(root, {}))
+    vim.fn.delete(root .. "/tests/nested/example.c")
+    assert.is_false(runner.detect(root, {}))
+    vim.fn.delete(root, "rf")
+  end)
+end)
 
 describe("YAP CTest lifecycle", function()
   local root
@@ -1519,6 +1539,40 @@ describe("YAP CTest lifecycle", function()
   end)
 end)
 
+
+describe("YAP CTest discovery names", function()
+  local root
+  before_each(function()
+    root = vim.fn.tempname()
+    vim.fn.mkdir(root, "p")
+  end)
+  after_each(function() vim.fn.delete(root, "rf") end)
+
+  it("preserves similarly named user tests when there are no legacy YAP duplicates", function()
+    local json = vim.json.encode({ tests = {
+      { name = "yap_example_tests" }, { name = "yap_example_tests_2" }, { name = "other_tests" },
+    } })
+    local names = require("yap.test_systems.ctest")._parse_discovered_names(json, root)
+    assert.are.same({ "other_tests", "yap_example_tests", "yap_example_tests_2" }, names)
+  end)
+
+  it("collapses only confirmed duplicate registrations from older YAP-generated CMake files", function()
+    assert.are.equal(0, vim.fn.writefile({
+      "include(CTest)",
+      "file(GLOB_RECURSE YAP_EXAMPLE_TEST_SOURCES tests/yap_example/*.c)",
+      "add_test(NAME yap_example_tests COMMAND yap_example_tests)",
+      "add_test(NAME yap_example_tests_2 COMMAND yap_example_tests_2)",
+      "add_test(NAME yap_example_tests_3 COMMAND yap_example_tests_3)",
+    }, root .. "/CMakeLists.txt"))
+    local json = vim.json.encode({ tests = {
+      { name = "yap_example_tests" }, { name = "yap_example_tests_2" },
+      { name = "yap_example_tests_3" }, { name = "other_tests" },
+    } })
+    local names = require("yap.test_systems.ctest")._parse_discovered_names(json, root)
+    assert.are.same({ "other_tests", "yap_example_tests" }, names)
+  end)
+end)
+
 describe("YAP change-plan path containment", function()
   it("refuses to write through a symlink that escapes the project root", function()
     if vim.fn.has("win32") == 1 then return end
@@ -1541,5 +1595,26 @@ describe("YAP change-plan path containment", function()
     assert.is_truthy(message:find("symlink outside the project", 1, true))
     vim.fn.delete(root, "rf")
     vim.fn.delete(outside, "rf")
+  
+  it("rejects dangling symlinks before creating their missing external targets", function()
+    if vim.fn.has("win32") == 1 then return end
+    local root = vim.fn.tempname()
+    local outside = root .. "-missing"
+    vim.fn.mkdir(root, "p")
+    local linked, err = vim.uv.fs_symlink(outside, root .. "/escape")
+    if not linked then
+      vim.fn.delete(root, "rf")
+      pending("could not create a dangling symlink for the containment test: " .. tostring(err))
+      return
+    end
+    local plan = require("yap.change_plan").new(root, "unsafe dangling link", {
+      { path = "escape/new.c", operation = "create", content = "int main(void) { return 0; }\\n" },
+    })
+    local ok, message = require("yap.change_plan").validate(plan)
+    assert.is_false(ok)
+    assert.is_truthy(message:find("symlink outside the project", 1, true))
+    assert.is_false(vim.uv.fs_stat(outside) ~= nil)
+    vim.fn.delete(root, "rf")
   end)
+end)
 end)
