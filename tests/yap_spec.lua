@@ -777,6 +777,61 @@ describe("YAP test picker behavior", function()
 end)
 
 
+
+describe("YAP asynchronous test discovery", function()
+  it("refreshes CTest test names without blocking the picker", function()
+    local root = vim.fn.tempname()
+    vim.fn.mkdir(root, "p")
+    local ctest = require("yap.test_systems.ctest")
+    local old_system, old_exepath = vim.system, vim.fn.exepath
+    local commands, discovered = {}, nil
+    vim.fn.exepath = function(name)
+      if name == "cmake" or name == "ctest" then return name end
+      return old_exepath(name)
+    end
+    vim.system = function(command, _, callback)
+      commands[#commands + 1] = command
+      if callback then
+        local stdout = command[1] == "ctest"
+          and '{"tests":[{"name":"unit"},{"name":"unit"},{"name":"integration"}]}'
+          or ""
+        callback({ code = 0, stdout = stdout, stderr = "" })
+      end
+      return {}
+    end
+    ctest.discover_async(root, function(items, err) discovered = { items = items, err = err } end)
+    vim.wait(1000, function() return discovered ~= nil end)
+    vim.system, vim.fn.exepath = old_system, old_exepath
+    assert.is_nil(discovered.err)
+    assert.are.same({ "integration", "unit" }, discovered.items)
+    assert.are.equal("cmake", commands[1][1])
+    assert.are.equal("ctest", commands[2][1])
+    vim.fn.delete(root, "rf")
+  end)
+
+  it("introspects Meson tests asynchronously when a build directory exists", function()
+    local root = vim.fn.tempname()
+    vim.fn.mkdir(root .. "/build/meson-private", "p")
+    assert.are.equal(0, vim.fn.writefile({ "configured" }, root .. "/build/meson-private/coredata.dat"))
+    local meson = require("yap.test_systems.meson")
+    local old_system, old_exepath = vim.system, vim.fn.exepath
+    local command, discovered
+    vim.fn.exepath = function(name) return name == "meson" and "meson" or old_exepath(name) end
+    vim.system = function(args, _, callback)
+      command = args
+      callback({ code = 0, stdout = '[{"name":"unit"}]', stderr = "" })
+      return {}
+    end
+    meson.discover_async(root, function(items, err) discovered = { items = items, err = err } end)
+    vim.wait(1000, function() return discovered ~= nil end)
+    vim.system, vim.fn.exepath = old_system, old_exepath
+    assert.is_nil(discovered.err)
+    assert.are.same({ "unit" }, discovered.items)
+    assert.are.same({ "meson", "introspect", "--tests", root .. "/build" }, command)
+    vim.fn.delete(root, "rf")
+  end)
+end)
+
 describe("YAP project action consistency", function()
   it("avoids duplicate generic and CMake-specific actions", function()
     local root = vim.fn.tempname()
