@@ -88,7 +88,7 @@ local function insert_include()
 		if not value or vim.trim(value) == "" or not vim.api.nvim_buf_is_valid(buf) then
 			return
 		end
-		value = vim.trim(value):gsub('[<>\\"\\r\\n]', "")
+		value = vim.trim(value):gsub('[<>"\\r\\n]', "")
 		local line = "#include <" .. value .. ">"
 		vim.api.nvim_buf_set_lines(buf, row, row, false, { line })
 	end)
