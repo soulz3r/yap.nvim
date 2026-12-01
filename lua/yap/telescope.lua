@@ -285,7 +285,7 @@ function M.setup(opts)
 	end
 
 	local function open_yap_actions()
-		open_action_picker("YAP Actions", require("yap.actions").palette_items())
+		open_action_picker("YAP Actions", require("yap.actions").palette_items({ open_projects = open_project_picker }))
 	end
 
 	local function with_project(prompt_bufnr, callback)
