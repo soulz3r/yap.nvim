@@ -198,10 +198,13 @@ end
 local function test_files(name, engine)
 	local symbol = name:gsub("[^%w_]", "_")
 	local files = { ["tests/test_main.c"] = join({
-		'#include "' .. name .. '.h"', "", "#include <assert.h>", "#include <stdio.h>", "",
-		"int main(void)", "{",
-		"\tassert(" .. symbol .. (engine and "_engine_init" or "_run") .. "() == 0);",
+		'#include "' .. name .. '.h"', "", "#include <stdio.h>", "",
+		"int generated_extra_test(void);", "", "int main(void)", "{",
+		"\tif (" .. symbol .. (engine and "_engine_init" or "_run") .. "() != 0 || generated_extra_test() != 1) {",
+		'\t\tfputs("A test failed.\\n", stderr);', "\t\treturn 1;", "\t}",
 		'\tputs("All tests passed.");', "\treturn 0;", "}",
+	}), ["tests/nested/extra_test.c"] = join({
+		"int generated_extra_test(void)", "{", "\treturn 1;", "}",
 	}) }
 	if engine then
 		files["tests/CMakeLists.txt"] = join({
