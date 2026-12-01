@@ -111,7 +111,10 @@ function M.setup(opts)
   local original=exists and (table.concat(vim.fn.readfile(target),"\n").."\n")
     or ('#include "'..include_name..'"\n\n')
   if original:find(name.."%s*%(") then return vim.notify("Definition may already exist",vim.log.levels.WARN) end
-  local addition=table.concat({decl,"{","\t","}",""},"\n")
+  if not original:find("#include%s*[<\"]stdlib%.h[>\"]") then
+    original = '#include <stdlib.h>\n' .. original
+  end
+  local addition=table.concat({decl,"{","\t/* TODO: Implement this function. */","\tabort();","}",""},"\n")
   local content=original..(original:sub(-1)=="\n" and "" or "\n")..addition
   local plan=require("yap.change_plan").new(root,"Extract C definition · "..name,{
     {path=relative,content=content,operation=exists and "replace" or "create",
