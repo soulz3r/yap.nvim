@@ -105,13 +105,12 @@ local function add_missing_samples(root, changes, samples, reason)
   for path in pairs(samples) do
     if read(vim.fs.joinpath(root, path)) then existing = true else missing = true end
   end
-  if existing and missing then
-    return false, "Refusing to overwrite or partially replace a sample suite when only some of its files exist."
-  end
-  if not existing then
+  -- Repeated setup is a no-op when the whole sample suite already exists.
+  -- For a partial collision, include the full create plan so change_plan's
+  -- normal validation rejects it atomically without overwriting anything.
+  if not existing or missing then
     for path, content in pairs(samples) do add_change(changes, path, content, reason) end
   end
-  return true
 end
 
 local function append_change(changes, path, old, addition, reason)
@@ -279,28 +278,23 @@ function M.plan(root, system)
 
   if system == "bats" then
     if vim.fn.exepath("bats") == "" then return nil, "Bats is not installed. Install bats-core before enabling this option." end
-    local samples_ok, samples_err = add_missing_samples(root, changes, bats_sample_files(), "Add a runnable Bats example.")
-    if not samples_ok then return nil, samples_err end
+    add_missing_samples(root, changes, bats_sample_files(), "Add a runnable Bats example.")
   elseif system == "bash" then
     if not is_bash then return nil, "The Bash test harness is intended for projects containing Bash scripts." end
-    local samples_ok, samples_err = add_missing_samples(root, changes, bash_sample_files(), "Add a dependency-free Bash test and runner.")
-    if not samples_ok then return nil, samples_err end
+    add_missing_samples(root, changes, bash_sample_files(), "Add a dependency-free Bash test and runner.")
   elseif system == "meson-bash" then
     if not is_bash or not info.has_meson then return nil, "Meson integration requires an existing meson.build file and Bash sources." end
-    local samples_ok, samples_err = add_missing_samples(root, changes, bash_sample_files(), "Add a Bash test for Meson to execute.")
-    if not samples_ok then return nil, samples_err end
+    add_missing_samples(root, changes, bash_sample_files(), "Add a Bash test for Meson to execute.")
     local ok, err = add_bash_meson(info, changes)
     if not ok then return nil, err end
   elseif system == "make-bash" then
     if not is_bash or not info.has_makefile then return nil, "Make integration requires an existing Makefile and Bash sources." end
-    local samples_ok, samples_err = add_missing_samples(root, changes, bash_sample_files(), "Add a Bash test for Make to execute.")
-    if not samples_ok then return nil, samples_err end
+    add_missing_samples(root, changes, bash_sample_files(), "Add a Bash test for Make to execute.")
     local ok, err = add_bash_make(info, changes)
     if not ok then return nil, err end
   elseif system == "ctest-bash" then
     if not is_bash then return nil, "CTest migration is offered for Bash projects." end
-    local samples_ok, samples_err = add_missing_samples(root, changes, bash_sample_files(), "Add a Bash test that CTest will execute.")
-    if not samples_ok then return nil, samples_err end
+    add_missing_samples(root, changes, bash_sample_files(), "Add a Bash test that CTest will execute.")
     local ok, err = add_ctest_migration(info, changes)
     if not ok then return nil, err end
   else
@@ -308,8 +302,7 @@ function M.plan(root, system)
       return nil, is_cpp and "The generated C test runner does not support C++-only projects yet."
         or "The C test runner requires C source files. Choose Bats or the Bash test runner for shell projects."
     end
-    local samples_ok, samples_err = add_missing_samples(root, changes, c_sample_files(), "Add a runnable C example test suite.")
-    if not samples_ok then return nil, samples_err end
+    add_missing_samples(root, changes, c_sample_files(), "Add a runnable C example test suite.")
     if system == "make" or system == "script" then
       if not read(vim.fs.joinpath(root, "tests/run.sh")) then
         add_change(changes, "tests/run.sh", c_runner_file(), "Add the standalone C test runner.")
