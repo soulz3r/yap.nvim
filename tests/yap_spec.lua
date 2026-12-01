@@ -1221,6 +1221,17 @@ describe("YAP project root detection", function()
     assert.are.equal(vim.fs.normalize(root), vim.fs.normalize(require("yap.projects").get_root(nested)))
     vim.fn.delete(root, "rf")
   end)
+  it("ignores a bare .yap directory when resolving a Git project", function()
+    local root = vim.fn.tempname()
+    vim.fn.mkdir(root .. "/.git", "p")
+    vim.fn.mkdir(root .. "/.yap", "p")
+    local file = root .. "/.yap/settings.json"
+    assert.are.equal(0, vim.fn.writefile({ "{}" }, file))
+    local resolved = require("yap.projects").get_root(file)
+    assert.are.equal(vim.fs.normalize(root), vim.fs.normalize(resolved))
+    vim.fn.delete(root, "rf")
+  end)
+
   it("prefers a manually registered folder inside a larger Git project", function()
     local outer = vim.fn.tempname()
     local root = outer .. "/workspace"
