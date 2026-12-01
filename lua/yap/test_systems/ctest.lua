@@ -23,8 +23,8 @@ end
 
 function M.detect(root, config)
   local cmake_lists = vim.fs.find("CMakeLists.txt", { path = root, type = "file" })
-  local testing_enabled, test_registered, non_yap_test_registered, yap_managed, yap_example_managed =
-    false, false, false, false, false
+  local testing_enabled, test_registered, non_yap_test_registered, yap_managed, yap_example_managed, yap_bash_managed =
+    false, false, false, false, false, false
   local function has_non_yap_registration(content)
     local lines, index = vim.split(content, "\n", { plain = true }), 1
     while index <= #lines do
@@ -40,7 +40,8 @@ function M.detect(root, config)
           index = index + 1
         end
       else
-        if lines[index]:match("^%s*add_test%s*%(") then return true end
+        if lines[index]:match("^%s*add_test%s*%(")
+          and not lines[index]:find("yap_bash_example", 1, true) then return true end
         index = index + 1
       end
     end
@@ -51,6 +52,7 @@ function M.detect(root, config)
     if not relative:match("^build/") and not relative:match("^%.git/") then
       local content = table.concat(vim.fn.readfile(path), "\n"):lower()
       if content:find("yap_example_test_sources", 1, true) then yap_example_managed = true end
+      if content:find("yap_bash_example", 1, true) then yap_bash_managed = true end
       if content:find("project_test_sources", 1, true)
         or (relative == "tests/CMakeLists.txt" and content:find("test_sources", 1, true)) then
         yap_managed = true
@@ -68,25 +70,32 @@ function M.detect(root, config)
   end
   if not (testing_enabled and test_registered) then return false end
 
-  if yap_example_managed then
-    -- Legacy YAP sample registrations only compile tests/yap_example/*.c.
-    -- Other test directories must not make those now-empty targets look live.
-    local sample_sources = vim.fs.find(function(name) return name:match("%.c$") ~= nil end, {
-      path = vim.fs.joinpath(root, "tests", "yap_example"), type = "file",
-    })
-    return #sample_sources > 0 or non_yap_test_registered
-  elseif yap_managed then
-    -- Generated project templates glob source files recursively beneath tests/.
-    for _, directory in ipairs({ "tests", "test" }) do
-      local path = vim.fs.joinpath(root, directory)
-      if vim.fn.isdirectory(path) == 1 then
-        local sources = vim.fs.find(function(name)
-          return name:match("%.[ch]$") or name:match("%.sh$") or name:match("%.py$") or name:match("%.bats$")
-        end, { path = path, type = "file" })
-        if #sources > 0 then return true end
+  if yap_example_managed or yap_managed or yap_bash_managed then
+    local live_yap_suite = false
+    if yap_example_managed then
+      -- Legacy YAP sample registrations compile only tests/yap_example/*.c.
+      local sources = vim.fs.find(function(name) return name:match("%.c$") ~= nil end, {
+        path = vim.fs.joinpath(root, "tests", "yap_example"), type = "file",
+      })
+      live_yap_suite = live_yap_suite or #sources > 0
+    end
+    if yap_managed then
+      -- Generated CMake templates glob only C sources below tests/.
+      for _, directory in ipairs({ "tests", "test" }) do
+        local path = vim.fs.joinpath(root, directory)
+        if vim.fn.isdirectory(path) == 1 then
+          local sources = vim.fs.find(function(name) return name:match("%.c$") ~= nil end, {
+            path = path, type = "file",
+          })
+          if #sources > 0 then live_yap_suite = true; break end
+        end
       end
     end
-    return non_yap_test_registered
+    if yap_bash_managed then
+      live_yap_suite = live_yap_suite
+        or vim.fn.filereadable(vim.fs.joinpath(root, "tests", "bash", "example.test.sh")) == 1
+    end
+    return live_yap_suite or non_yap_test_registered
   end
 
   -- Preserve detection for user-authored CTest projects whose tests may live
