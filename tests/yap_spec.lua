@@ -1753,6 +1753,18 @@ describe("YAP C test-system choices", function()
     assert.is_false(vim.tbl_contains(labels, "Enable tests"))
     vim.fn.delete(root, "rf")
   end)
+
+  it("does not guess that a header-only project is C", function()
+    local root = vim.fn.tempname()
+    vim.fn.mkdir(root .. "/include", "p")
+    assert.are.equal(0, vim.fn.writefile({ "#pragma once", "struct Widget;" }, root .. "/include/widget.h"))
+    local info = require("yap.project_inspection").inspect(root)
+    assert.is_false(info.has_c_sources)
+    assert.is_true(vim.tbl_contains(info.languages, "C/C++ headers"))
+    assert.is_false(vim.tbl_contains(info.languages, "C"))
+    assert.are.same({}, require("yap.test_systems.enable").choices(info.build_system, info))
+    vim.fn.delete(root, "rf")
+  end)
 end)
 
 
