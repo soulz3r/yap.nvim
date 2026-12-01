@@ -35,10 +35,12 @@ end
 
 function M.discover(root)
   local directory = build_directory(root)
-  if vim.fn.isdirectory(directory) ~= 1 then return {}, "Configure the CMake project before discovering CTest tests" end
   local ctest = vim.fn.exepath("ctest")
   if ctest == "" then return {}, "ctest is not installed or available in PATH" end
-
+  if vim.fn.isdirectory(directory) ~= 1
+    or vim.fn.filereadable(directory .. "/CTestTestfile.cmake") ~= 1 then
+    return { "All tests" }
+  end
   local result = vim.system({ ctest, "--test-dir", directory, "--show-only=json-v1" }, {
     cwd = root, text = true,
   }):wait()
@@ -60,9 +62,15 @@ end
 function M.run(root, selected)
   local ctest = vim.fn.exepath("ctest")
   if ctest == "" then return vim.notify("ctest is not installed or available in PATH", vim.log.levels.ERROR) end
-  local args = { "--test-dir", build_directory(root), "--output-on-failure" }
-  if selected and selected ~= "" then vim.list_extend(args, { "-R", selected }) end
-  return projects.run_task({ command = ctest, args = args, label = "CTest" }, root)
+
+  projects.build(root, nil, function(ok)
+    if not ok then return end
+    local args = { "--test-dir", build_directory(root), "--output-on-failure" }
+    if selected and selected ~= "" and selected ~= "All tests" then
+      vim.list_extend(args, { "-R", selected })
+    end
+    projects.run_task({ command = ctest, args = args, label = "CTest" }, root)
+  end)
 end
 
 return M
