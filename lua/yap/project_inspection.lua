@@ -65,7 +65,14 @@ local function languages(root)
     end
   end
   if has_c_headers then
-    if has_c_sources or not has_cpp_sources then result.C = true else result["C++"] = true end
+    if has_c_sources then
+      result.C = true
+    elseif has_cpp_sources then
+      result["C++"] = true
+    else
+      -- A header-only tree does not reveal whether .h files are C or C++.
+      result["C/C++ headers"] = true
+    end
   end
   local list = {}
   for name in pairs(result) do list[#list + 1] = name end
