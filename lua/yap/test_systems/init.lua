@@ -134,3 +134,5 @@ function M.open(root)
     if choice then show_tests(root, choice.name) end
   end)
 end
+
+return M
