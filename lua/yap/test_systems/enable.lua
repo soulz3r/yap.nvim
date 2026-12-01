@@ -273,7 +273,7 @@ function M.plan(root, system)
   local info = inspection.inspect(root)
   local changes = {}
   local is_bash = inspection.has_language(info, "Bash")
-  local is_c = inspection.has_language(info, "C")
+  local is_c = info.has_c_sources == true
   local is_cpp = inspection.has_language(info, "C++")
 
   if system == "bats" then
@@ -353,7 +353,7 @@ end
 function M.choices(build_system, info)
   local choices = {}
   local has_bash = info and inspection.has_language(info, "Bash")
-  local has_c = info and inspection.has_language(info, "C")
+  local has_c = info and info.has_c_sources == true
 
   if has_bash then
     add_choice(choices, info, "bats", "Bats",
