@@ -827,7 +827,8 @@ describe("YAP asynchronous test discovery", function()
     vim.system, vim.fn.exepath = old_system, old_exepath
     assert.is_nil(discovered.err)
     assert.are.same({ "unit" }, discovered.items)
-    assert.are.same({ "meson", "introspect", "--tests", root .. "/build" }, command)
+    assert.are.same({ "meson", "introspect", "--tests", vim.fs.normalize(root .. "/build") },
+      { command[1], command[2], command[3], vim.fs.normalize(command[4]) })
     vim.fn.delete(root, "rf")
   end)
 end)
