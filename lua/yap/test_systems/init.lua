@@ -67,17 +67,15 @@ end
 local function test_choices(items)
   local choices = { { label = "Run all tests", run_all = true } }
   for _, item in ipairs(items) do
-    if item ~= "All tests" and item ~= "All C tests" then
-      choices[#choices + 1] = { label = item, value = item }
-    end
+    choices[#choices + 1] = { label = item, value = item }
   end
   return choices
 end
 
 local function choose_tests(root, name)
   local items, err = systems[name].discover(root)
-  if #items == 0 then
-    return vim.notify(err or ("No " .. M.label(name) .. " tests were discovered"), vim.log.levels.INFO, { title = "YAP Tests" })
+  if #items == 0 and err then
+    return vim.notify(err, vim.log.levels.INFO, { title = "YAP Tests" })
   end
   vim.ui.select(test_choices(items), {
     prompt = M.label(name) .. " tests",
