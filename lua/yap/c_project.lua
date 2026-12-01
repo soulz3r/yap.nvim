@@ -153,6 +153,9 @@ local function add_build_files(files, name, build_system, engine)
 				"clean:", "	rm -rf build bin",
 			})
 		end
+		if test_system == "script" then
+			vim.list_extend(makefile, { "", ".PHONY: test", "test:", "\tbash tests/run.sh" })
+		end
 		files["Makefile"] = join(makefile)
 	elseif build_system == "cmake" then
 		local root = {
@@ -218,11 +221,45 @@ local function test_files(name, engine)
 	return files
 end
 
+
+local function test_runner_file(engine)
+	local source_dir = engine and "engine/src" or "src"
+	local include_dir = engine and "engine/include" or "include"
+	local script = [=[
+#!/usr/bin/env bash
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
+CC="${CC:-clang}"
+CFLAGS="${CFLAGS:--std=c23 -g -O0 -Wall -Wextra -Wpedantic}"
+read -r -a CFLAGS_ARRAY <<< "$CFLAGS"
+mkdir -p build/tests
+SOURCES=()
+while IFS= read -r -d "" source; do SOURCES+=("$source"); done < <(find @SOURCE_DIR@ -type f -name "*.c" ! -name "main.c" -print0)
+TEST_SOURCES=()
+while IFS= read -r -d "" source; do TEST_SOURCES+=("$source"); done < <(find tests -type f -name "*.c" -print0)
+if [[ ${#TEST_SOURCES[@]} -eq 0 ]]; then
+  echo "No test source files found under tests/." >&2
+  exit 1
+fi
+echo "==> Building test suite"
+"$CC" "${CFLAGS_ARRAY[@]}" -I"@INCLUDE_DIR@" "${TEST_SOURCES[@]}" "${SOURCES[@]}" -o build/tests/test_suite
+echo "==> Running test suite"
+./build/tests/test_suite
+]=]
+	return script:gsub("@SOURCE_DIR@", source_dir):gsub("@INCLUDE_DIR@", include_dir)
+end
+
 local function make_files(name, build_system, project_type, test_system)
 	local engine = project_type == "engine_testbed"
 	local files = common_files()
 	files = vim.tbl_extend("force", files, engine and engine_testbed_files(name) or app_files(name))
 	add_build_files(files, name, build_system, engine)
+	if test_system == "script" then
+		files = vim.tbl_extend("force", files, test_files(name, engine))
+		files["tests/run.sh"] = test_runner_file(engine)
+	end
+
 	if test_system == "ctest" then
 		files = vim.tbl_extend("force", files, test_files(name, engine))
 		if engine then
@@ -261,8 +298,20 @@ local function make_files(name, build_system, project_type, test_system)
 	if test_system == "ctest" then
 		vim.list_extend(readme, {
 			"## Tests", "",
-			"CTest is enabled for this project. Build first, then run:", "",
+			"Tests live under tests/. The generated test_main.c is the test entry point and nested test source files are compiled recursively. Add test functions to the suite and call them from test_main.c.",
+			"",
+			"    cmake -S . -B build",
+			"    cmake --build build",
 			"    ctest --test-dir build --output-on-failure", "",
+		})
+	elseif test_system == "script" then
+		vim.list_extend(readme, {
+			"## Tests", "",
+			"Tests live under tests/. test_main.c is the test entry point. Add test functions in any C file under tests/ and call them from test_main.c. The runner discovers and compiles nested test source files recursively.",
+			"",
+			(build_system == "make" and "    make test" or "    bash tests/run.sh"), "",
+			"The test executable is built in build/tests/test_suite. The runner excludes the application's main.c and links the project implementation.",
+			"",
 		})
 	end
 	vim.list_extend(readme, {
@@ -290,12 +339,12 @@ function M.render(name, build_system, project_type, test_system)
 	end
 	if not vim.tbl_contains({ "shell", "cmake", "make" }, build_system)
 		or not vim.tbl_contains({ "application", "engine_testbed" }, project_type)
-		or not vim.tbl_contains({ "none", "ctest" }, test_system or "none")
-		or ((test_system or "none") == "ctest" and build_system ~= "cmake")
+		or not vim.tbl_contains({ "none", "ctest", "script" }, test_system or (build_system == "cmake" and "ctest" or "script"))
+		or ((test_system or (build_system == "cmake" and "ctest" or "script")) == "ctest" and build_system ~= "cmake")
 	then
 		return nil, "Invalid project template selection"
 	end
-	return make_files(name, build_system, project_type, test_system or "none")
+	return make_files(name, build_system, project_type, test_system or (build_system == "cmake" and "ctest" or "script"))
 end
 
 function M.create(name, build_system, project_type, parent_dir, test_system)
@@ -305,10 +354,10 @@ function M.create(name, build_system, project_type, parent_dir, test_system)
 	end
 	build_system = build_system or "cmake"
 	project_type = project_type or "application"
-	test_system = test_system or "none"
+	test_system = test_system or (build_system == "cmake" and "ctest" or "script")
 	if not vim.tbl_contains({ "shell", "cmake", "make" }, build_system)
 		or not vim.tbl_contains({ "application", "engine_testbed" }, project_type)
-		or not vim.tbl_contains({ "none", "ctest" }, test_system)
+		or not vim.tbl_contains({ "none", "ctest", "script" }, test_system)
 		or (test_system == "ctest" and build_system ~= "cmake")
 	then
 		vim.notify("Invalid project template selection.", vim.log.levels.ERROR)
@@ -427,7 +476,10 @@ function M.prompt()
 					{ label = "CTest", value = "ctest" },
 				}, choose_tests)
 			else
-				choose_tests({ label = "No tests", value = "none" })
+				select_option("Choose a testing setup:", {
+					{ label = "Built-in C test runner (recommended)", value = "script" },
+					{ label = "No tests", value = "none" },
+				}, choose_tests)
 			end
 		end)
 	end)
