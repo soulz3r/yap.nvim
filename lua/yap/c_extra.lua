@@ -40,7 +40,7 @@ local function contains(n,wanted)
  return false
 end
 local function has_function_definition(content, name)
-  local pattern = "[%w_%s%*]+" .. name .. "%s*%([^;{}]*%)%s*{"
+  local pattern = "[%a_][%w_%s%*]*%s+" .. name .. "%s*%([^;{}]*%)%s*{"
   return content:find(pattern) ~= nil
 end
 
