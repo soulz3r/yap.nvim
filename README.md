@@ -103,7 +103,7 @@ Generated CMake and Make projects use source discovery rules so new files create
 
 ## CMake workflow
 
-YAP includes project-aware CMake commands for C and C++ projects, including Noct-style projects that build an executable and register tests with CTest. Commands: `:YapCMakeConfigure`, `:YapCMakeBuild`, `:YapCMakeRun`, `:YapCMakeClean`, and `:YapCMakeTest`. `:YapCMakeTargets` lists build targets. Configure exports `compile_commands.json`; Ninja is preferred when installed. Projects using `find_package(fmt REQUIRED)` must have fmt installed through the system package manager.
+YAP includes project-aware CMake commands for C and C++ projects, including Noct-style projects that build an executable and register tests with CTest. Commands: `:YapCMakeConfigure`, `:YapCMakeBuild`, `:YapCMakeRun`, `:YapCMakeClean`, and `:YapCMakeTest`. `:YapCMakeTest` explicitly runs CTest, while `:YapCMakeTargets` lists targets after the build directory has been configured. Configure exports `compile_commands.json`; Ninja is preferred when installed. Projects using `find_package(fmt REQUIRED)` must have fmt installed through the system package manager.
 
 ## Colors
 
