@@ -837,11 +837,13 @@ end
 local function find_bin_executables(root)
 	local found, seen = {}, {}
 	for _, directory in ipairs(binary_directories(root)) do
-		if vim.fn.isdirectory(directory) == 1 then
-			for _, file in ipairs(vim.fn.glob(directory .. "/*", false, true)) do
-				if vim.fn.isdirectory(file) == 0 then
+		local ok, iterator, state, control = pcall(vim.fs.dir, directory)
+		if ok and iterator then
+			for name, kind in iterator, state, control do
+				if kind == "file" then
+					local file = vim.fs.joinpath(directory, name)
 					local valid = paths.is_windows
-						and file:lower():match("%.exe$") ~= nil
+						and name:lower():match("%.exe$") ~= nil
 						or (not paths.is_windows and vim.fn.executable(file) == 1)
 					if valid and not seen[file] then
 						found[#found + 1] = file
