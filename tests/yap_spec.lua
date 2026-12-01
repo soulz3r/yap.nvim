@@ -813,6 +813,27 @@ describe("YAP project task availability", function()
     vim.fn.delete(root, "rf")
   end)
 
+
+  it("hides and blocks the test task when the Tests feature is disabled", function()
+    vim.fn.mkdir(root .. "/tests", "p")
+    assert.are.equal(0, vim.fn.writefile({ '@test "sample" { true; }' }, root .. "/tests/sample.bats"))
+    local tasks, tests = require("yap.tasks"), require("yap.tests")
+    local old_command, old_notify, old_open = vim.api.nvim_create_user_command, vim.notify, tests.open
+    vim.api.nvim_create_user_command = function() end
+    vim.notify = function() end
+    local opened = false
+    tests.open = function() opened = true end
+    tasks.setup({ tests_enabled = false })
+    local names = vim.tbl_map(function(item) return item.name end, tasks.list(root))
+    assert.is_false(vim.tbl_contains(names, "test"))
+    tasks.run("test", root)
+    assert.is_false(opened)
+    tasks.setup({ tests_enabled = true })
+    tests.open = old_open
+    vim.notify = old_notify
+    vim.api.nvim_create_user_command = old_command
+  end)
+
   it("keeps custom tasks available in a folder without a build system", function()
     vim.fn.mkdir(root .. "/.yap", "p")
     assert.are.equal(0, vim.fn.writefile({
@@ -867,6 +888,12 @@ describe("YAP asynchronous test discovery", function()
   it("refreshes CTest test names without blocking the picker", function()
     local root = vim.fn.tempname()
     vim.fn.mkdir(root, "p")
+    assert.are.equal(0, vim.fn.writefile({
+      "file(GLOB_RECURSE YAP_EXAMPLE_TEST_SOURCES tests/yap_example/*.c)",
+      "add_test(NAME yap_example_tests COMMAND yap_example_tests)",
+      "add_test(NAME yap_example_tests_2 COMMAND yap_example_tests_2)",
+      "add_test(NAME yap_example_tests_3 COMMAND yap_example_tests_3)",
+    }, root .. "/CMakeLists.txt"))
     local ctest = require("yap.test_systems.ctest")
     local old_system, old_exepath = vim.system, vim.fn.exepath
     local commands, discovered = {}, nil
@@ -1040,6 +1067,53 @@ describe("YAP CMake feature switches", function()
   end)
 end)
 
+
+
+describe("YAP secondary build-system actions", function()
+  it("exposes explicit CMake actions when a shell build is preferred", function()
+    local root = vim.fn.tempname()
+    vim.fn.mkdir(root .. "/.yap", "p")
+    vim.fn.mkdir(root .. "/build", "p")
+    assert.are.equal(0, vim.fn.writefile({ "cmake_minimum_required(VERSION 3.21)", "project(sample C)" }, root .. "/CMakeLists.txt"))
+    assert.are.equal(0, vim.fn.writefile({ "#!/usr/bin/env bash", "exit 0" }, root .. "/build.sh"))
+    assert.are.equal(0, vim.fn.writefile({ "CMAKE_BUILD_TYPE:STRING=Debug" }, root .. "/build/CMakeCache.txt"))
+    assert.are.equal(0, vim.fn.writefile({ '{"version":1,"build_system":"shell"}' }, root .. "/.yap/project.json"))
+    local labels = vim.tbl_map(function(item) return item.label end, require("yap.actions").project_items(root))
+    assert.is_true(vim.tbl_contains(labels, "Build and run"))
+    assert.is_true(vim.tbl_contains(labels, "CMake · Build"))
+    assert.is_true(vim.tbl_contains(labels, "CMake · Run"))
+    assert.is_true(vim.tbl_contains(labels, "CMake · Clean"))
+    vim.fn.delete(root, "rf")
+  end)
+end)
+
+describe("YAP explicit CMake operation routing", function()
+  it("routes CMake build and run commands to CMake-specific project operations", function()
+    local projects = require("yap.projects")
+    local cmake = require("yap.cmake")
+    local old_build, old_run = projects.build_cmake, projects.run_cmake
+    local calls = {}
+    projects.build_cmake = function() calls[#calls + 1] = "build-cmake" end
+    projects.run_cmake = function() calls[#calls + 1] = "run-cmake" end
+    cmake.build()
+    cmake.run()
+    projects.build_cmake, projects.run_cmake = old_build, old_run
+    assert.are.same({ "build-cmake", "run-cmake" }, calls)
+  end)
+
+  it("checks clean availability against CMake even when shell is the preferred project system", function()
+    local root = vim.fn.tempname()
+    vim.fn.mkdir(root .. "/build", "p")
+    vim.fn.mkdir(root .. "/.yap", "p")
+    assert.are.equal(0, vim.fn.writefile({ "CMAKE_BUILD_TYPE:STRING=Debug" }, root .. "/build/CMakeCache.txt"))
+    assert.are.equal(0, vim.fn.writefile({ "cmake_minimum_required(VERSION 3.21)", "project(sample C)" }, root .. "/CMakeLists.txt"))
+    assert.are.equal(0, vim.fn.writefile({ '{"version":1,"build_system":"shell"}' }, root .. "/.yap/project.json"))
+    local tasks = require("yap.tasks")
+    assert.is_false(tasks.can_clean(root))
+    assert.is_true(tasks.can_clean(root, "cmake"))
+    vim.fn.delete(root, "rf")
+  end)
+end)
 
 describe("YAP explicit CMake test command", function()
   it("runs CTest directly instead of the project's preferred test system", function()
@@ -1835,6 +1909,40 @@ describe("YAP CTest lifecycle", function()
   end)
 end)
 
+
+describe("YAP CTest discovery names", function()
+  local root
+  before_each(function()
+    root = vim.fn.tempname()
+    vim.fn.mkdir(root, "p")
+  end)
+  after_each(function() vim.fn.delete(root, "rf") end)
+
+  it("preserves similarly named user tests when there are no legacy YAP duplicates", function()
+    local json = vim.json.encode({ tests = {
+      { name = "yap_example_tests" }, { name = "yap_example_tests_2" }, { name = "other_tests" },
+    } })
+    local names = require("yap.test_systems.ctest")._parse_discovered_names(json, root)
+    assert.are.same({ "other_tests", "yap_example_tests", "yap_example_tests_2" }, names)
+  end)
+
+  it("collapses only confirmed duplicate registrations from older YAP-generated CMake files", function()
+    assert.are.equal(0, vim.fn.writefile({
+      "include(CTest)",
+      "file(GLOB_RECURSE YAP_EXAMPLE_TEST_SOURCES tests/yap_example/*.c)",
+      "add_test(NAME yap_example_tests COMMAND yap_example_tests)",
+      "add_test(NAME yap_example_tests_2 COMMAND yap_example_tests_2)",
+      "add_test(NAME yap_example_tests_3 COMMAND yap_example_tests_3)",
+    }, root .. "/CMakeLists.txt"))
+    local json = vim.json.encode({ tests = {
+      { name = "yap_example_tests" }, { name = "yap_example_tests_2" },
+      { name = "yap_example_tests_3" }, { name = "other_tests" },
+    } })
+    local names = require("yap.test_systems.ctest")._parse_discovered_names(json, root)
+    assert.are.same({ "other_tests", "yap_example_tests" }, names)
+  end)
+end)
+
 describe("YAP change-plan path containment", function()
   it("refuses to write through a symlink that escapes the project root", function()
     if vim.fn.has("win32") == 1 then return end
@@ -1857,5 +1965,26 @@ describe("YAP change-plan path containment", function()
     assert.is_truthy(message:find("symlink outside the project", 1, true))
     vim.fn.delete(root, "rf")
     vim.fn.delete(outside, "rf")
+  end)
+
+  it("rejects dangling symlinks before creating their missing external targets", function()
+    if vim.fn.has("win32") == 1 then return end
+    local root = vim.fn.tempname()
+    local outside = root .. "-missing"
+    vim.fn.mkdir(root, "p")
+    local linked, err = vim.uv.fs_symlink(outside, root .. "/escape")
+    if not linked then
+      vim.fn.delete(root, "rf")
+      pending("could not create a dangling symlink for the containment test: " .. tostring(err))
+      return
+    end
+    local plan = require("yap.change_plan").new(root, "unsafe dangling link", {
+      { path = "escape/new.c", operation = "create", content = "int main(void) { return 0; }\\n" },
+    })
+    local ok, message = require("yap.change_plan").validate(plan)
+    assert.is_false(ok)
+    assert.is_truthy(message:find("symlink outside the project", 1, true))
+    assert.is_nil(vim.uv.fs_stat(outside))
+    vim.fn.delete(root, "rf")
   end)
 end)
