@@ -1023,6 +1023,109 @@ describe("YAP additional test suites", function()
   end)
 end)
 
+
+describe("YAP CTest lifecycle", function()
+  local root
+  before_each(function()
+    root = vim.fn.tempname()
+    vim.fn.mkdir(root .. "/src", "p")
+    vim.fn.mkdir(root .. "/tests", "p")
+  end)
+  after_each(function() vim.fn.delete(root, "rf") end)
+
+  it("keeps generated CMake projects configurable after their test directory is removed", function()
+    local files = require("yap.c_project").render("sample", "cmake", "application", "ctest")
+    for path, content in pairs(files) do
+      local absolute = vim.fs.joinpath(root, path)
+      vim.fn.mkdir(vim.fs.dirname(absolute), "p")
+      assert.are.equal(0, vim.fn.writefile(vim.split(content, "\n", { trimempty = true }), absolute))
+    end
+    vim.fn.delete(root .. "/tests", "rf")
+    if vim.fn.exepath("cmake") ~= "" then
+      local result = vim.system({ vim.fn.exepath("cmake"), "-S", root, "-B", root .. "/build" }, {
+        cwd = root, text = true,
+      }):wait()
+      assert.are.equal(0, result.code, (result.stdout or "") .. (result.stderr or ""))
+    end
+  end)
+
+
+  it("keeps generated engine projects configurable after their test directory is removed", function()
+    local project = vim.fs.joinpath(root, "engine-project")
+    local files = require("yap.c_project").render("sample_engine", "cmake", "engine_testbed", "ctest")
+    for path, content in pairs(files) do
+      local absolute = vim.fs.joinpath(project, path)
+      vim.fn.mkdir(vim.fs.dirname(absolute), "p")
+      assert.are.equal(0, vim.fn.writefile(vim.split(content, "\n", { trimempty = true }), absolute))
+    end
+    vim.fn.delete(project .. "/tests", "rf")
+    if vim.fn.exepath("cmake") ~= "" then
+      local result = vim.system({ vim.fn.exepath("cmake"), "-S", project, "-B", project .. "/build" }, {
+        cwd = project, text = true,
+      }):wait()
+      assert.are.equal(0, result.code, (result.stdout or "") .. (result.stderr or ""))
+    end
+  end)
+
+  it("ignores a stale CTest manifest after test source files are removed", function()
+    assert.are.equal(0, vim.fn.writefile({
+      "cmake_minimum_required(VERSION 3.21)", "project(sample C)", "include(CTest)",
+      'file(GLOB_RECURSE YAP_EXAMPLE_TEST_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/tests/yap_example/*.c")',
+      "if(YAP_EXAMPLE_TEST_SOURCES)", "  add_test(NAME sample_tests COMMAND sample_tests)", "endif()",
+    }, root .. "/CMakeLists.txt"))
+    assert.are.equal(0, vim.fn.writefile({ "int main(void) { return 0; }" }, root .. "/src/main.c"))
+    vim.fn.mkdir(root .. "/tests/other", "p")
+    assert.are.equal(0, vim.fn.writefile({ "int another_test(void) { return 0; }" }, root .. "/tests/other/other_test.c"))
+    vim.fn.mkdir(root .. "/build", "p")
+    assert.are.equal(0, vim.fn.writefile({ "add_test(sample_tests sample_tests)" }, root .. "/build/CTestTestfile.cmake"))
+    assert.is_false(require("yap.test_systems.ctest").detect(root, {}))
+  end)
+
+  it("does not append another YAP CTest target when enabling the suite repeatedly", function()
+    assert.are.equal(0, vim.fn.writefile({ "int main(void) { return 0; }" }, root .. "/src/main.c"))
+    assert.are.equal(0, vim.fn.writefile({
+      "cmake_minimum_required(VERSION 3.21)", "project(sample C)", "include(CTest)",
+    }, root .. "/CMakeLists.txt"))
+    local first = assert(require("yap.test_systems.enable").plan(root, "cmake"))
+    assert.is_true(require("yap.change_plan").apply(first))
+    local second = assert(require("yap.test_systems.enable").plan(root, "cmake"))
+    local cmake_change
+    for _, change in ipairs(second.changes) do
+      if change.path == "CMakeLists.txt" then cmake_change = change.content end
+    end
+    assert.is_nil(cmake_change)
+  end)
+
+  it("repairs duplicate legacy YAP CTest registrations before adding a fresh suite", function()
+    assert.are.equal(0, vim.fn.writefile({ "int main(void) { return 0; }" }, root .. "/src/main.c"))
+    local lines = {
+      "cmake_minimum_required(VERSION 3.21)", "project(sample C)", "include(CTest)",
+    }
+    for _, suffix in ipairs({ "", "_2", "_3" }) do
+      vim.list_extend(lines, {
+        "if(BUILD_TESTING)",
+        '  file(GLOB_RECURSE YAP_EXAMPLE_TEST_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/tests/yap_example/*.c")',
+        "  add_executable(yap_example_tests" .. suffix .. " ${YAP_EXAMPLE_TEST_SOURCES})",
+        "  add_test(NAME yap_example_tests" .. suffix .. " COMMAND yap_example_tests" .. suffix .. ")",
+        "endif()",
+      })
+    end
+    assert.are.equal(0, vim.fn.writefile(lines, root .. "/CMakeLists.txt"))
+    local plan = assert(require("yap.test_systems.enable").plan(root, "cmake"))
+    assert.is_true(require("yap.change_plan").apply(plan))
+    local cmake = table.concat(vim.fn.readfile(root .. "/CMakeLists.txt"), "\n")
+    assert.is_truthy(cmake:find("add_executable(yap_example_tests ", 1, true))
+    assert.is_nil(cmake:find("yap_example_tests_2", 1, true))
+    assert.is_nil(cmake:find("yap_example_tests_3", 1, true))
+    if vim.fn.exepath("cmake") ~= "" then
+      local result = vim.system({ vim.fn.exepath("cmake"), "-S", root, "-B", root .. "/build" }, {
+        cwd = root, text = true,
+      }):wait()
+      assert.are.equal(0, result.code, (result.stdout or "") .. (result.stderr or ""))
+    end
+  end)
+end)
+
 describe("YAP change-plan path containment", function()
   it("refuses to write through a symlink that escapes the project root", function()
     if vim.fn.has("win32") == 1 then return end

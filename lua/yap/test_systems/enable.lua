@@ -100,6 +100,19 @@ local function add_change(changes, path, content, reason)
   }
 end
 
+local function add_missing_samples(root, changes, samples, reason)
+  local existing, missing = false, false
+  for path in pairs(samples) do
+    if read(vim.fs.joinpath(root, path)) then existing = true else missing = true end
+  end
+  -- Repeated setup is a no-op when the whole sample suite already exists.
+  -- For a partial collision, include the full create plan so change_plan's
+  -- normal validation rejects it atomically without overwriting anything.
+  if not existing or missing then
+    for path, content in pairs(samples) do add_change(changes, path, content, reason) end
+  end
+end
+
 local function append_change(changes, path, old, addition, reason)
   changes[#changes + 1] = {
     path = path,
@@ -126,19 +139,47 @@ local function add_c_native_registration(info, system, changes)
   if system == "cmake" then
     local path = vim.fs.joinpath(info.root, "CMakeLists.txt")
     local old = read(path) or ""
-    local target = unique_name(old, "yap_example_tests")
+    local lines = vim.split(old, "\n", { plain = true })
+    local cleaned, removed, index = {}, false, 1
+    while index <= #lines do
+      -- Remove registrations emitted by older YAP versions. They shared one
+      -- glob variable but created a new executable target on every enable.
+      if lines[index]:match("^%s*if%s*%(%s*BUILD_TESTING%s*%)%s*$")
+        and lines[index + 1] and lines[index + 1]:match("file%s*%(%s*GLOB_RECURSE%s+YAP_EXAMPLE_TEST_SOURCES")
+        and lines[index + 2] and lines[index + 2]:match("add_executable%s*%(")
+        and lines[index + 3] and lines[index + 3]:match("add_test%s*%(")
+        and lines[index + 4] and lines[index + 4]:match("^%s*endif%s*%(%s*%)%s*$") then
+        index, removed = index + 5, true
+      else
+        cleaned[#cleaned + 1] = lines[index]
+        index = index + 1
+      end
+    end
+    local base = table.concat(cleaned, "\n"):gsub("\n+$", "")
+    local target = unique_name(base, "yap_example_tests")
     local registration_lines = {}
-    if not old:lower():match("include%s*%(%s*ctest%s*%)") then
+    if not base:lower():match("include%s*%(%s*ctest%s*%)") then
       registration_lines[#registration_lines + 1] = "include(CTest)"
     end
     vim.list_extend(registration_lines, {
       "if(BUILD_TESTING)",
       '  file(GLOB_RECURSE YAP_EXAMPLE_TEST_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/tests/yap_example/*.c")',
-      "  add_executable(" .. target .. " ${YAP_EXAMPLE_TEST_SOURCES})",
-      "  add_test(NAME " .. target .. " COMMAND " .. target .. ")",
+      "  if(YAP_EXAMPLE_TEST_SOURCES)",
+      "    add_executable(" .. target .. " ${YAP_EXAMPLE_TEST_SOURCES})",
+      "    add_test(NAME " .. target .. " COMMAND " .. target .. ")",
+      "  endif()",
       "endif()",
     })
-    append_change(changes, "CMakeLists.txt", old, join(registration_lines), "Register the sample C suite with CTest.")
+    if removed or not old:find("YAP_EXAMPLE_TEST_SOURCES", 1, true) then
+      changes[#changes + 1] = {
+        path = "CMakeLists.txt",
+        content = (base ~= "" and base .. "\n\n" or "") .. join(registration_lines),
+        operation = "replace",
+        reason = "Register one source-checked sample C suite with CTest.",
+        preview = join(registration_lines),
+        expected_content = old,
+      }
+    end
   elseif system == "meson" then
     local path = vim.fs.joinpath(info.root, "meson.build")
     local old = read(path) or ""
@@ -237,23 +278,23 @@ function M.plan(root, system)
 
   if system == "bats" then
     if vim.fn.exepath("bats") == "" then return nil, "Bats is not installed. Install bats-core before enabling this option." end
-    for path, content in pairs(bats_sample_files()) do add_change(changes, path, content, "Add a runnable Bats example.") end
+    add_missing_samples(root, changes, bats_sample_files(), "Add a runnable Bats example.")
   elseif system == "bash" then
     if not is_bash then return nil, "The Bash test harness is intended for projects containing Bash scripts." end
-    for path, content in pairs(bash_sample_files()) do add_change(changes, path, content, "Add a dependency-free Bash test and runner.") end
+    add_missing_samples(root, changes, bash_sample_files(), "Add a dependency-free Bash test and runner.")
   elseif system == "meson-bash" then
     if not is_bash or not info.has_meson then return nil, "Meson integration requires an existing meson.build file and Bash sources." end
-    for path, content in pairs(bash_sample_files()) do add_change(changes, path, content, "Add a Bash test for Meson to execute.") end
+    add_missing_samples(root, changes, bash_sample_files(), "Add a Bash test for Meson to execute.")
     local ok, err = add_bash_meson(info, changes)
     if not ok then return nil, err end
   elseif system == "make-bash" then
     if not is_bash or not info.has_makefile then return nil, "Make integration requires an existing Makefile and Bash sources." end
-    for path, content in pairs(bash_sample_files()) do add_change(changes, path, content, "Add a Bash test for Make to execute.") end
+    add_missing_samples(root, changes, bash_sample_files(), "Add a Bash test for Make to execute.")
     local ok, err = add_bash_make(info, changes)
     if not ok then return nil, err end
   elseif system == "ctest-bash" then
     if not is_bash then return nil, "CTest migration is offered for Bash projects." end
-    for path, content in pairs(bash_sample_files()) do add_change(changes, path, content, "Add a Bash test that CTest will execute.") end
+    add_missing_samples(root, changes, bash_sample_files(), "Add a Bash test that CTest will execute.")
     local ok, err = add_ctest_migration(info, changes)
     if not ok then return nil, err end
   else
@@ -261,9 +302,11 @@ function M.plan(root, system)
       return nil, is_cpp and "The generated C test runner does not support C++-only projects yet."
         or "The C test runner requires C source files. Choose Bats or the Bash test runner for shell projects."
     end
-    for path, content in pairs(c_sample_files()) do add_change(changes, path, content, "Add a runnable C example test suite.") end
+    add_missing_samples(root, changes, c_sample_files(), "Add a runnable C example test suite.")
     if system == "make" or system == "script" then
-      add_change(changes, "tests/run.sh", c_runner_file(), "Add the standalone Clang-based C test runner.")
+      if not read(vim.fs.joinpath(root, "tests/run.sh")) then
+        add_change(changes, "tests/run.sh", c_runner_file(), "Add the standalone C test runner.")
+      end
     end
     if system == "cmake" or system == "meson" or system == "make" then
       local ok, err = add_c_native_registration(info, system, changes)
