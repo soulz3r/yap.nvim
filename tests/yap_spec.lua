@@ -1758,9 +1758,9 @@ describe("YAP CTest lifecycle", function()
     }):wait()
     assert.are.equal(0, build.code, (build.stdout or "") .. (build.stderr or ""))
 
-    local run = vim.system({ ctest, "--test-dir", root .. "/build", "--output-on-failure" }, {
-      cwd = root, text = true,
-    }):wait()
+    local run_args = { ctest, "--test-dir", root .. "/build", "--output-on-failure" }
+    if vim.fn.has("win32") == 1 then vim.list_extend(run_args, { "-C", "Debug" }) end
+    local run = vim.system(run_args, { cwd = root, text = true }):wait()
     assert.are.equal(0, run.code, (run.stdout or "") .. (run.stderr or ""))
     assert.is_truthy((run.stdout or ""):find("100% tests passed", 1, true))
 
