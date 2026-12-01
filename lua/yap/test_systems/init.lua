@@ -73,18 +73,25 @@ local function test_choices(items)
 end
 
 local function choose_tests(root, name)
-  local items, err = systems[name].discover(root)
-  if #items == 0 and err then
-    return vim.notify(err, vim.log.levels.INFO, { title = "YAP Tests" })
+  local function show_choices(items, err)
+    items = items or {}
+    if #items == 0 and err then
+      return vim.notify(err, vim.log.levels.INFO, { title = "YAP Tests" })
+    end
+    vim.ui.select(test_choices(items), {
+      prompt = M.label(name) .. " tests",
+      format_item = function(item) return item.label end,
+    }, function(choice)
+      if not choice then return end
+      if choice.run_all then return systems[name].run(root) end
+      systems[name].run(root, choice.value)
+    end)
   end
-  vim.ui.select(test_choices(items), {
-    prompt = M.label(name) .. " tests",
-    format_item = function(item) return item.label end,
-  }, function(choice)
-    if not choice then return end
-    if choice.run_all then return systems[name].run(root) end
-    systems[name].run(root, choice.value)
-  end)
+  if systems[name].discover_async then
+    return systems[name].discover_async(root, show_choices)
+  end
+  local items, err = systems[name].discover(root)
+  show_choices(items, err)
 end
 
 function M.open(root)
