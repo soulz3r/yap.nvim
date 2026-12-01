@@ -153,9 +153,6 @@ local function add_build_files(files, name, build_system, engine)
 				"clean:", "	rm -rf build bin",
 			})
 		end
-		if test_system == "script" then
-			vim.list_extend(makefile, { "", ".PHONY: test", "test:", "\tbash tests/run.sh" })
-		end
 		files["Makefile"] = join(makefile)
 	elseif build_system == "cmake" then
 		local root = {
@@ -255,6 +252,9 @@ local function make_files(name, build_system, project_type, test_system)
 	local files = common_files()
 	files = vim.tbl_extend("force", files, engine and engine_testbed_files(name) or app_files(name))
 	add_build_files(files, name, build_system, engine)
+	if build_system == "make" and test_system == "script" then
+		files["Makefile"] = files["Makefile"] .. "\n.PHONY: test\ntest:\n\tbash tests/run.sh\n"
+	end
 	if test_system == "script" then
 		files = vim.tbl_extend("force", files, test_files(name, engine))
 		files["tests/run.sh"] = test_runner_file(engine)
