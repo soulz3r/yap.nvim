@@ -164,12 +164,11 @@ function M.enable(root, system)
     if not ok then return vim.notify(err, vim.log.levels.ERROR, { title = "YAP Tests" }) end
   end
 
-  if system == "shell" or system == nil then
-    -- The generated runner is invoked directly by YAP; no build-file edit is needed.
-  end
+  local command_hint = system == "make" and " or make test"
+    or (system == "shell" or system == "script" or system == nil) and " or bash tests/run.sh"
+    or ""
   vim.notify(
-    "Example tests added under tests/yap_example/. Run them with :YapTest"
-      .. (system == "make" and " or make test." or system == "shell" or system == nil and " or bash tests/run.sh." or "."),
+    "Example tests added under tests/yap_example/. Run them with :YapTest" .. command_hint .. ".",
     vim.log.levels.INFO,
     { title = "YAP Tests" }
   )
