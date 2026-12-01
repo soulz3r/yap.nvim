@@ -25,15 +25,15 @@ function M.detect(root, config)
   local cmake_lists = vim.fs.find("CMakeLists.txt", { path = root, type = "file" })
   local testing_enabled, test_registered = false, false
   for _, path in ipairs(cmake_lists) do
-    local relative = (vim.fs.relpath(root, path) or ""):gsub("\\\\", "/")
+    local relative = (vim.fs.relpath(root, path) or ""):gsub("\\", "/")
     if not relative:match("^build/") and not relative:match("^%.git/") then
-      local content = table.concat(vim.fn.readfile(path), "\\n"):lower()
+      local content = table.concat(vim.fn.readfile(path), "\n"):lower()
       if content:match("^[ \\t]*include%s*%(%s*ctest%s*%)")
-        or content:match("\\n[ \\t]*include%s*%(%s*ctest%s*%)")
+        or content:match("\n[ \\t]*include%s*%(%s*ctest%s*%)")
         or content:match("^[ \\t]*enable_testing%s*%(")
-        or content:match("\\n[ \\t]*enable_testing%s*%(") then testing_enabled = true end
+        or content:match("\n[ \\t]*enable_testing%s*%(") then testing_enabled = true end
       if content:match("^[ \\t]*add_test%s*%(")
-        or content:match("\\n[ \\t]*add_test%s*%(") then test_registered = true end
+        or content:match("\n[ \\t]*add_test%s*%(") then test_registered = true end
     end
   end
   if not (testing_enabled and test_registered) then return false end
@@ -66,7 +66,7 @@ function M.discover(root)
     cwd = root, text = true,
   }):wait()
   if configure.code ~= 0 then
-    return {}, vim.trim((configure.stderr or "") .. "\\n" .. (configure.stdout or ""))
+    return {}, vim.trim((configure.stderr or "") .. "\n" .. (configure.stdout or ""))
   end
 
   local result = vim.system({ ctest, "--test-dir", directory, "--show-only=json-v1" }, {
