@@ -5,6 +5,9 @@ function M.configure(path) return projects.configure(path) end
 function M.build(path) return projects.build_cmake(path) end
 function M.clean(path)
   local root = projects.get_root(path)
+  if vim.fn.exepath("cmake") == "" then
+    return vim.notify("cmake is not installed or available in PATH.", vim.log.levels.ERROR, { title = "YAP CMake" })
+  end
   if not require("yap.tasks").can_clean(root, "cmake") then
     return vim.notify("Configure this CMake project before cleaning its build directory.", vim.log.levels.INFO, { title = "YAP CMake" })
   end
