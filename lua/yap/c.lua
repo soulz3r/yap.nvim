@@ -146,7 +146,7 @@ function M.setup(opts)
 	local group = vim.api.nvim_create_augroup("YapCTools", { clear = true })
 	vim.api.nvim_create_autocmd("FileType", {
 		group = group,
-		pattern = { "c", "cpp" },
+		pattern = { "c", "cpp", "h", "hpp", "hh", "hxx" },
 		callback = function(args)
       if opts.keymaps ~= false then
         vim.keymap.set(
