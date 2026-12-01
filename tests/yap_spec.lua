@@ -1075,6 +1075,35 @@ describe("YAP CTest lifecycle", function()
     end
     assert.is_nil(cmake_change)
   end)
+
+  it("repairs duplicate legacy YAP CTest registrations before adding a fresh suite", function()
+    assert.are.equal(0, vim.fn.writefile({ "int main(void) { return 0; }" }, root .. "/src/main.c"))
+    local lines = {
+      "cmake_minimum_required(VERSION 3.21)", "project(sample C)", "include(CTest)",
+    }
+    for _, suffix in ipairs({ "", "_2", "_3" }) do
+      vim.list_extend(lines, {
+        "if(BUILD_TESTING)",
+        '  file(GLOB_RECURSE YAP_EXAMPLE_TEST_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/tests/yap_example/*.c")',
+        "  add_executable(yap_example_tests" .. suffix .. " ${YAP_EXAMPLE_TEST_SOURCES})",
+        "  add_test(NAME yap_example_tests" .. suffix .. " COMMAND yap_example_tests" .. suffix .. ")",
+        "endif()",
+      })
+    end
+    assert.are.equal(0, vim.fn.writefile(lines, root .. "/CMakeLists.txt"))
+    local plan = assert(require("yap.test_systems.enable").plan(root, "cmake"))
+    assert.is_true(require("yap.change_plan").apply(plan))
+    local cmake = table.concat(vim.fn.readfile(root .. "/CMakeLists.txt"), "\n")
+    assert.is_truthy(cmake:find("add_executable(yap_example_tests ", 1, true))
+    assert.is_nil(cmake:find("yap_example_tests_2", 1, true))
+    assert.is_nil(cmake:find("yap_example_tests_3", 1, true))
+    if vim.fn.exepath("cmake") ~= "" then
+      local result = vim.system({ vim.fn.exepath("cmake"), "-S", root, "-B", root .. "/build" }, {
+        cwd = root, text = true,
+      }):wait()
+      assert.are.equal(0, result.code, (result.stdout or "") .. (result.stderr or ""))
+    end
+  end)
 end)
 
 describe("YAP change-plan path containment", function()
