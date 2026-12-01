@@ -16,6 +16,7 @@ end
 
 local function languages(root)
   local result = {}
+  local has_c_sources = false
   local extensions = {
     c = "C", h = "C", cc = "C++", cpp = "C++", cxx = "C++",
     hpp = "C++", hh = "C++", sh = "Bash", bash = "Bash", bats = "Bash",
@@ -25,6 +26,7 @@ local function languages(root)
   }
   for _, path in ipairs(collect(root, function() return true end)) do
     local ext = path:match("%.([%w]+)$")
+    if ext and ext:lower() == "c" then has_c_sources = true end
     local language = ext and extensions[ext:lower()] or nil
     if language then
       result[language] = true
@@ -36,7 +38,7 @@ local function languages(root)
   local list = {}
   for name in pairs(result) do list[#list + 1] = name end
   table.sort(list)
-  return list
+  return list, has_c_sources
 end
 
 local function tools()
@@ -55,6 +57,7 @@ function M.inspect(path)
   local config = require("yap.project_config").load(root) or {}
   local test_systems = require("yap.test_systems")
   local detected = test_systems.available(root)
+  local detected_languages, has_c_sources = languages(root)
   local build_systems = {}
   local _, scripts = projects.list_build_scripts(root)
   if #scripts > 0 then build_systems[#build_systems + 1] = "shell" end
@@ -71,7 +74,8 @@ function M.inspect(path)
   return {
     root = root,
     name = vim.fn.fnamemodify(root, ":t"),
-    languages = languages(root),
+    languages = detected_languages,
+    has_c_sources = has_c_sources,
     build_systems = build_systems,
     build_system = projects.detect_build_system(root),
     configured_build_system = config.build_system,
