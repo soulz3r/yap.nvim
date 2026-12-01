@@ -1074,6 +1074,8 @@ describe("YAP CTest lifecycle", function()
       "if(PROJECT_TEST_SOURCES)", "  add_test(NAME sample_tests COMMAND sample_tests)", "endif()",
     }, root .. "/CMakeLists.txt"))
     assert.are.equal(0, vim.fn.writefile({ "int main(void) { return 0; }" }, root .. "/src/main.c"))
+    vim.fn.mkdir(root .. "/tests/other", "p")
+    assert.are.equal(0, vim.fn.writefile({ "int another_test(void) { return 0; }" }, root .. "/tests/other/other_test.c"))
     vim.fn.mkdir(root .. "/build", "p")
     assert.are.equal(0, vim.fn.writefile({ "add_test(sample_tests sample_tests)" }, root .. "/build/CTestTestfile.cmake"))
     assert.is_false(require("yap.test_systems.ctest").detect(root, {}))
