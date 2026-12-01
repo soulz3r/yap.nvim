@@ -72,6 +72,7 @@ function M.inspect(path)
   local projects = require("yap.projects")
   local root = projects.get_root(path)
   local config = require("yap.project_config").load(root) or {}
+  local cmake_build_directory = vim.fs.joinpath(root, config.build_directory or "build")
   local test_systems = require("yap.test_systems")
   local detected = test_systems.available(root)
   local build_systems = {}
@@ -99,6 +100,7 @@ function M.inspect(path)
     preferred_test_system = config.test_system,
     tools = tools(),
     has_cmake = vim.fn.filereadable(vim.fs.joinpath(root, "CMakeLists.txt")) == 1,
+    cmake_configured = vim.fn.filereadable(vim.fs.joinpath(cmake_build_directory, "CMakeCache.txt")) == 1,
     has_meson = vim.fn.filereadable(vim.fs.joinpath(root, "meson.build")) == 1,
     has_makefile = require("yap.makefile").find(root) ~= nil,
     makefile_path = require("yap.makefile").find(root),
