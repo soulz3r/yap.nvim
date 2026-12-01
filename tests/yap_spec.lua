@@ -816,7 +816,7 @@ describe("YAP asynchronous test discovery", function()
     vim.wait(1000, function() return discovered ~= nil end)
     vim.system, vim.fn.exepath = old_system, old_exepath
     assert.is_nil(discovered.err)
-    assert.are.same({ "integration", "unit" }, discovered.items)
+    assert.are.same({ "integration", "unit", "yap_example_tests_2" }, discovered.items)
     assert.are.equal("cmake", commands[1][1])
     assert.are.equal("ctest", commands[2][1])
     vim.fn.delete(root, "rf")
@@ -1230,11 +1230,13 @@ describe("YAP project inspection and safe test plans", function()
       if change.content and change.content:find("check:", 1, true) then makefile = change.content end
     end
     assert.is_truthy(makefile, vim.inspect(change_paths))
-    assert.is_truthy(makefile:find("check:", 1, true), makefile)
+    local target = makefile:match("([%w_.%-]+):\n\tbash tests/bash/run%.sh")
+    assert.is_truthy(target, makefile)
+    assert.is_not_equal("test", target)
     assert.is_truthy(makefile:find("test:\n\t@echo existing test", 1, true))
     assert.is_true(require("yap.change_plan").apply(plan))
     if vim.fn.exepath("make") ~= "" and vim.fn.exepath("bash") ~= "" then
-      local run = vim.system({ vim.fn.exepath("make"), "-C", root, "check" }, { cwd = root, text = true }):wait()
+      local run = vim.system({ vim.fn.exepath("make"), "-C", root, target }, { cwd = root, text = true }):wait()
       assert.are.equal(0, run.code, run.stdout .. "\\n" .. run.stderr)
     end
   end)
