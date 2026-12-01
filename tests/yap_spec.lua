@@ -118,6 +118,15 @@ describe("YAP task validation", function()
     assert.is_false(valid)
   end)
 
+  it("rejects sparse and map-shaped argv tables", function()
+    local tasks = require("yap.tasks")
+    assert.is_false(tasks.validate_task({ command = "clang", args = { [2] = "main.c" } }))
+    assert.is_false(tasks.validate_task({ command = "clang", args = { source = "main.c" } }))
+    assert.is_false(require("yap.project_config").validate({
+      version = 1, tasks = { build = { command = "clang", args = { [2] = "main.c" } } },
+    }))
+  end)
+
   it("rejects non-string task labels", function()
     local valid = require("yap.tasks").validate_task({ command = "clang", label = 123 })
     assert.is_false(valid)
