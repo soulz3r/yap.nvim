@@ -759,6 +759,24 @@ describe("YAP project action consistency", function()
   end)
 end)
 
+
+describe("YAP CMake feature switches", function()
+  it("does not register CTest commands or mappings when tests are disabled", function()
+    local cmake = require("yap.cmake")
+    local old_command, old_set = vim.api.nvim_create_user_command, vim.keymap.set
+    local commands, maps = {}, {}
+    vim.api.nvim_create_user_command = function(name) commands[name] = true end
+    vim.keymap.set = function(_, lhs) maps[lhs] = true end
+    cmake.setup({ enabled = true, keymaps = true, tests_enabled = false })
+    vim.api.nvim_create_user_command, vim.keymap.set = old_command, old_set
+    assert.is_true(commands.YapCMakeConfigure)
+    assert.is_true(commands.YapCMakeBuild)
+    assert.is_nil(commands.YapCMakeTest)
+    assert.is_nil(maps["<leader>mt"])
+    assert.is_true(maps["<leader>mb"])
+  end)
+end)
+
 describe("YAP project root detection", function()
   it("recognizes a project with only YAP metadata", function()
     local root = vim.fn.tempname()
