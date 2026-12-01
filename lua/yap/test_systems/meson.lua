@@ -8,7 +8,18 @@ end
 
 function M.detect(root, config)
   if config and config.build_system and config.build_system ~= "meson" then return false end
-  return (config and config.test_system == "meson") or vim.fn.filereadable(root .. "/meson.build") == 1
+  if config and config.test_system == "meson" then return true end
+
+  local files = vim.fs.find("meson.build", { path = root, type = "file" })
+  for _, path in ipairs(files) do
+    local relative = vim.fs.relpath(root, path) or ""
+    relative = relative:gsub("\\\\", "/")
+    if not relative:match("^build/") and not relative:match("^%.git/") then
+      local content = table.concat(vim.fn.readfile(path), "\n")
+      if content:match("test%s*%(") then return true end
+    end
+  end
+  return false
 end
 
 function M.discover(root)
