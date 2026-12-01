@@ -199,6 +199,31 @@ describe("YAP existing-project test setup", function()
     enable = require("yap.test_systems.enable")
   end)
 
+  it("offers native and standalone choices for CMake projects", function()
+    local choices = enable.choices("cmake")
+    assert.are.same({ "cmake", "script" }, vim.tbl_map(function(choice)
+      return choice.system
+    end, choices))
+    assert.are.equal("CTest", choices[1].label)
+    assert.are.equal("Standalone C runner", choices[2].label)
+  end)
+
+  it("offers native and standalone choices for Meson and Make projects", function()
+    assert.are.same({ "meson", "script" }, vim.tbl_map(function(choice)
+      return choice.system
+    end, enable.choices("meson")))
+    assert.are.same({ "make", "script" }, vim.tbl_map(function(choice)
+      return choice.system
+    end, enable.choices("make")))
+  end)
+
+  it("offers only the standalone runner when no supported build system is detected", function()
+    local choices = enable.choices(nil)
+    assert.are.same({ "script" }, vim.tbl_map(function(choice)
+      return choice.system
+    end, choices))
+  end)
+
   it("adds a runnable CTest example without replacing CMake configuration", function()
     local root = vim.fn.tempname()
     vim.fn.mkdir(root, "p")

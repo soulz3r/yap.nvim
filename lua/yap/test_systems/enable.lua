@@ -192,14 +192,51 @@ function M.enable(root, system)
   return true
 end
 
+function M.choices(build_system)
+  local choices = {}
+
+  if build_system == "cmake" then
+    choices[#choices + 1] = {
+      system = "cmake",
+      label = "CTest",
+      description = "Register the example suite with CMake and run it through CTest",
+    }
+  elseif build_system == "meson" then
+    choices[#choices + 1] = {
+      system = "meson",
+      label = "Meson test",
+      description = "Register the example suite with Meson's native test() support",
+    }
+  elseif build_system == "make" then
+    choices[#choices + 1] = {
+      system = "make",
+      label = "Make test",
+      description = "Add a test target to the existing Makefile",
+    }
+  end
+
+  choices[#choices + 1] = {
+    system = "script",
+    label = "Standalone C runner",
+    description = "Add tests/run.sh without modifying the build-system configuration",
+  }
+
+  return choices
+end
+
 function M.prompt(root)
   root = projects.get_root(root)
   local build_system = projects.detect_build_system(root)
-  local system = build_system
-  if build_system ~= "cmake" and build_system ~= "meson" and build_system ~= "make" then
-    system = "script"
-  end
-  M.enable(root, system)
+  local choices = M.choices(build_system)
+
+  vim.ui.select(choices, {
+    prompt = "Choose how YAP should enable tests",
+    format_item = function(choice)
+      return choice.label .. "  |  " .. choice.description
+    end,
+  }, function(choice)
+    if choice then M.enable(root, choice.system) end
+  end)
 end
 
 return M
