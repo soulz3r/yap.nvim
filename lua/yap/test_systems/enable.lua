@@ -126,7 +126,7 @@ end
 
 local function enable_make(root)
   local path = vim.fs.joinpath(root, "Makefile")
-  local target = "yap-test"
+  local target = "test"
   return append_file(path, {
     ".PHONY: " .. target,
     target .. ":",
