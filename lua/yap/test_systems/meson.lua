@@ -22,7 +22,10 @@ end
 
 function M.discover(root)
   local directory = build_directory(root)
-  if vim.fn.isdirectory(directory) ~= 1 then return {}, "Configure the Meson project before discovering tests" end
+  if vim.fn.isdirectory(directory) ~= 1
+    or vim.fn.filereadable(vim.fs.joinpath(directory, "meson-private", "coredata.dat")) ~= 1 then
+    return { "All tests" }
+  end
   local meson = vim.fn.exepath("meson")
   if meson == "" then return {}, "meson is not installed or available in PATH" end
 
@@ -44,9 +47,12 @@ end
 function M.run(root, selected)
   local meson = vim.fn.exepath("meson")
   if meson == "" then return vim.notify("meson is not installed or available in PATH", vim.log.levels.ERROR) end
-  local args = { "test", "-C", build_directory(root), "--print-errorlogs" }
-  if selected and selected ~= "" then args[#args + 1] = selected end
-  return projects.run_task({ command = meson, args = args, label = "Meson tests" }, root)
+  projects.build(root, nil, function(ok)
+    if not ok then return end
+    local args = { "test", "-C", build_directory(root), "--print-errorlogs" }
+    if selected and selected ~= "" and selected ~= "All tests" then args[#args + 1] = selected end
+    projects.run_task({ command = meson, args = args, label = "Meson tests" }, root)
+  end)
 end
 
 return M
