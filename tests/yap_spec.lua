@@ -125,14 +125,14 @@ describe("YAP project templates", function()
     local shell = assert(generator.render("sample", "shell", "application"))
     assert.is_truthy(shell["build.sh"]:find("src/*.c", 1, true))
     local cmake = assert(generator.render("sample", "cmake", "application"))
-    assert.is_truthy(cmake["CMakeLists.txt"]:find("CONFIGURE_DEPENDS src/*.c", 1, true))
+    assert.is_truthy(cmake["CMakeLists.txt"]:find("GLOB_RECURSE PROJECT_SOURCES CONFIGURE_DEPENDS src/*.c", 1, true))
   end)
 
   it("discovers engine and testbed sources", function()
     local make = assert(generator.render("sample", "make", "engine_testbed"))
     assert.is_truthy(make.Makefile:find("$(wildcard engine/src/*.c)", 1, true))
     local cmake = assert(generator.render("sample", "cmake", "engine_testbed"))
-    assert.is_truthy(cmake["engine/CMakeLists.txt"]:find("CONFIGURE_DEPENDS src/*.c", 1, true))
+    assert.is_truthy(cmake["engine/CMakeLists.txt"]:find("GLOB_RECURSE ENGINE_SOURCES CONFIGURE_DEPENDS src/*.c", 1, true))
   end)
 
   it("creates shell projects when executable permissions are unavailable", function()
@@ -216,7 +216,9 @@ describe("YAP generated project integration", function()
         end
 
         local source_dir = project_type == "engine_testbed" and "engine/src" or "src"
-        local extra = vim.fs.joinpath(root, source_dir, "extra.c")
+        local extra_dir = build_system == "cmake" and vim.fs.joinpath(source_dir, "nested") or source_dir
+        vim.fn.mkdir(vim.fs.joinpath(root, extra_dir), "p")
+        local extra = vim.fs.joinpath(root, extra_dir, "extra.c")
         assert.are.equal(0, vim.fn.writefile({ "int sample_extra(void) { return 0; }" }, extra))
         if project_type == "application" then
           assert.are.equal(0, vim.fn.writefile({
