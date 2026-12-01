@@ -327,6 +327,23 @@ describe("YAP generated C runner detection", function()
     assert.is_true(runner.detect(root, {}))
     vim.fn.delete(root, "rf")
   end)
+
+  it("does not silently ignore an individual-test filter for the single C runner", function()
+    local root = vim.fn.tempname()
+    vim.fn.mkdir(root .. "/tests", "p")
+    assert.are.equal(0, vim.fn.writefile({ "#!/usr/bin/env bash", "exit 0" }, root .. "/tests/run.sh"))
+    assert.are.equal(0, vim.fn.writefile({ "int test_example(void) { return 0; }" }, root .. "/tests/test.c"))
+    local runner, projects = require("yap.test_systems.script"), require("yap.projects")
+    local old_run_task, old_notify = projects.run_task, vim.notify
+    local ran, message = false, nil
+    projects.run_task = function() ran = true end
+    vim.notify = function(value) message = value end
+    runner.run(root, "one-test")
+    projects.run_task, vim.notify = old_run_task, old_notify
+    assert.is_false(ran)
+    assert.is_truthy(message:find("complete test suite", 1, true))
+    vim.fn.delete(root, "rf")
+  end)
 end)
 
 
