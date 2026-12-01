@@ -16,6 +16,9 @@ A small Neovim toolkit for C/C++ project workflows. YAP handles project detectio
 - C/C++ helpers for switching source/header files, inserting includes, viewing project metadata, extracting definition stubs, generating struct initializers and C modules.
 - Guided C23 project generator with Bash, CMake, and Make templates, destination-directory selection, and application-only or application + engine/testbed layouts (`:YapNewProject`).
 - Project-list management: manually add any directory, forget one project, clear the saved list, or prune missing project folders without deleting project files.
+- Recent-aware project picker showing build system and last-opened date, with hidden project folders discovered automatically.
+- Context-aware project actions shared by native and Telescope pickers; irrelevant build, test, debug, and CMake actions stay out of the way.
+- `:YapHealth` diagnostics for Neovim, toolchain, optional integrations, registry, and current-project detection.
 - Clone GitHub repositories from `owner/repo`, HTTPS, or SSH URLs into a chosen parent directory (`:YapClone`).
 - Include deduplication and directory-based local include grouping, with automatic formatting before save.
 - CMake configure/build/run/clean, target listing and CTest integration (`:YapCMake*`).
@@ -82,6 +85,7 @@ The build system and build directory guide project detection; missing metadata f
 - `:YapProjectsAdd [path]` or `<leader>pA`: add the current directory or a supplied directory to the project list. Any directory can be registered, including notes/workspace folders without build files.
 - `:YapProjectsClear` or `<leader>pD`: clear the YAP project list; project folders remain untouched.
 - `:YapProjectsPrune`: remove registry entries for folders that no longer exist.
+- `:YapHealth`: inspect available build tools, optional integrations, the project registry, and current-project detection.
 - In `<leader>pp`, press `gF` (or `<C-f>` in insert mode) to forget the selected project from YAP without deleting it.
 - `:YapDebug` or `<leader>pd`: build the current project, then launch nvim-dap (when installed).
 - `:YapTask format`: run a named custom task.
@@ -133,7 +137,7 @@ YAP's core project workflow does not require Telescope. Built-in pickers use Neo
 | `<leader>pd` | Build and debug the current project |
 | `<leader>pD` | Clear the saved project list (with confirmation) |
 
-The project picker lists registered projects and project folders found directly inside `projects_dir`. Use its `+ Add directory...` entry to register any folder manually, even when it has no Git/build markers. Selecting a project changes Neovim's working directory and opens its project action picker. Folders without a detected build system show folder, metadata, and custom-task actions instead of misleading build commands. The Telescope picker follows the same add/select workflow and does not modify the registry just by listing folders. The action palette also exposes add-directory, C/C++ and CMake operations. The `YapActions`, `YapProjects`, and `YapProjectsAdd` commands work without Telescope.
+The project picker lists registered projects and project folders found directly inside `projects_dir`, including hidden directories. Entries show their detected build system and last-opened date. Use `+ Add directory...` to register any folder manually, even when it has no Git/build markers. Selecting a project changes Neovim's working directory and opens its project action picker. Folders without a detected build system show folder, metadata, and custom-task actions instead of misleading build commands. Native and Telescope project pickers use the same discovery and project-action logic; listing a folder does not modify the registry. The action palette exposes project management, context-relevant C/C++ operations, and CMake operations only when the current project uses CMake. The `YapActions`, `YapProjects`, `YapProjectsAdd`, and `YapHealth` commands work without Telescope.
 
 ### Telescope integration
 
