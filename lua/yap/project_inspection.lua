@@ -8,14 +8,31 @@ local excluded = {
 }
 
 local function collect(root, predicate)
-  local found = vim.fs.find(function(name, path)
-    local relative = (vim.fs.relpath(root, path) or ""):gsub("\\", "/")
-    local first = relative:match("^([^/]+)")
-    return not excluded[first] and predicate(name, path)
-  end, { path = root, type = "file", limit = 1000 })
+  local found, pending = {}, { root }
+  while #pending > 0 and #found < 1000 do
+    local directory = table.remove(pending)
+    local ok, iterator, state, control = pcall(vim.fs.dir, directory)
+    if ok and iterator then
+      local directories, files = {}, {}
+      for name, kind in iterator, state, control do
+        local path = vim.fs.joinpath(directory, name)
+        if kind == "directory" and not excluded[name] then
+          directories[#directories + 1] = path
+        elseif kind == "file" and predicate(name) then
+          files[#files + 1] = path
+        end
+      end
+      table.sort(directories)
+      table.sort(files)
+      for _, path in ipairs(files) do
+        found[#found + 1] = path
+        if #found >= 1000 then break end
+      end
+      for index = #directories, 1, -1 do pending[#pending + 1] = directories[index] end
+    end
+  end
   return found
 end
-
 local function languages(root)
   local result = {}
   local extensions = {
