@@ -72,7 +72,35 @@ local function test_choices(items)
   return choices
 end
 
+local function missing_tools(name)
+  local requirements = {
+    ctest = { "cmake", "ctest" },
+    meson = { "meson" },
+    make = { "make" },
+    bats = { "bats" },
+    bash = { "bash" },
+    script = { "bash" },
+  }
+  local missing = {}
+  for _, tool in ipairs(requirements[name] or {}) do
+    if vim.fn.exepath(tool) == "" and not (tool == "make" and vim.fn.exepath("gmake") ~= "") then
+      missing[#missing + 1] = tool
+    end
+  end
+  if name == "script" and vim.fn.exepath("clang") == "" and vim.fn.exepath("gcc") == "" and vim.fn.exepath("cc") == "" then
+    missing[#missing + 1] = "C compiler (clang, gcc, or cc)"
+  end
+  return missing
+end
+
 local function choose_tests(root, name)
+  local missing = missing_tools(name)
+  if #missing > 0 then
+    return vim.notify(
+      M.label(name) .. " tests were detected, but required tools are missing: " .. table.concat(missing, ", "),
+      vim.log.levels.WARN, { title = "YAP Tests" }
+    )
+  end
   local function show_choices(items, err)
     items = items or {}
     if #items == 0 and err then
@@ -104,7 +132,10 @@ function M.open(root)
 
   local choices = {}
   for _, name in ipairs(available) do
-    choices[#choices + 1] = { name = name, label = M.label(name) }
+    local missing = missing_tools(name)
+    local label = M.label(name)
+    if #missing > 0 then label = label .. " · missing: " .. table.concat(missing, ", ") end
+    choices[#choices + 1] = { name = name, label = label }
   end
   vim.ui.select(choices, {
     prompt = "Choose a test system",
