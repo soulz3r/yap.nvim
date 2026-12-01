@@ -15,7 +15,7 @@ A small Neovim toolkit for C/C++ project workflows. YAP handles project detectio
 - Parse common GCC/Clang and MSVC diagnostics into the quickfix list.
 - C/C++ helpers for switching source/header files, inserting includes, viewing project metadata, extracting definition stubs, generating struct initializers and C modules.
 - Guided C23 project generator with Bash, CMake, and Make templates, destination-directory selection, and application-only or application + engine/testbed layouts (`:YapNewProject`).
-- Test-system discovery for existing projects: CTest, Meson, recursive Bats suites, and Bash-driven C test suites. New C projects include a runnable example suite by default. Existing projects expose an `Enable tests` action that adds a non-destructive example suite and wires it into the detected build system.
+- Test-system discovery for existing projects: CTest, Meson, Make targets, recursive Bats suites, and Bash-driven C test suites. New C projects include a runnable example suite by default. Existing projects expose an `Enable tests` action that adds a non-destructive example suite and wires it into the detected build system.
 - Project-list management: manually add any directory, forget one project, clear the saved list, or prune missing project folders without deleting project files.
 - Recent-aware project picker showing build system and last-opened date, with hidden project folders discovered automatically.
 - Context-aware project actions shared by native and Telescope pickers; irrelevant build, test, debug, and CMake actions stay out of the way.
