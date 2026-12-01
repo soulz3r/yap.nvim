@@ -1069,9 +1069,13 @@ describe("YAP C helper regressions", function()
       type = function() return "field_declaration_list" end,
       iter_children = function() return function() end end,
     }
+    local declaration = {
+      type = function() return "declaration" end,
+      end_ = function() return 4, 0 end,
+    }
     local node = {
       type = function() return "struct_specifier" end,
-      parent = function() return nil end,
+      parent = function() return declaration end,
       iter_children = function() return function() return field_list end end,
       end_ = function() return 3, 0 end,
     }
@@ -1089,13 +1093,13 @@ describe("YAP C helper regressions", function()
     local buf = vim.api.nvim_create_buf(true, false)
     vim.api.nvim_set_current_buf(buf)
     vim.bo[buf].filetype = "c"
-    vim.api.nvim_buf_set_lines(buf, 0, -1, false, { "struct Widget {", "  int count;", "};" })
+    vim.api.nvim_buf_set_lines(buf, 0, -1, false, { "struct Widget {", "  int count;", "}", ";" })
     vim.api.nvim_win_set_cursor(0, { 1, 0 })
     vim.cmd("CStructInit")
     local lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
-    assert.are.equal("};", lines[3])
-    assert.are.equal("struct Widget widget = {", lines[4])
-    assert.are.equal("\t.count = {0},", lines[5])
+    assert.are.equal(";", lines[4])
+    assert.are.equal("struct Widget widget = {", lines[5])
+    assert.are.equal("\t.count = {0},", lines[6])
     vim.treesitter.get_node, vim.treesitter.get_node_text = old_get_node, old_get_text
     vim.ui.input, package.loaded["yap.c_ast"] = old_input, old_ast
     vim.api.nvim_buf_delete(buf, { force = true })
@@ -1168,6 +1172,16 @@ describe("YAP C helper regressions", function()
     assert.is_truthy(captured.changes[1].content:find('#include "widget.h"', 1, true))
     assert.is_truthy(captured.changes[1].content:find("#include <stdlib.h>", 1, true))
     assert.is_truthy(captured.changes[1].content:find("abort();", 1, true))
+    assert.is_true(change_plan.apply(captured))
+    local compiler = vim.fn.exepath("clang")
+    if compiler == "" then compiler = vim.fn.exepath("gcc") end
+    if compiler == "" then compiler = vim.fn.exepath("cc") end
+    if compiler ~= "" then
+      local result = vim.system({
+        compiler, "-std=c11", "-I", root .. "/include", "-c", root .. "/src/widget.c", "-o", root .. "/widget.o",
+      }, { text = true }):wait()
+      assert.are.equal(0, result.code, (result.stdout or "") .. (result.stderr or ""))
+    end
     vim.treesitter.get_node, vim.treesitter.get_node_text = old_get_node, old_get_text
     package.loaded["yap.c_ast"] = old_ast
     change_plan.preview = old_preview
