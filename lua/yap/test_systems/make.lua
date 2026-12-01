@@ -32,6 +32,7 @@ end
 
 function M.run(root, selected)
   local make = vim.fn.exepath("make")
+  if make == "" then make = vim.fn.exepath("gmake") end
   if make == "" then
     return vim.notify("make is not installed or available in PATH.", vim.log.levels.ERROR, { title = "YAP Tests" })
   end
