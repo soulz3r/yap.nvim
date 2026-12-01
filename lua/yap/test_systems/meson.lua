@@ -8,8 +8,6 @@ end
 
 function M.detect(root, config)
   if config and config.build_system and config.build_system ~= "meson" then return false end
-  if config and config.test_system == "meson" then return true end
-
   local files = vim.fs.find("meson.build", { path = root, type = "file" })
   for _, path in ipairs(files) do
     local relative = vim.fs.relpath(root, path) or ""
