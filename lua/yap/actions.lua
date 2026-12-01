@@ -4,6 +4,7 @@ local registry = require("yap.project_registry")
 local discovery = require("yap.project_discovery")
 
 local projects_dir
+local features = { tasks = true, tests = true, cmake = true, dap = true }
 
 local function notify_error(message)
   vim.notify(message, vim.log.levels.ERROR, { title = "YAP" })
@@ -144,43 +145,48 @@ function M.project_items(root)
     if build_system == "shell" then
       items[#items + 1] = { label = "Choose build script", description = "Select a project shell build script", run = function() build_script(root) end }
     end
-    local dap_ok, dap = pcall(require, "yap.dap")
-    if dap_ok and dap.available and dap.available() then
-      items[#items + 1] = { label = "Build and debug", description = "Build the project and launch nvim-dap", run = dap.launch }
+    if features.dap then
+      local dap_ok, dap = pcall(require, "yap.dap")
+      if dap_ok and dap.available and dap.available() then
+        items[#items + 1] = { label = "Build and debug", description = "Build the project and launch nvim-dap", run = dap.launch }
+      end
     end
   end
 
   -- Test suites can exist independently of a build system (for example,
   -- a Bash-only repository containing Bats tests).
-  local test_systems = require("yap.test_systems")
-  local available_test_systems = test_systems.available(root)
-  if #available_test_systems > 0 then
-    local labels = vim.tbl_map(function(name) return test_systems.label(name) end, available_test_systems)
-    items[#items + 1] = {
-      label = "Run tests",
-      description = #labels == 1 and ("Run " .. labels[1] .. " tests") or ("Choose between " .. table.concat(labels, ", ") .. " test suites"),
-      run = function() require("yap.tests").open(root) end,
-    }
+  local available_test_systems = {}
+  if features.tests then
+    local test_systems = require("yap.test_systems")
+    available_test_systems = test_systems.available(root)
+    if #available_test_systems > 0 then
+      local labels = vim.tbl_map(function(name) return test_systems.label(name) end, available_test_systems)
+      items[#items + 1] = {
+        label = "Run tests",
+        description = #labels == 1 and ("Run " .. labels[1] .. " tests") or ("Choose between " .. table.concat(labels, ", ") .. " test suites"),
+        run = function() require("yap.tests").open(root) end,
+      }
+    end
+
+    local supports_generated_tests = require("yap.project_inspection").has_language(info, "Bash")
+      or require("yap.project_inspection").has_language(info, "C")
+      or require("yap.project_inspection").has_language(info, "C++")
+    if supports_generated_tests then
+      local has_tests = #available_test_systems > 0
+      items[#items + 1] = {
+        label = has_tests and "Add another test suite" or "Enable tests",
+        description = has_tests and "Add a separate test suite without replacing existing test systems"
+          or "Add a runnable example test suite for this existing project",
+        run = function() require("yap.test_systems.enable").prompt(root) end,
+      }
+    end
   end
 
-  local supports_generated_tests = require("yap.project_inspection").has_language(info, "Bash")
-    or require("yap.project_inspection").has_language(info, "C")
-    or require("yap.project_inspection").has_language(info, "C++")
-  if supports_generated_tests then
-    local has_tests = #available_test_systems > 0
-    items[#items + 1] = {
-      label = has_tests and "Add another test suite" or "Enable tests",
-      description = has_tests and "Add a separate test suite without replacing existing test systems"
-        or "Add a runnable example test suite for this existing project",
-      run = function() require("yap.test_systems.enable").prompt(root) end,
-    }
-  end
-
-  if config and type(config.tasks) == "table" and next(config.tasks) then
+  if features.tasks and config and type(config.tasks) == "table" and next(config.tasks) then
     items[#items + 1] = { label = "Run project tasks", description = "Open tasks defined in .yap/project.json", run = function() require("yap.tasks").open(root) end }
   end
 
-  if build_system == "cmake" then
+  if features.cmake and build_system == "cmake" then
     local cmake = require("yap.cmake")
     vim.list_extend(items, {
       { label = "CMake · Configure", description = "Configure the existing CMake build directory", run = cmake.configure },
@@ -295,7 +301,7 @@ local function action_palette()
     })
   end
 
-  if projects.detect_build_system(root or vim.fn.getcwd()) == "cmake" then
+  if features.cmake and projects.detect_build_system(root or vim.fn.getcwd()) == "cmake" then
     local cmake = require("yap.cmake")
     vim.list_extend(items, {
       { "CMake · Configure", cmake.configure }, { "CMake · Build", cmake.build },
@@ -310,6 +316,7 @@ end
 function M.setup(opts)
   opts = opts or {}
   projects_dir = opts.projects_dir or require("yap.config").projects_dir
+  features = vim.tbl_deep_extend("force", features, opts.features or {})
   vim.api.nvim_create_user_command("YapActions", action_palette, { desc = "Browse YAP actions" })
   vim.api.nvim_create_user_command("YapProjects", project_picker, { desc = "Choose a YAP project" })
   vim.api.nvim_create_user_command("YapProjectsAdd", function(args)
@@ -334,9 +341,9 @@ function M.setup(opts)
   map("<leader>pS", build_script, "Choose build script")
   map("<leader>ps", projects.stop, "Stop process")
   map("<leader>pR", projects.rerun, "Rerun last executable")
-  map("<leader>pt", function() require("yap.tasks").open() end, "Project tasks")
-  map("<leader>pT", function() require("yap.tests").open() end, "Project tests")
-  map("<leader>pd", function() require("yap.dap").launch() end, "Build and debug")
+  if features.tasks then map("<leader>pt", function() require("yap.tasks").open() end, "Project tasks") end
+  if features.tests then map("<leader>pT", function() require("yap.tests").open() end, "Project tests") end
+  if features.dap then map("<leader>pd", function() require("yap.dap").launch() end, "Build and debug") end
 end
 
 M.open = action_palette
