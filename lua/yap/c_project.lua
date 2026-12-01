@@ -300,7 +300,15 @@ function M.create(name, build_system, project_type, parent_dir)
 	if not registry.touch(project_dir) then vim.notify("Project created, but YAP could not update its project registry.", vim.log.levels.WARN) end
 	local first_file = project_type == "engine_testbed" and "testbed/src/main.c" or "src/main.c"
 	vim.cmd.edit(vim.fn.fnameescape(project_dir .. "/" .. first_file))
-	vim.notify("Created " .. name .. " (" .. build_system .. ", " .. project_type .. "): " .. project_dir)
+	local build_command = build_system == "shell" and "bash build.sh"
+		or build_system == "cmake" and "cmake -S . -B build && cmake --build build"
+		or "make"
+	vim.notify(table.concat({
+		"Created " .. name .. " (" .. build_system .. ", " .. project_type .. ")",
+		"Location: " .. project_dir,
+		"Entry point: " .. first_file,
+		"Next: " .. build_command,
+	}, "\\n"), vim.log.levels.INFO, { title = "YAP Project Generator" })
 end
 
 local function select_option(prompt, options, callback)
