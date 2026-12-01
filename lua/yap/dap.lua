@@ -92,6 +92,10 @@ function M.setup(opts)
   return true
 end
 
+function M.available()
+  return enabled and configured
+end
+
 function M.launch()
   if not enabled then return vim.notify("YAP debugging is disabled in the plugin configuration", vim.log.levels.INFO) end
   local ok, dap = pcall(require, "dap")
