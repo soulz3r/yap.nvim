@@ -23,7 +23,27 @@ end
 
 function M.detect(root, config)
   local cmake_lists = vim.fs.find("CMakeLists.txt", { path = root, type = "file" })
-  local testing_enabled, test_registered, yap_managed, yap_example_managed = false, false, false, false
+  local testing_enabled, test_registered, non_yap_test_registered, yap_managed, yap_example_managed =
+    false, false, false, false, false
+  local function has_non_yap_registration(content)
+    local lines, index = vim.split(content, "\n", { plain = true }), 1
+    while index <= #lines do
+      if lines[index]:match("^%s*if%s*%(%s*BUILD_TESTING%s*%)")
+        and lines[index + 1] and lines[index + 1]:find("YAP_EXAMPLE_TEST_SOURCES", 1, true) then
+        local depth = 1
+        index = index + 1
+        while index <= #lines and depth > 0 do
+          if lines[index]:match("^%s*if%s*%(") then depth = depth + 1 end
+          if lines[index]:match("^%s*endif%s*%(") then depth = depth - 1 end
+          index = index + 1
+        end
+      else
+        if lines[index]:match("^%s*add_test%s*%(") then return true end
+        index = index + 1
+      end
+    end
+    return false
+  end
   for _, path in ipairs(cmake_lists) do
     local relative = (vim.fs.relpath(root, path) or ""):gsub("\\", "/")
     if not relative:match("^build/") and not relative:match("^%.git/") then
@@ -38,7 +58,10 @@ function M.detect(root, config)
         or content:match("^[ \t]*enable_testing%s*%(")
         or content:match("\n[ \t]*enable_testing%s*%(") then testing_enabled = true end
       if content:match("^[ \t]*add_test%s*%(")
-        or content:match("\n[ \t]*add_test%s*%(") then test_registered = true end
+        or content:match("\n[ \t]*add_test%s*%(") then
+        test_registered = true
+        if has_non_yap_registration(content) then non_yap_test_registered = true end
+      end
     end
   end
   if not (testing_enabled and test_registered) then return false end
@@ -49,7 +72,7 @@ function M.detect(root, config)
     local sample_sources = vim.fs.find(function(name) return name:match("%.c$") ~= nil end, {
       path = vim.fs.joinpath(root, "tests", "yap_example"), type = "file",
     })
-    return #sample_sources > 0
+    return #sample_sources > 0 or non_yap_test_registered
   elseif yap_managed then
     -- Generated project templates glob source files recursively beneath tests/.
     for _, directory in ipairs({ "tests", "test" }) do
