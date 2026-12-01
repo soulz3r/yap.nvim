@@ -148,7 +148,7 @@ function M.project_items(root)
     if features.dap then
       local dap_ok, dap = pcall(require, "yap.dap")
       if dap_ok and dap.available and dap.available() then
-        items[#items + 1] = { label = "Build and debug", description = "Build the project and launch nvim-dap", run = dap.launch }
+        items[#items + 1] = { label = "Build and debug", description = "Build the project and launch nvim-dap", run = function() dap.launch(root) end }
       end
     end
   end
@@ -190,15 +190,15 @@ function M.project_items(root)
     -- Build, run, clean, and test already use the detected CMake backend
     -- through the generic project actions above. Keep only CMake-specific tools.
     vim.list_extend(items, {
-      { label = "CMake · Configure", description = "Configure the existing CMake build directory", run = cmake.configure },
-      { label = "CMake · List targets", description = "Inspect targets registered with CMake", run = cmake.targets },
+      { label = "CMake · Configure", description = "Configure the existing CMake build directory", run = function() cmake.configure(root) end },
+      { label = "CMake · List targets", description = "Inspect targets registered with CMake", run = function() cmake.targets(root) end },
     })
   end
 
   items[#items + 1] = { label = "Inspect project", description = "Review detected languages, build systems, test suites, and available tools", run = function() project_info(root) end }
   items[#items + 1] = { label = "Open project directory", description = "Open the project root in the current window", run = function() open_directory(root) end }
   if metadata.last_executable and vim.fn.filereadable(metadata.last_executable) == 1 then
-    items[#items + 1] = { label = "Rerun last executable", description = "Run the most recently launched binary", run = projects.rerun }
+    items[#items + 1] = { label = "Rerun last executable", description = "Run the most recently launched binary for this project", run = function() projects.rerun(root) end }
   end
   if registry.get(root) then
     items[#items + 1] = { label = "Forget project (keep files)", description = "Remove it from YAP without deleting its folder", run = function()
