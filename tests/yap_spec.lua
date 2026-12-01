@@ -1164,7 +1164,11 @@ describe("YAP C helper regressions", function()
     local root = vim.fn.tempname()
     vim.fn.mkdir(root .. "/.git", "p")
     vim.fn.mkdir(root .. "/include", "p")
+    vim.fn.mkdir(root .. "/src", "p")
     assert.are.equal(0, vim.fn.writefile({ "int widget_run(void);" }, root .. "/include/widget.h"))
+    assert.are.equal(0, vim.fn.writefile({
+      '#include "widget.h"', "", "void app(void) {", "  widget_run();", "}",
+    }, root .. "/src/widget.c"))
     local child = {
       type = function() return "function_declarator" end,
       iter_children = function() return function() end end,
