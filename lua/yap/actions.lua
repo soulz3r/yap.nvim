@@ -169,8 +169,7 @@ function M.project_items(root)
     end
 
     local supports_generated_tests = require("yap.project_inspection").has_language(info, "Bash")
-      or require("yap.project_inspection").has_language(info, "C")
-      or require("yap.project_inspection").has_language(info, "C++")
+      or info.has_c_sources == true
     if supports_generated_tests then
       local has_tests = #available_test_systems > 0
       items[#items + 1] = {
@@ -188,12 +187,10 @@ function M.project_items(root)
 
   if features.cmake and build_system == "cmake" then
     local cmake = require("yap.cmake")
+    -- Build, run, clean, and test already use the detected CMake backend
+    -- through the generic project actions above. Keep only CMake-specific tools.
     vim.list_extend(items, {
       { label = "CMake · Configure", description = "Configure the existing CMake build directory", run = cmake.configure },
-      { label = "CMake · Build", description = "Build using the existing CMake configuration", run = cmake.build },
-      { label = "CMake · Run", description = "Run the CMake project's executable", run = cmake.run },
-      { label = "CMake · Clean", description = "Clean CMake-generated build artifacts", run = cmake.clean },
-      { label = "CMake · Run tests", description = "Configure, build, and run CTest", run = cmake.test },
       { label = "CMake · List targets", description = "Inspect targets registered with CMake", run = cmake.targets },
     })
   end
@@ -298,15 +295,6 @@ local function action_palette()
       end },
       { "C · Format buffer", function() vim.cmd("CFormat") end },
       { "C · Format includes", function() vim.cmd("CIncludeFormat") end },
-    })
-  end
-
-  if features.cmake and projects.detect_build_system(root or vim.fn.getcwd()) == "cmake" then
-    local cmake = require("yap.cmake")
-    vim.list_extend(items, {
-      { "CMake · Configure", cmake.configure }, { "CMake · Build", cmake.build },
-      { "CMake · Run", cmake.run }, { "CMake · Clean", cmake.clean },
-      { "CMake · Tests", cmake.test }, { "CMake · List targets", cmake.targets },
     })
   end
 
