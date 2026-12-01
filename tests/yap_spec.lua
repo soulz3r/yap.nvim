@@ -1693,6 +1693,72 @@ describe("YAP CTest lifecycle", function()
   end)
   after_each(function() vim.fn.delete(root, "rf") end)
 
+  it("discovers and runs a user-owned nested CTest suite after replacing the generated example", function()
+    local files = require("yap.c_project").render("sample", "cmake", "application", "ctest")
+    for path, content in pairs(files) do
+      local absolute = vim.fs.joinpath(root, path)
+      vim.fn.mkdir(vim.fs.dirname(absolute), "p")
+      assert.are.equal(0, vim.fn.writefile(vim.split(content, "\\n", { trimempty = true }), absolute))
+    end
+
+    -- Replace YAP's sample runner with a user-owned runner and nested helper.
+    vim.fn.delete(root .. "/tests/test_main.c")
+    vim.fn.delete(root .. "/tests/nested/extra_test.c")
+    vim.fn.mkdir(root .. "/tests/unit", "p")
+    vim.fn.mkdir(root .. "/tests/support", "p")
+    assert.are.equal(0, vim.fn.writefile({
+      '#include "sample.h"', "#include <assert.h>", "",
+      "int user_helper_test(void);", "",
+      "int main(void)", "{",
+      "  assert(sample_run() == 0);",
+      "  assert(user_helper_test() == 1);",
+      "  return 0;",
+      "}",
+    }, root .. "/tests/unit/test_main.c"))
+    assert.are.equal(0, vim.fn.writefile({
+      "int user_helper_test(void)", "{", "  return 1;", "}",
+    }, root .. "/tests/support/helper_test.c"))
+
+    local available = require("yap.test_systems").available(root)
+    assert.is_true(vim.tbl_contains(available, "ctest"))
+
+    local cmake, ctest = vim.fn.exepath("cmake"), vim.fn.exepath("ctest")
+    local compiler = vim.fn.exepath("clang") ~= "" or vim.fn.exepath("gcc") ~= "" or vim.fn.exepath("cc") ~= ""
+    if cmake == "" or ctest == "" or not compiler then return end
+
+    local configure = vim.system({ cmake, "-S", root, "-B", root .. "/build" }, {
+      cwd = root, text = true,
+    }):wait()
+    assert.are.equal(0, configure.code, (configure.stdout or "") .. (configure.stderr or ""))
+
+    local build = vim.system({ cmake, "--build", root .. "/build" }, {
+      cwd = root, text = true,
+    }):wait()
+    assert.are.equal(0, build.code, (build.stdout or "") .. (build.stderr or ""))
+
+    local run = vim.system({ ctest, "--test-dir", root .. "/build", "--output-on-failure" }, {
+      cwd = root, text = true,
+    }):wait()
+    assert.are.equal(0, run.code, (run.stdout or "") .. (run.stderr or ""))
+    assert.is_truthy((run.stdout or ""):find("100%% tests passed", 1, true))
+
+    -- CONFIGURE_DEPENDS must also remove the registration when the last
+    -- user test disappears, rather than leaving a stale CTest entry behind.
+    vim.fn.delete(root .. "/tests/unit", "rf")
+    vim.fn.delete(root .. "/tests/support", "rf")
+    local rebuild = vim.system({ cmake, "--build", root .. "/build" }, {
+      cwd = root, text = true,
+    }):wait()
+    assert.are.equal(0, rebuild.code, (rebuild.stdout or "") .. (rebuild.stderr or ""))
+    assert.is_false(vim.tbl_contains(require("yap.test_systems").available(root), "ctest"))
+    local listing = vim.system({ ctest, "--test-dir", root .. "/build", "--show-only=json-v1" }, {
+      cwd = root, text = true,
+    }):wait()
+    assert.are.equal(0, listing.code, (listing.stdout or "") .. (listing.stderr or ""))
+    local decoded = vim.json.decode(listing.stdout)
+    assert.are.equal(0, #decoded.tests)
+  end)
+
   it("keeps generated CMake projects configurable after their test directory is removed", function()
     local files = require("yap.c_project").render("sample", "cmake", "application", "ctest")
     for path, content in pairs(files) do
