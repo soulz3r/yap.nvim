@@ -99,6 +99,7 @@ function M.project_items(root)
   local items = {}
   local build_system = projects.detect_build_system(root)
   local metadata = registry.get(root) or {}
+  local config = require("yap.project_config").load(root) or {}
 
   if build_system then
     local _, available_executables = projects.list_executables(root)
@@ -132,12 +133,11 @@ function M.project_items(root)
     }
   end
 
-  local config = require("yap.project_config").load(root) or {}
-  if build_system == "cmake" and not require("yap.test_systems.ctest").detect(root, config) then
+  if not test_system then
     items[#items + 1] = {
-      label = "Enable CTest",
-      description = "Add CTest support to the existing CMake project",
-      run = function() require("yap.test_systems.ctest").enable(root) end,
+      label = "Enable tests",
+      description = "Add a runnable example test suite for this existing project",
+      run = function() require("yap.test_systems.enable").prompt(root) end,
     }
   end
 

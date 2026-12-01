@@ -8,12 +8,24 @@ end
 
 function M.detect(root, config)
   if config and config.build_system and config.build_system ~= "meson" then return false end
-  return (config and config.test_system == "meson") or vim.fn.filereadable(root .. "/meson.build") == 1
+  local files = vim.fs.find("meson.build", { path = root, type = "file" })
+  for _, path in ipairs(files) do
+    local relative = vim.fs.relpath(root, path) or ""
+    relative = relative:gsub("\\", "/")
+    if not relative:match("^build/") and not relative:match("^%.git/") then
+      local content = table.concat(vim.fn.readfile(path), "\n")
+      if content:match("^%s*test%s*%(") or content:match("\n%s*test%s*%(") then return true end
+    end
+  end
+  return false
 end
 
 function M.discover(root)
   local directory = build_directory(root)
-  if vim.fn.isdirectory(directory) ~= 1 then return {}, "Configure the Meson project before discovering tests" end
+  if vim.fn.isdirectory(directory) ~= 1
+    or vim.fn.filereadable(vim.fs.joinpath(directory, "meson-private", "coredata.dat")) ~= 1 then
+    return { "All tests" }
+  end
   local meson = vim.fn.exepath("meson")
   if meson == "" then return {}, "meson is not installed or available in PATH" end
 
@@ -29,15 +41,19 @@ function M.discover(root)
     if type(test.name) == "string" then names[#names + 1] = test.name end
   end
   table.sort(names)
+  if #names == 0 then return { "All tests" } end
   return names
 end
 
 function M.run(root, selected)
   local meson = vim.fn.exepath("meson")
   if meson == "" then return vim.notify("meson is not installed or available in PATH", vim.log.levels.ERROR) end
-  local args = { "test", "-C", build_directory(root), "--print-errorlogs" }
-  if selected and selected ~= "" then args[#args + 1] = selected end
-  return projects.run_task({ command = meson, args = args, label = "Meson tests" }, root)
+  projects.build(root, nil, function(ok)
+    if not ok then return end
+    local args = { "test", "-C", build_directory(root), "--print-errorlogs" }
+    if selected and selected ~= "" and selected ~= "All tests" then args[#args + 1] = selected end
+    projects.run_task({ command = meson, args = args, label = "Meson tests" }, root)
+  end)
 end
 
 return M

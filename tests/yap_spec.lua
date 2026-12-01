@@ -90,6 +90,7 @@ describe("YAP project configuration", function()
     assert.is_true(config.validate({ version = 1, build_system = "meson", test_system = "meson" }))
     assert.is_true(config.validate({ version = 1, test_system = "bats" }))
     assert.is_true(config.validate({ version = 1, build_system = "make", test_system = "script" }))
+    assert.is_true(config.validate({ version = 1, build_system = "make", test_system = "make" }))
     assert.is_false(config.validate({ version = 1, build_system = "make", test_system = "ctest" }))
     assert.is_false(config.validate({ version = 1, build_system = "cmake", test_system = "meson" }))
     assert.is_false(config.validate({ version = 1, build_system = "cmake", test_system = "unity" }))
@@ -190,6 +191,86 @@ describe("YAP project templates", function()
   end)
 end)
 
+describe("YAP existing-project test setup", function()
+  local enable
+
+  before_each(function()
+    package.loaded["yap.test_systems.enable"] = nil
+    enable = require("yap.test_systems.enable")
+  end)
+
+  it("adds a runnable CTest example without replacing CMake configuration", function()
+    local root = vim.fn.tempname()
+    vim.fn.mkdir(root, "p")
+    local cmake = root .. "/CMakeLists.txt"
+    assert.are.equal(0, vim.fn.writefile({
+      "cmake_minimum_required(VERSION 3.21)",
+      "project(existing C)",
+      "include(CTest)",
+      "add_executable(existing src/main.c)",
+    }, cmake))
+    local original = table.concat(vim.fn.readfile(cmake), "\n")
+
+    assert.is_true(enable.enable(root, "cmake"))
+    local updated = table.concat(vim.fn.readfile(cmake), "\n")
+    assert.is_truthy(updated:find(original, 1, true))
+    assert.is_truthy(updated:find("add_test(NAME yap_example_tests", 1, true))
+    assert.are.equal(1, vim.fn.filereadable(root .. "/tests/yap_example/test_main.c"))
+    assert.are.equal(1, vim.fn.filereadable(root .. "/tests/yap_example/example_test.c"))
+    assert.are.equal("ctest", require("yap.test_systems").detect(root))
+    vim.fn.delete(root, "rf")
+  end)
+
+  it("adds a Meson test target to an existing Meson project", function()
+    local root = vim.fn.tempname()
+    vim.fn.mkdir(root, "p")
+    local path = root .. "/meson.build"
+    assert.are.equal(0, vim.fn.writefile({ "project('existing', 'c')", "test('smoke', find_program('true'))" }, path))
+    assert.is_true(enable.enable(root, "meson"))
+    local updated = table.concat(vim.fn.readfile(path), "\n")
+    assert.is_truthy(updated:find("test('yap-example'", 1, true))
+    assert.are.equal("meson", require("yap.test_systems").detect(root))
+    vim.fn.delete(root, "rf")
+  end)
+
+  it("adds a collision-safe Make target and standalone runner", function()
+    local root = vim.fn.tempname()
+    vim.fn.mkdir(root, "p")
+    assert.are.equal(0, vim.fn.writefile({ "all:", "\t@echo build" }, root .. "/Makefile"))
+    assert.is_true(enable.enable(root, "make"))
+    local makefile = table.concat(vim.fn.readfile(root .. "/Makefile"), "\n")
+    assert.is_truthy(makefile:find(".PHONY: test", 1, true))
+    assert.are.equal(1, vim.fn.filereadable(root .. "/tests/run.sh"))
+    assert.are.equal("make", require("yap.test_systems").detect(root))
+    local targets = assert(require("yap.test_systems").discover(root))
+    assert.are.same({ "test" }, targets)
+    vim.fn.delete(root, "rf")
+  end)
+
+  it("adds a runnable test setup to a folder without a build system", function()
+    local root = vim.fn.tempname()
+    vim.fn.mkdir(root, "p")
+    assert.is_true(enable.enable(root, "script"))
+    assert.are.equal(1, vim.fn.filereadable(root .. "/tests/run.sh"))
+    assert.are.equal("script", require("yap.test_systems").detect(root))
+    local clang, bash = vim.fn.exepath("clang"), vim.fn.exepath("bash")
+    if clang ~= "" and bash ~= "" then
+      local result = vim.system({ bash, "tests/run.sh" }, { cwd = root, text = true }):wait()
+      assert.are.equal(0, result.code, result.stdout .. "\\n" .. result.stderr)
+    end
+    vim.fn.delete(root, "rf")
+  end)
+
+  it("never overwrites an existing sample directory", function()
+    local root = vim.fn.tempname()
+    vim.fn.mkdir(root .. "/tests/yap_example", "p")
+    assert.are.equal(0, vim.fn.writefile({ "keep me" }, root .. "/tests/yap_example/test_main.c"))
+    assert.is_false(enable.enable(root, "script"))
+    assert.are.same({ "keep me" }, vim.fn.readfile(root .. "/tests/yap_example/test_main.c"))
+    vim.fn.delete(root, "rf")
+  end)
+end)
+
 describe("YAP test-system detection", function()
   local systems = require("yap.test_systems")
 
@@ -205,10 +286,24 @@ describe("YAP test-system detection", function()
     vim.fn.delete(root, "rf")
   end)
 
+  it("offers Enable tests when a build project has no registered test suite", function()
+    local root = vim.fn.tempname()
+    vim.fn.mkdir(root, "p")
+    assert.are.equal(0, vim.fn.writefile({
+      "cmake_minimum_required(VERSION 3.21)",
+      "project(existing C)",
+      "include(CTest)",
+    }, root .. "/CMakeLists.txt"))
+    assert.is_nil(systems.detect(root))
+    local labels = vim.tbl_map(function(item) return item.label end, require("yap.actions").project_items(root))
+    assert.is_true(vim.tbl_contains(labels, "Enable tests"))
+    vim.fn.delete(root, "rf")
+  end)
+
   it("detects existing CTest and Meson projects without YAP metadata", function()
     local cmake_root = vim.fn.tempname()
     vim.fn.mkdir(cmake_root, "p")
-    assert.are.equal(0, vim.fn.writefile({ "include(CTest)" }, cmake_root .. "/CMakeLists.txt"))
+    assert.are.equal(0, vim.fn.writefile({ "include(CTest)", "add_test(NAME smoke COMMAND cmake -E true)" }, cmake_root .. "/CMakeLists.txt"))
     assert.are.equal("ctest", systems.detect(cmake_root))
     vim.fn.mkdir(cmake_root .. "/tests", "p")
     assert.are.equal(0, vim.fn.writefile({ "@test \"helper\" { true; }" }, cmake_root .. "/tests/helper.bats"))
@@ -217,9 +312,23 @@ describe("YAP test-system detection", function()
 
     local meson_root = vim.fn.tempname()
     vim.fn.mkdir(meson_root, "p")
-    assert.are.equal(0, vim.fn.writefile({ "project('sample', 'c')" }, meson_root .. "/meson.build"))
+    assert.are.equal(0, vim.fn.writefile({ "project('sample', 'c')", "test('smoke', find_program('true'))" }, meson_root .. "/meson.build"))
     assert.are.equal("meson", systems.detect(meson_root))
     vim.fn.delete(meson_root, "rf")
+  end)
+
+  it("detects existing Make test and check targets", function()
+    local root = vim.fn.tempname()
+    vim.fn.mkdir(root, "p")
+    assert.are.equal(0, vim.fn.writefile({
+      "test:",
+      "\\t@echo running tests",
+      "check:",
+      "\\t@echo checking",
+    }, root .. "/Makefile"))
+    assert.are.equal("make", systems.detect(root))
+    assert.are.same({ "test", "check" }, systems.discover(root))
+    vim.fn.delete(root, "rf")
   end)
 
   it("adds a test action for a Bash-only project without a build system", function()
@@ -237,7 +346,7 @@ describe("YAP test-system detection", function()
     local root = vim.fn.tempname()
     vim.fn.mkdir(root, "p")
     vim.fn.mkdir(root .. "/.yap", "p")
-    assert.are.equal(0, vim.fn.writefile({ "include(CTest)" }, root .. "/CMakeLists.txt"))
+    assert.are.equal(0, vim.fn.writefile({ "include(CTest)", "add_test(NAME smoke COMMAND cmake -E true)" }, root .. "/CMakeLists.txt"))
     assert.are.equal(0, vim.fn.writefile({
       '{"version":1,"build_system":"cmake","test_system":"none"}',
     }, root .. "/.yap/project.json"))

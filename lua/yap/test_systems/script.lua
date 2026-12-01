@@ -14,8 +14,7 @@ local function files(root)
 end
 
 function M.detect(root, config)
-  return (config and config.test_system == "script")
-    or vim.fn.filereadable(vim.fs.joinpath(root, "tests", "run.sh")) == 1
+  return vim.fn.filereadable(vim.fs.joinpath(root, "tests", "run.sh")) == 1
 end
 
 function M.discover(root)
