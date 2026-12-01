@@ -80,7 +80,11 @@ local function build_directory(root)
 end
 
 local function project_root(path)
-	path = vim.fn.fnamemodify(path or vim.fn.getcwd(), ":p")
+	if path == nil or path == "" then
+		local buffer_path = vim.api.nvim_buf_get_name(0)
+		path = buffer_path ~= "" and not buffer_path:match("^%a[%w+.-]*://") and buffer_path or vim.fn.getcwd()
+	end
+	path = vim.fn.fnamemodify(path, ":p")
 
 	if vim.fn.isdirectory(path) ~= 1 then
 		path = vim.fs.dirname(path)
@@ -1245,10 +1249,18 @@ function M.run_binary(file, root, args)
 	launch(file, root, append, args)
 end
 
-function M.rerun()
+function M.rerun(path)
 	local previous
+	local selected_root = path and project_root(path) or nil
 	for root, run in pairs(last_runs) do
-		if type(run) == "table" then
+		local recorded_root = vim.fs.normalize(root)
+		local wanted_root = selected_root and vim.fs.normalize(selected_root) or nil
+		if paths.is_windows then
+			recorded_root = recorded_root:lower()
+			if wanted_root then wanted_root = wanted_root:lower() end
+		end
+		local matches_root = not wanted_root or recorded_root == wanted_root
+		if matches_root and type(run) == "table" then
 			local metadata = registry.get(root) or {}
 			local timestamp = run.last_run or metadata.last_run or 0
 			if not previous or timestamp > previous.last_run then
