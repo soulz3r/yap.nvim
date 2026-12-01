@@ -946,7 +946,18 @@ function M.run_task(task, path)
 			return vim.notify("Task working directory must resolve inside the project", vim.log.levels.ERROR)
 		end
 	end
-  if task.args ~= nil and type(task.args) ~= "table" then return vim.notify("Task arguments must be an array", vim.log.levels.ERROR) end
+  if task.args ~= nil then
+    if type(task.args) ~= "table" then return vim.notify("Task arguments must be an array", vim.log.levels.ERROR) end
+    local count, maximum = 0, 0
+    for index, arg in pairs(task.args) do
+      if type(index) ~= "number" or index < 1 or index % 1 ~= 0 then
+        return vim.notify("Task arguments must be a dense array", vim.log.levels.ERROR)
+      end
+      if type(arg) ~= "string" then return vim.notify("Task arguments must contain only strings", vim.log.levels.ERROR) end
+      count, maximum = count + 1, math.max(maximum, index)
+    end
+    if count ~= maximum then return vim.notify("Task arguments must not contain missing entries", vim.log.levels.ERROR) end
+  end
   if task.env ~= nil then
     if type(task.env) ~= "table" then return vim.notify("Task environment must be a table", vim.log.levels.ERROR) end
     for key, value in pairs(task.env) do
