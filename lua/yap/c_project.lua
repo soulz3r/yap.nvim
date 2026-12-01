@@ -265,7 +265,7 @@ local function make_files(name, build_system, project_type, test_system)
 	if test_system == "ctest" then
 		files = vim.tbl_extend("force", files, test_files(name, engine))
 		if engine then
-			files["CMakeLists.txt"] = files["CMakeLists.txt"]:gsub("add_subdirectory%(testbed%)", "add_subdirectory(testbed)\ninclude(CTest)\nif(BUILD_TESTING AND EXISTS \"\${CMAKE_CURRENT_SOURCE_DIR}/tests/CMakeLists.txt\")\n\tadd_subdirectory(tests)\nendif()")
+			files["CMakeLists.txt"] = files["CMakeLists.txt"]:gsub("add_subdirectory%(testbed%)", "add_subdirectory(testbed)\ninclude(CTest)\nif(BUILD_TESTING AND EXISTS \"${CMAKE_CURRENT_SOURCE_DIR}/tests/CMakeLists.txt\")\n\tadd_subdirectory(tests)\nendif()")
 		else
 			files["CMakeLists.txt"] = files["CMakeLists.txt"] .. join({
 				"include(CTest)", "if(BUILD_TESTING)",
