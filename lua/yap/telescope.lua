@@ -332,7 +332,7 @@ function M.setup(opts)
 				{ label = "C · Format includes", run = function() vim.cmd("CIncludeFormat") end },
 			})
 		end
-		if projects.detect_build_system(root) == "cmake" then
+		if (not opts.cmake or opts.cmake.enabled ~= false) and projects.detect_build_system(root) == "cmake" then
 			local cmake = require("yap.cmake")
 			vim.list_extend(items, {
 				{ label = "CMake · Configure", run = cmake.configure },
