@@ -776,6 +776,37 @@ local function get_build_command(root, append, selected_script)
 	return nil
 end
 
+local function build_configurations(root)
+  local cache = vim.fs.joinpath(build_directory(root), "CMakeCache.txt")
+  local configurations = {}
+  if vim.fn.filereadable(cache) == 1 then
+    for _, line in ipairs(vim.fn.readfile(cache)) do
+      local values = line:match("^CMAKE_CONFIGURATION_TYPES:[^=]*=(.*)$")
+      local build_type = line:match("^CMAKE_BUILD_TYPE:[^=]*=(.*)$")
+      if values and values ~= "" then
+        for value in values:gmatch("[^;]+") do configurations[#configurations + 1] = value end
+      elseif build_type and build_type ~= "" then
+        configurations[#configurations + 1] = build_type
+      end
+    end
+  end
+  if #configurations == 0 and paths.is_windows then
+    configurations = { "Debug", "Release", "RelWithDebInfo", "MinSizeRel" }
+  end
+  return configurations
+end
+
+local function executable_directories(root)
+  local build = build_directory(root)
+  local directories = { root, root .. "/bin", build .. "/bin", build }
+  for _, configuration in ipairs(build_configurations(root)) do
+    directories[#directories + 1] = build .. "/bin/" .. configuration
+    directories[#directories + 1] = build .. "/" .. configuration .. "/bin"
+    directories[#directories + 1] = build .. "/" .. configuration
+  end
+  return directories
+end
+
 local function find_project_executable(root)
 	local config = require("yap.project_config").load(root)
 	if config and config.executable and config.executable ~= "" then
@@ -785,18 +816,27 @@ local function find_project_executable(root)
 	local name = vim.fn.fnamemodify(root, ":t")
 	local suffix = paths.is_windows and ".exe" or ""
 	for _, executable_name in ipairs({ name, name .. "_testbed" }) do
-		for _, directory in ipairs({ "", "bin", vim.fs.relpath(root, build_directory(root)) .. "/bin", vim.fs.relpath(root, build_directory(root)) }) do
-			local executable = root .. "/" .. directory .. "/" .. executable_name .. suffix
-			if vim.fn.filereadable(executable) == 1 then
-				return executable
-			end
+		for _, directory in ipairs(executable_directories(root)) do
+			local executable = vim.fs.joinpath(directory, executable_name .. suffix)
+			if vim.fn.filereadable(executable) == 1 then return executable end
 		end
 	end
 end
 
 local function find_bin_executables(root)
 	local found, seen = {}, {}
-	for _, directory in ipairs({ root .. "/bin", build_directory(root) .. "/bin" }) do
+	local directories = executable_directories(root)
+	for index = #directories, 1, -1 do
+		local directory = directories[index]
+		if directory == root or directory == root .. "/bin" or directory == build_directory(root) .. "/bin"
+			or directory:find("/bin/", 1, true) or directory:match("/Debug$") or directory:match("/Release$")
+			or directory:match("/RelWithDebInfo$") or directory:match("/MinSizeRel$") then
+			directories[index] = directory
+		else
+			directories[index] = nil
+		end
+	end
+	for _, directory in ipairs(directories) do
 		if vim.fn.isdirectory(directory) == 1 then
 			for _, file in ipairs(vim.fn.glob(directory .. "/*", false, true)) do
 				if vim.fn.isdirectory(file) == 0 then
