@@ -89,6 +89,7 @@ describe("YAP project configuration", function()
     assert.is_true(config.validate({ version = 1, build_system = "make", test_system = "none" }))
     assert.is_true(config.validate({ version = 1, build_system = "meson", test_system = "meson" }))
     assert.is_true(config.validate({ version = 1, test_system = "bats" }))
+    assert.is_true(config.validate({ version = 1, test_system = "bash" }))
     assert.is_true(config.validate({ version = 1, build_system = "make", test_system = "script" }))
     assert.is_true(config.validate({ version = 1, build_system = "make", test_system = "make" }))
     assert.is_false(config.validate({ version = 1, build_system = "make", test_system = "ctest" }))
@@ -314,6 +315,21 @@ describe("YAP existing-project test setup", function()
   end)
 end)
 
+
+describe("YAP generated C runner detection", function()
+  it("does not report a runner when its C test source directory is empty", function()
+    local root = vim.fn.tempname()
+    vim.fn.mkdir(root .. "/tests", "p")
+    assert.are.equal(0, vim.fn.writefile({ "#!/bin/sh", "exit 0" }, root .. "/tests/run.sh"))
+    local runner = require("yap.test_systems.script")
+    assert.is_false(runner.detect(root, {}))
+    assert.are.equal(0, vim.fn.writefile({ "int test(void) { return 0; }" }, root .. "/tests/test.c"))
+    assert.is_true(runner.detect(root, {}))
+    vim.fn.delete(root, "rf")
+  end)
+end)
+
+
 describe("YAP test-system detection", function()
   local systems = require("yap.test_systems")
 
@@ -515,6 +531,20 @@ describe("YAP generated project integration", function()
         vim.fn.delete(root, "rf")
       end
     end
+  end)
+end)
+
+
+
+describe("YAP generated compiler selection", function()
+  it("does not hardcode Clang in generated build and test scripts", function()
+    local generator = require("yap.c_project")
+    local shell = assert(generator.render("sample", "shell", "application"))
+    assert.is_truthy(shell["build.sh"]:find("command -v gcc", 1, true))
+    assert.is_truthy(shell["tests/run.sh"]:find("command -v cc", 1, true))
+    local make = assert(generator.render("sample", "make", "application"))
+    assert.is_truthy(make.Makefile:find("CC=cc", 1, true))
+    assert.is_nil(make.Makefile:find("CC := clang", 1, true))
   end)
 end)
 
@@ -954,6 +984,95 @@ describe("YAP explicit CMake test command", function()
   end)
 end)
 
+
+describe("YAP C helper regressions", function()
+  it("preserves r and n characters in include names", function()
+    local c = require("yap.c")
+    c.setup({ keymaps = false })
+    local buf = vim.api.nvim_create_buf(true, false)
+    vim.api.nvim_set_current_buf(buf)
+    vim.api.nvim_buf_set_lines(buf, 0, -1, false, { "int main(void) {", "}" })
+    local old_input = vim.ui.input
+    vim.ui.input = function(_, callback) callback("string.h") end
+    vim.cmd("YapInsertInclude")
+    vim.ui.input = old_input
+    assert.are.equal("#include <string.h>", vim.api.nvim_buf_get_lines(buf, 0, 1, false)[1])
+    vim.api.nvim_buf_delete(buf, { force = true })
+  end)
+
+  it("places struct initializers after the full declaration, not the cursor line", function()
+    local field_list = {
+      type = function() return "field_declaration_list" end,
+      iter_children = function() return function() end end,
+    }
+    local node = {
+      type = function() return "struct_specifier" end,
+      parent = function() return nil end,
+      iter_children = function() return function() return field_list end end,
+      end_ = function() return 3, 0 end,
+    }
+    local old_get_node, old_get_text = vim.treesitter.get_node, vim.treesitter.get_node_text
+    local old_input, old_ast = vim.fn.input, package.loaded["yap.c_ast"]
+    vim.treesitter.get_node = function() return node end
+    vim.treesitter.get_node_text = function() return "struct Widget" end
+    vim.fn.input = function(prompt) return prompt:match("Struct type") and "struct Widget" or "widget" end
+    package.loaded["yap.c_ast"] = { struct_fields = function() return { "count" } end }
+    require("yap.c_extra").setup({ keymaps = false })
+    local buf = vim.api.nvim_create_buf(true, false)
+    vim.api.nvim_set_current_buf(buf)
+    vim.bo[buf].filetype = "c"
+    vim.api.nvim_buf_set_lines(buf, 0, -1, false, { "struct Widget {", "  int count;", "};" })
+    vim.api.nvim_win_set_cursor(0, { 1, 0 })
+    vim.cmd("CStructInit")
+    local lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
+    assert.are.equal("};", lines[3])
+    assert.are.equal("struct Widget widget = {", lines[4])
+    assert.are.equal("\t.count = {0},", lines[5])
+    vim.treesitter.get_node, vim.treesitter.get_node_text = old_get_node, old_get_text
+    vim.fn.input, package.loaded["yap.c_ast"] = old_input, old_ast
+    vim.api.nvim_buf_delete(buf, { force = true })
+  end)
+
+  it("extracts declarations from include/ into the matching src/ file", function()
+    local root = vim.fn.tempname()
+    vim.fn.mkdir(root .. "/.git", "p")
+    vim.fn.mkdir(root .. "/include", "p")
+    assert.are.equal(0, vim.fn.writefile({ "int widget_run(void);" }, root .. "/include/widget.h"))
+    local child = {
+      type = function() return "function_declarator" end,
+      iter_children = function() return function() end end,
+    }
+    local declaration = {
+      type = function() return "declaration" end,
+      parent = function() return nil end,
+      iter_children = function() return function() return child end end,
+    }
+    local old_get_node, old_get_text = vim.treesitter.get_node, vim.treesitter.get_node_text
+    local old_ast = package.loaded["yap.c_ast"]
+    local change_plan = require("yap.change_plan")
+    local old_preview, captured = change_plan.preview, nil
+    vim.treesitter.get_node = function() return declaration end
+    vim.treesitter.get_node_text = function() return "int widget_run(void);" end
+    package.loaded["yap.c_ast"] = { declarator_name = function() return "widget_run" end }
+    change_plan.preview = function(plan) captured = plan end
+    local buf = vim.api.nvim_create_buf(true, false)
+    vim.api.nvim_buf_set_name(buf, root .. "/include/widget.h")
+    vim.api.nvim_set_current_buf(buf)
+    vim.bo[buf].filetype = "c"
+    require("yap.c_extra").setup({ keymaps = false })
+    vim.cmd("CExtractDefinition")
+    assert.is_table(captured)
+    assert.are.equal("src/widget.c", captured.changes[1].path)
+    assert.is_truthy(captured.changes[1].content:find('#include "widget.h"', 1, true))
+    vim.treesitter.get_node, vim.treesitter.get_node_text = old_get_node, old_get_text
+    package.loaded["yap.c_ast"] = old_ast
+    change_plan.preview = old_preview
+    vim.api.nvim_buf_delete(buf, { force = true })
+    vim.fn.delete(root, "rf")
+  end)
+end)
+
+
 describe("YAP project root detection", function()
   it("recognizes a project with only YAP metadata", function()
     local root = vim.fn.tempname()
@@ -966,6 +1085,27 @@ describe("YAP project root detection", function()
     vim.fn.delete(root, "rf")
   end)
 end)
+
+
+
+  it("uses the current file's project before an unrelated working directory", function()
+    local root, other = vim.fn.tempname(), vim.fn.tempname()
+    vim.fn.mkdir(root .. "/.git", "p")
+    vim.fn.mkdir(root .. "/src", "p")
+    vim.fn.mkdir(other, "p")
+    assert.are.equal(0, vim.fn.writefile({ "int main(void) { return 0; }" }, root .. "/src/main.c"))
+    local original_buf, original_cwd = vim.api.nvim_get_current_buf(), vim.fn.getcwd()
+    local buf = vim.api.nvim_create_buf(true, false)
+    vim.api.nvim_buf_set_name(buf, root .. "/src/main.c")
+    vim.api.nvim_set_current_buf(buf)
+    vim.api.nvim_set_current_dir(other)
+    assert.are.equal(vim.fs.normalize(root), vim.fs.normalize(require("yap.projects").get_root()))
+    vim.api.nvim_set_current_buf(original_buf)
+    vim.api.nvim_set_current_dir(original_cwd)
+    vim.api.nvim_buf_delete(buf, { force = true })
+    vim.fn.delete(root, "rf")
+    vim.fn.delete(other, "rf")
+  end)
 
 
 describe("YAP build-system detection", function()
@@ -1342,8 +1482,13 @@ describe("YAP C test-system choices", function()
     vim.fn.mkdir(root, "p")
     vim.fn.mkdir(root .. "/src", "p")
     assert.are.equal(0, vim.fn.writefile({ "int main() { return 0; }" }, root .. "/src/main.cpp"))
+    vim.fn.mkdir(root .. "/include", "p")
+    assert.are.equal(0, vim.fn.writefile({ "struct Widget;" }, root .. "/include/widget.h"))
     local info = require("yap.project_inspection").inspect(root)
+    assert.is_false(info.has_c_sources)
     assert.are.same({}, require("yap.test_systems.enable").choices(info.build_system, info))
+    local labels = vim.tbl_map(function(item) return item.label end, require("yap.actions").project_items(root))
+    assert.is_false(vim.tbl_contains(labels, "Enable tests"))
     vim.fn.delete(root, "rf")
   end)
 end)
