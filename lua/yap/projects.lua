@@ -107,7 +107,15 @@ local function project_root(path)
 		path = vim.fs.dirname(path)
 	end
 
-	local root = vim.fs.root(path, root_markers) or registered_project_root(path) or path
+	local root = vim.fs.root(path, root_markers)
+	local registered = registered_project_root(path)
+	if registered then
+		local relative = root and vim.fs.relpath(root, registered) or nil
+		if not root or (relative and relative ~= "." and relative ~= ".." and not relative:match("^%.%.[/\\]")) then
+			root = registered
+		end
+	end
+	root = root or path
 	if vim.fs.basename(root) == ".yap" and vim.fn.filereadable(root .. "/project.json") == 1 then
 		root = vim.fs.dirname(root)
 	end
