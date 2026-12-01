@@ -190,7 +190,7 @@ local function add_build_files(files, name, build_system, engine)
 		else
 			vim.list_extend(root, {
 				"file(GLOB_RECURSE PROJECT_LIBRARY_SOURCES CONFIGURE_DEPENDS \"${CMAKE_CURRENT_SOURCE_DIR}/src/*.c\")",
-				"list(REMOVE_ITEM PROJECT_LIBRARY_SOURCES \\"${CMAKE_CURRENT_SOURCE_DIR}/src/main.c\\")",
+				"list(REMOVE_ITEM PROJECT_LIBRARY_SOURCES \"${CMAKE_CURRENT_SOURCE_DIR}/src/main.c\")",
 				"add_library(" .. name .. "_core STATIC ${PROJECT_LIBRARY_SOURCES})",
 				"target_include_directories(" .. name .. "_core PUBLIC \"${CMAKE_CURRENT_SOURCE_DIR}/include\")",
 				"add_executable(" .. name .. " src/main.c)",
@@ -323,7 +323,7 @@ local function make_files(name, build_system, project_type, test_system)
 	if test_system == "ctest" then
 		vim.list_extend(readme, {
 			"## Tests", "",
-			"Tests live under tests/. The generated test_main.c is the test entry point and nested test source files are compiled recursively. Add test functions to the suite and call them from test_main.c.",
+			"Tests live under tests/. CMake discovers every .c file recursively, including nested folders. Keep exactly one main() in the test sources: extend the generated test_main.c with your test functions, or replace it with your own test runner.",
 			"",
 			"    cmake -S . -B build",
 			"    cmake --build build",
