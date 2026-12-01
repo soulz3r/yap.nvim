@@ -7,12 +7,13 @@ local function test_files(root)
   end, { path = root, type = "file" })
 
   local files = {}
+  local ignored = { [".git"] = true, ["build"] = true, ["node_modules"] = true, ["vendor"] = true,
+    [".venv"] = true, ["target"] = true, ["dist"] = true, [".cache"] = true }
   for _, path in ipairs(found) do
     local relative = vim.fs.relpath(root, path)
     if relative then relative = relative:gsub("\\", "/") end
-    if relative and not relative:match("^%.git/") and not relative:match("^build/") then
-      files[#files + 1] = relative
-    end
+    local first = relative and relative:match("^([^/]+)")
+    if relative and not ignored[first] then files[#files + 1] = relative end
   end
   table.sort(files)
   return files
