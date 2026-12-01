@@ -164,7 +164,7 @@ function M.enable(root, system)
     if not ok then return vim.notify(err, vim.log.levels.ERROR, { title = "YAP Tests" }) end
   end
 
-  local command_hint = system == "make" and " or make test"
+  local command_hint = system == "make" and " or make yap-test"
     or (system == "shell" or system == "script" or system == nil) and " or bash tests/run.sh"
     or ""
   vim.notify(
