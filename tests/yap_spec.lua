@@ -168,6 +168,8 @@ describe("YAP project templates", function()
     assert.is_truthy(engine["engine/CMakeLists.txt"]:find("GLOB_RECURSE ENGINE_SOURCES CONFIGURE_DEPENDS src/*.c", 1, true))
     local make = assert(generator.render("sample", "make", "application"))
     assert.is_truthy(make["tests/run.sh"])
+    assert.is_truthy(make["tests/run.sh"]:find("command -v gcc", 1, true))
+    assert.is_truthy(make["tests/run.sh"]:find("command -v cc", 1, true))
     assert.is_truthy(make.Makefile:find("bash tests/run.sh", 1, true))
   end)
 
