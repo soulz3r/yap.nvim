@@ -16,7 +16,7 @@ function M.detect(root, config)
 
   local files = vim.fs.find("CMakeLists.txt", { path = root, type = "file" })
   for _, path in ipairs(files) do
-    local relative = (vim.fs.relpath(root, path) or ""):gsub("\\\\", "/")
+    local relative = (vim.fs.relpath(root, path) or ""):gsub("\\", "/")
     if not relative:match("^build/") and not relative:match("^%.git/") then
       local content = table.concat(vim.fn.readfile(path), "\n"):lower()
       if content:match("add_test%s*%(")
