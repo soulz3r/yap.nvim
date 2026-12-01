@@ -28,25 +28,42 @@ local function choose(items, prompt, format, callback)
   end)
 end
 
-local function arguments(callback)
-  vim.ui.input({ prompt = "Program arguments: " }, function(value)
+local function format_arguments(args)
+  local values = {}
+  for _, value in ipairs(args or {}) do
+    if value == "" or value:find("[%s\\\"']") then
+      values[#values + 1] = '"' .. value:gsub("\\\\", "\\\\\\\\"):gsub('"', '\\\"') .. '"'
+    else
+      values[#values + 1] = value
+    end
+  end
+  return table.concat(values, " ")
+end
+
+local function arguments(root, executable_path, callback)
+  local metadata = registry.get(root) or {}
+  local default = format_arguments(metadata.last_args)
+  vim.ui.input({ prompt = "Program arguments: ", default = default }, function(value)
     if value == nil then return end
     local args, err = projects.parse_args(value)
     if not args then return notify_error(err) end
+    registry.update(root, { last_args = vim.deepcopy(args) })
     callback(args)
   end)
 end
 
 local function run(root)
-  arguments(function(args) projects.run(root, args) end)
+  root = projects.get_root(root)
+  arguments(root, projects.project_executable(root), function(args) projects.run(root, args) end)
 end
 
 local function executable(root)
+  root = projects.get_root(root)
   local _, files = projects.list_executables(root)
   choose(files, "Choose executable", function(path)
     return vim.fn.fnamemodify(path, ":t") .. "  " .. path
   end, function(path)
-    arguments(function(args) projects.run_binary(path, root, args) end)
+    arguments(root, path, function(args) projects.run_binary(path, root, args) end)
   end)
 end
 
