@@ -261,44 +261,54 @@ local function current_project()
   return nil
 end
 
-local function action_palette()
+function M.palette_items()
   local items = {
-    { "Projects · Open project picker", project_picker },
-    { "Projects · Add current directory", function() add_project(vim.fn.getcwd()) end },
-    { "Projects · Add directory...", function() add_directory_prompt(false) end },
-    { "Projects · Generate project", function() require("yap.c_project").prompt() end },
-    { "Projects · Clone GitHub repository", function() require("yap.git").prompt() end },
-    { "Projects · Clear saved project list", function() vim.cmd("YapProjectsClear") end },
-    { "Projects · Prune missing projects", function() vim.cmd("YapProjectsPrune") end },
-    { "YAP · Health check", function() require("yap.health").check() end },
+    { label = "Projects · Open project picker", description = "Browse registered and discovered project folders", run = project_picker },
+    { label = "Projects · Add current directory", description = "Save the current working directory in YAP", run = function() add_project(vim.fn.getcwd()) end },
+    { label = "Projects · Add directory...", description = "Register any existing folder, including non-build folders", run = function() add_directory_prompt(false) end },
+    { label = "Projects · Generate project", description = "Create a C project from a guided template", run = function() require("yap.c_project").prompt() end },
+    { label = "Projects · Clone GitHub repository", description = "Clone a GitHub repository into a chosen parent directory", run = function() require("yap.git").prompt() end },
+    { label = "Projects · Clear saved project list", description = "Forget all saved entries without deleting project folders", run = function() vim.cmd("YapProjectsClear") end },
+    { label = "Projects · Prune missing projects", description = "Remove registry entries whose folders no longer exist", run = function() vim.cmd("YapProjectsPrune") end },
+    { label = "YAP · Health check", description = "Check tools, optional integrations, and project state", run = function() require("yap.health").check() end },
   }
 
   local root = current_project()
   if root then
     for _, item in ipairs(M.project_items(root)) do
-      items[#items + 1] = { "Project · " .. item.label, item.run }
+      items[#items + 1] = {
+        label = "Project · " .. item.label,
+        description = item.description,
+        run = item.run,
+      }
     end
   end
 
   local ft = vim.bo.filetype
-  if vim.tbl_contains({ "c", "cpp", "objc", "objcpp", "h", "hpp" }, ft) then
+  if vim.tbl_contains({ "c", "cpp", "objc", "objcpp", "h", "hpp", "hh", "hxx" }, ft) then
     vim.list_extend(items, {
-      { "C · Switch source/header", function() vim.cmd("CSwitchHeader") end },
-      { "C · Insert include", function() vim.cmd("YapInsertInclude") end },
-      { "C · Project information", function() vim.cmd("CProjectInfo") end },
-      { "C · Extract definition", function() vim.cmd("CExtractDefinition") end },
-      { "C · Struct initializer", function() vim.cmd("CStructInit") end },
-      { "C · Create module", function()
+      { label = "C · Switch source/header", description = "Open the matching implementation or header", run = function() vim.cmd("CSwitchHeader") end },
+      { label = "C · Insert include", description = "Insert an include directive at the cursor", run = function() vim.cmd("YapInsertInclude") end },
+      { label = "C · Project information", description = "Inspect compile metadata and attached language servers", run = function() vim.cmd("CProjectInfo") end },
+      { label = "C · Extract definition", description = "Create a function definition stub from a header declaration", run = function() vim.cmd("CExtractDefinition") end },
+      { label = "C · Struct initializer", description = "Generate designated fields for the struct under the cursor", run = function() vim.cmd("CStructInit") end },
+      { label = "C · Create module", description = "Preview and create a matching header/source pair", run = function()
         vim.ui.input({ prompt = "New C module name: " }, function(name)
           if name and vim.trim(name) ~= "" then vim.cmd("CNewModule " .. vim.fn.fnameescape(vim.trim(name))) end
         end)
       end },
-      { "C · Format buffer", function() vim.cmd("CFormat") end },
-      { "C · Format includes", function() vim.cmd("CIncludeFormat") end },
+      { label = "C · Format buffer", description = "Format the current buffer with clang-format", run = function() vim.cmd("CFormat") end },
+      { label = "C · Format includes", description = "Deduplicate and group the include block", run = function() vim.cmd("CIncludeFormat") end },
     })
   end
 
-  choose(items, "YAP actions", function(item) return item[1] end, function(item) item[2]() end)
+  return items
+end
+
+local function action_palette()
+  choose(M.palette_items(), "YAP actions", function(item)
+    return item.label .. (item.description and "  ·  " .. item.description or "")
+  end, function(item) item.run() end)
 end
 
 function M.setup(opts)
