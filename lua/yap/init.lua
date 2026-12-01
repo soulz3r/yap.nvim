@@ -50,7 +50,10 @@ function M.setup(opts)
       dap = config.dap.enabled ~= false,
     },
   })
-  M.tasks.setup(vim.tbl_extend("force", config.tasks, { keymaps = config.keymaps }))
+  M.tasks.setup(vim.tbl_extend("force", config.tasks, {
+    keymaps = config.keymaps,
+    tests_enabled = config.tests.enabled ~= false,
+  }))
   if config.tests.enabled ~= false then M.tests.setup() end
   M.symbols.setup(vim.tbl_extend("force", config.symbols, { keymaps = config.keymaps }))
   vim.api.nvim_create_user_command("CNewProject", function(args) M.c_project.create(args.args) end, {
