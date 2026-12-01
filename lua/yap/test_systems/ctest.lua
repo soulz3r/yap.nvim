@@ -23,13 +23,13 @@ end
 
 function M.detect(root, config)
   local cmake_lists = vim.fs.find("CMakeLists.txt", { path = root, type = "file" })
-  local testing_enabled, test_registered, yap_managed = false, false, false
+  local testing_enabled, test_registered, yap_managed, yap_example_managed = false, false, false, false
   for _, path in ipairs(cmake_lists) do
     local relative = (vim.fs.relpath(root, path) or ""):gsub("\\", "/")
     if not relative:match("^build/") and not relative:match("^%.git/") then
       local content = table.concat(vim.fn.readfile(path), "\n"):lower()
+      if content:find("yap_example_test_sources", 1, true) then yap_example_managed = true end
       if content:find("project_test_sources", 1, true)
-        or content:find("yap_example_test_sources", 1, true)
         or (relative == "tests/CMakeLists.txt" and content:find("test_sources", 1, true)) then
         yap_managed = true
       end
@@ -43,9 +43,15 @@ function M.detect(root, config)
   end
   if not (testing_enabled and test_registered) then return false end
 
-  if yap_managed then
-    -- YAP-generated source globs must have real files. A stale CTest manifest
-    -- must not keep a deleted sample suite visible in the project picker.
+  if yap_example_managed then
+    -- Legacy YAP sample registrations only compile tests/yap_example/*.c.
+    -- Other test directories must not make those now-empty targets look live.
+    local sample_sources = vim.fs.find("*.c", {
+      path = vim.fs.joinpath(root, "tests", "yap_example"), type = "file",
+    })
+    return #sample_sources > 0
+  elseif yap_managed then
+    -- Generated project templates glob source files recursively beneath tests/.
     for _, directory in ipairs({ "tests", "test" }) do
       local path = vim.fs.joinpath(root, directory)
       if vim.fn.isdirectory(path) == 1 then
