@@ -1076,10 +1076,14 @@ describe("YAP C helper regressions", function()
       end_ = function() return 3, 0 end,
     }
     local old_get_node, old_get_text = vim.treesitter.get_node, vim.treesitter.get_node_text
-    local old_input, old_ast = vim.fn.input, package.loaded["yap.c_ast"]
+    local old_input, old_ast = vim.ui.input, package.loaded["yap.c_ast"]
+    local input_count = 0
     vim.treesitter.get_node = function() return node end
     vim.treesitter.get_node_text = function() return "struct Widget" end
-    vim.fn.input = function(prompt) return prompt:match("Struct type") and "struct Widget" or "widget" end
+    vim.ui.input = function(_, callback)
+      input_count = input_count + 1
+      callback(input_count == 1 and "struct Widget" or "widget")
+    end
     package.loaded["yap.c_ast"] = { struct_fields = function() return { "count" } end }
     require("yap.c_extra").setup({ keymaps = false })
     local buf = vim.api.nvim_create_buf(true, false)
@@ -1093,7 +1097,7 @@ describe("YAP C helper regressions", function()
     assert.are.equal("struct Widget widget = {", lines[4])
     assert.are.equal("\t.count = {0},", lines[5])
     vim.treesitter.get_node, vim.treesitter.get_node_text = old_get_node, old_get_text
-    vim.fn.input, package.loaded["yap.c_ast"] = old_input, old_ast
+    vim.ui.input, package.loaded["yap.c_ast"] = old_input, old_ast
     vim.api.nvim_buf_delete(buf, { force = true })
   end)
 
