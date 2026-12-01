@@ -58,8 +58,10 @@ local function struct_initializer()
  local output={type_name.." "..variable.." = {"}
  for _,name in ipairs(fields) do output[#output+1]="\t."..name.." = {0}," end
  output[#output+1]="};"
- local row=vim.api.nvim_win_get_cursor(0)[1]
- vim.api.nvim_buf_set_lines(buf,row,row,false,output)
+ -- Tree-sitter end rows are exclusive, so insert after the complete
+ -- struct declaration rather than relative to the cursor line.
+ local end_row = select(1, node:end_())
+ vim.api.nvim_buf_set_lines(buf,end_row,end_row,false,output)
 end
 
 function M.setup(opts)
