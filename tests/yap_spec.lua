@@ -1306,6 +1306,37 @@ describe("YAP CTest lifecycle", function()
     assert.is_true(require("yap.test_systems.ctest").detect(root, {}))
   end)
 
+
+  it("does not mistake Bash files for sources of a generated CTest executable", function()
+    assert.are.equal(0, vim.fn.writefile({
+      "cmake_minimum_required(VERSION 3.21)", "project(sample C)", "include(CTest)",
+      "if(BUILD_TESTING)",
+      '  file(GLOB_RECURSE PROJECT_TEST_SOURCES CONFIGURE_DEPENDS tests/*.c)',
+      "  if(PROJECT_TEST_SOURCES)",
+      "    add_test(NAME sample_tests COMMAND sample_tests)",
+      "  endif()",
+      "endif()",
+    }, root .. "/CMakeLists.txt"))
+    vim.fn.mkdir(root .. "/tests/bash", "p")
+    assert.are.equal(0, vim.fn.writefile({ "#!/bin/bash", "exit 0" }, root .. "/tests/bash/example.test.sh"))
+    assert.is_false(require("yap.test_systems.ctest").detect(root, {}))
+  end)
+
+  it("detects YAP's Bash CTest registration only while its test file exists", function()
+    assert.are.equal(0, vim.fn.writefile({
+      "cmake_minimum_required(VERSION 3.21)", "project(sample NONE)", "include(CTest)",
+      "if(BUILD_TESTING)",
+      '  add_test(NAME yap_bash_example COMMAND bash "${CMAKE_CURRENT_SOURCE_DIR}/tests/bash/example.test.sh")',
+      "endif()",
+    }, root .. "/CMakeLists.txt"))
+    vim.fn.mkdir(root .. "/build", "p")
+    assert.are.equal(0, vim.fn.writefile({ "add_test(yap_bash_example bash tests/bash/example.test.sh)" }, root .. "/build/CTestTestfile.cmake"))
+    assert.is_false(require("yap.test_systems.ctest").detect(root, {}))
+    vim.fn.mkdir(root .. "/tests/bash", "p")
+    assert.are.equal(0, vim.fn.writefile({ "#!/bin/bash", "exit 0" }, root .. "/tests/bash/example.test.sh"))
+    assert.is_true(require("yap.test_systems.ctest").detect(root, {}))
+  end)
+
   it("does not append another YAP CTest target when enabling the suite repeatedly", function()
     assert.are.equal(0, vim.fn.writefile({ "int main(void) { return 0; }" }, root .. "/src/main.c"))
     assert.are.equal(0, vim.fn.writefile({
