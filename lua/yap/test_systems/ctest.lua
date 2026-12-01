@@ -14,9 +14,18 @@ function M.detect(root, config)
   if vim.fn.filereadable(build .. "/CTestTestfile.cmake") == 1 then return true end
   if vim.fn.filereadable(root .. "/CMakeLists.txt") ~= 1 then return false end
 
-  local content = table.concat(vim.fn.readfile(root .. "/CMakeLists.txt"), "\n"):lower()
-  return content:match("add_test%s*%(") ~= nil
-    or content:match("add_subdirectory%s*%(%s*tests%s*%)") ~= nil
+  local files = vim.fs.find("CMakeLists.txt", { path = root, type = "file" })
+  for _, path in ipairs(files) do
+    local relative = (vim.fs.relpath(root, path) or ""):gsub("\\\\", "/")
+    if not relative:match("^build/") and not relative:match("^%.git/") then
+      local content = table.concat(vim.fn.readfile(path), "\n"):lower()
+      if content:match("add_test%s*%(")
+        or content:match("add_subdirectory%s*%(%s*tests%s*%)") then
+        return true
+      end
+    end
+  end
+  return false
 end
 
 function M.enable(root)
