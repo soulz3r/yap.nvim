@@ -23,6 +23,9 @@ end
 
 function M.detect(root, config)
   local cmake_lists = vim.fs.find("CMakeLists.txt", { path = root, type = "file" })
+  local ignored = { [".git"] = true, ["build"] = true, ["node_modules"] = true, ["vendor"] = true,
+    [".venv"] = true, ["target"] = true, ["dist"] = true, [".cache"] = true }
+  local configured_build = vim.fs.relpath(root, build_directory(root))
   local testing_enabled, test_registered, non_yap_test_registered, yap_managed, yap_example_managed, yap_bash_managed =
     false, false, false, false, false, false
   local function has_non_yap_registration(content)
@@ -49,7 +52,10 @@ function M.detect(root, config)
   end
   for _, path in ipairs(cmake_lists) do
     local relative = (vim.fs.relpath(root, path) or ""):gsub("\\", "/")
-    if not relative:match("^build/") and not relative:match("^%.git/") then
+    local first = relative:match("^([^/]+)")
+    local in_build = configured_build and (relative == configured_build
+      or relative:sub(1, #configured_build + 1) == configured_build .. "/")
+    if not in_build and not ignored[first] then
       local content = table.concat(vim.fn.readfile(path), "\n"):lower()
       if content:find("yap_example_test_sources", 1, true) then yap_example_managed = true end
       if content:find("yap_bash_example", 1, true) then yap_bash_managed = true end
