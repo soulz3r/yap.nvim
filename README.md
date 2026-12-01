@@ -135,12 +135,12 @@ YAP's core project workflow does not require Telescope. Built-in pickers use Neo
 | `<leader>pS` | Choose a shell build script |
 | `<leader>ps` | Stop the active project process |
 | `<leader>pR` | Rerun the last executable |
-| `<leader>pt` | Open project tasks |
-| `<leader>pT` | Discover and select project tests |
+| `<leader>pt` | Open only the project tasks that are currently available |
+| `<leader>pT` | Choose a test system, then run all tests or one selected test |
 | `<leader>pd` | Build and debug the current project |
 | `<leader>pD` | Clear the saved project list (with confirmation) |
 
-The project picker lists registered projects and project folders found directly inside `projects_dir`, including hidden directories. Entries show their detected build system and last-opened date. Use `+ Add directory...` to register any folder manually, even when it has no Git/build markers. Selecting a project changes Neovim's working directory and opens its project action picker. Folders without a detected build system show folder, metadata, and custom-task actions instead of misleading build commands. Native and Telescope project pickers use the same discovery and project-action logic; listing a folder does not modify the registry. The action palette exposes project management, context-relevant C/C++ operations, and only the additional CMake operations that are not already covered by the shared build/run/test actions. The `YapActions`, `YapProjects`, `YapProjectsAdd`, and `YapHealth` commands work without Telescope. Enabling Telescope changes the project and action picker UI, while both pickers use the same project discovery and action definitions. If the optional Telescope extension is missing or fails to load, YAP reports the issue and keeps its native pickers available.
+In a YAP project output buffer, `<C-c>` stops the active process, `<leader>pq` opens parsed diagnostics, and `q` or `<Esc>` closes the output window. The project picker lists registered projects and project folders found directly inside `projects_dir`, including hidden directories. Entries show their detected build system and last-opened date. Use `+ Add directory...` to register any folder manually, even when it has no Git/build markers. Selecting a project changes Neovim's working directory and opens its project action picker. Folders without a detected build system show folder, metadata, and custom-task actions instead of misleading build commands. Native and Telescope project pickers use the same discovery and project-action logic; listing a folder does not modify the registry. The action palette exposes project management, context-relevant C/C++ operations, and only the additional CMake operations that are not already covered by the shared build/run/test actions. The `YapActions`, `YapProjects`, `YapProjectsAdd`, and `YapHealth` commands work without Telescope. Enabling Telescope changes the project and action picker UI, while both pickers use the same project discovery and action definitions. If the optional Telescope extension is missing or fails to load, YAP reports the issue and keeps its native pickers available.
 
 ### Telescope integration
 
@@ -212,7 +212,7 @@ YAP runs commands from the project root. Explicit shell build scripts take prior
 
 Test execution is dispatched through independent test-system modules under `lua/yap/test_systems/`. CTest is used for registered CMake tests, Meson for registered Meson tests, Bats for projects containing `*.bats` files, and the generated C runner for projects with `tests/run.sh`. New C projects include a runnable sample suite by default. Existing projects can use `Enable tests` or `Add another test suite` to add a separate example suite under `tests/yap_example/`; CMake and Meson projects get native test registration, Make projects get a `test` target, while existing Make test targets are detected and run directly. The test picker always offers `Run all tests` alongside individual tests; when no Make target is selected, all detected `test`, `check`, and `yap-test` targets run in one Make invocation. Other projects can run `bash tests/run.sh`. The sample runner compiles the C files in `tests/yap_example/` and executes the test entry point. Extend that entry point as you add tests. Existing files are never overwritten. Bats must be installed separately and is never installed automatically.
 
-YAP searches for executables in `bin/`, `build/bin/`, and the CMake build root. It prefers the project-named executable, then the generated `<project>_testbed` executable, and lets you choose when multiple executables are available.
+YAP searches for executables in `bin/`, `build/bin/`, configuration-specific CMake output directories such as `build/bin/Debug/`, and the CMake build root. It prefers the project-named executable, then the generated `<project>_testbed` executable, and lets you choose when multiple executables are available.
 
 ## API and state
 
