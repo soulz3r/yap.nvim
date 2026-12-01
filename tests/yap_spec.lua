@@ -612,13 +612,17 @@ describe("YAP feature toggles", function()
     }, root .. "/.yap/project.json"))
     local actions = require("yap.actions")
     local old_set, old_command = vim.keymap.set, vim.api.nvim_create_user_command
-    vim.keymap.set = function() end
+    local maps = {}
+    vim.keymap.set = function(_, lhs) maps[lhs] = true end
     vim.api.nvim_create_user_command = function() end
     actions.setup({
       keymaps = true,
       features = { tasks = false, tests = false, cmake = false, dap = false },
     })
     vim.keymap.set, vim.api.nvim_create_user_command = old_set, old_command
+    for _, lhs in ipairs({ "<leader>pt", "<leader>pT", "<leader>pd" }) do
+      assert.is_false(maps[lhs], "disabled feature registered mapping: " .. lhs)
+    end
     local labels = vim.tbl_map(function(item) return item.label end, actions.project_items(root))
     for _, label in ipairs({ "Run tests", "Enable tests", "Run project tasks", "CMake · Configure", "Build and debug" }) do
       assert.is_false(vim.tbl_contains(labels, label), "unexpected disabled action: " .. label)
