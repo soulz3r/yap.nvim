@@ -1152,7 +1152,10 @@ describe("YAP project inspection and safe test plans", function()
     assert.are.equal(0, vim.fn.writefile({ "all:", "\t@echo build", "test:", "\t@echo existing test" }, root .. "/Makefile"))
     local plan = assert(require("yap.test_systems.enable").plan(root, "make-bash"))
     local makefile
-    for _, change in ipairs(plan.changes) do if vim.fs.basename(change.path) == "Makefile" then makefile = change.content end end
+    for _, change in ipairs(plan.changes) do
+      local relative = change.path:gsub("\\", "/")
+      if relative == "Makefile" or relative:match("/Makefile$") then makefile = change.content end
+    end
     assert.is_truthy(makefile)
     assert.is_truthy(makefile:find("check:", 1, true))
     assert.is_truthy(makefile:find("test:\n\t@echo existing test", 1, true))
