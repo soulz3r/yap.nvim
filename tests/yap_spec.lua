@@ -646,6 +646,24 @@ describe("YAP core keymaps", function()
 end)
 
 
+
+describe("YAP Makefile discovery", function()
+  it("recognizes GNUmakefile and lowercase makefile consistently", function()
+    local root = vim.fn.tempname()
+    vim.fn.mkdir(root, "p")
+    assert.are.equal(0, vim.fn.writefile({ "all:", "test:", "clean:" }, root .. "/GNUmakefile"))
+    assert.are.equal("make", require("yap.projects").detect_build_system(root))
+    local info = require("yap.project_inspection").inspect(root)
+    assert.is_true(info.has_makefile)
+    assert.are.equal(vim.fs.normalize(root .. "/GNUmakefile"), vim.fs.normalize(info.makefile_path))
+    assert.is_true(require("yap.test_systems.make").detect(root))
+    vim.fn.delete(root .. "/GNUmakefile")
+    assert.are.equal(0, vim.fn.writefile({ "all:" }, root .. "/makefile"))
+    assert.are.equal("make", require("yap.projects").detect_build_system(root))
+    vim.fn.delete(root, "rf")
+  end)
+end)
+
 describe("YAP project task availability", function()
   local root
   before_each(function()
