@@ -154,7 +154,6 @@ function M.project_items(root)
   -- a Bash-only repository containing Bats tests).
   local test_systems = require("yap.test_systems")
   local available_test_systems = test_systems.available(root)
-  local test_system = test_systems.detect(root)
   if #available_test_systems > 0 then
     local labels = vim.tbl_map(function(name) return test_systems.label(name) end, available_test_systems)
     items[#items + 1] = {
@@ -164,12 +163,15 @@ function M.project_items(root)
     }
   end
 
-  if #available_test_systems == 0 and (require("yap.project_inspection").has_language(info, "Bash")
+  local supports_generated_tests = require("yap.project_inspection").has_language(info, "Bash")
     or require("yap.project_inspection").has_language(info, "C")
-    or require("yap.project_inspection").has_language(info, "C++")) then
+    or require("yap.project_inspection").has_language(info, "C++")
+  if supports_generated_tests then
+    local has_tests = #available_test_systems > 0
     items[#items + 1] = {
-      label = "Enable tests",
-      description = "Add a runnable example test suite for this existing project",
+      label = has_tests and "Add another test suite" or "Enable tests",
+      description = has_tests and "Add a separate test suite without replacing existing test systems"
+        or "Add a runnable example test suite for this existing project",
       run = function() require("yap.test_systems.enable").prompt(root) end,
     }
   end

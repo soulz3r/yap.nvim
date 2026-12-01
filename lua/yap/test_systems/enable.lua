@@ -386,8 +386,9 @@ function M.prompt(root)
   local summary = "Detected: " .. (#info.languages > 0 and table.concat(info.languages, ", ") or "unknown language")
     .. " · build: " .. (info.build_system or "none")
     .. " · tests: " .. (#info.test_systems > 0 and table.concat(info.test_systems, ", ") or "none")
+  local action = #info.test_systems > 0 and "Add test suite" or "Enable tests"
   vim.ui.select(choices, {
-    prompt = "Enable tests · " .. summary,
+    prompt = action .. " · " .. summary,
     format_item = function(choice)
       local status = choice.available == false and (" [missing: " .. table.concat(choice.missing or {}, ", ") .. "]") or ""
       return choice.label .. "  |  " .. choice.description .. status
