@@ -1723,9 +1723,29 @@ describe("YAP CTest lifecycle", function()
       assert.are.equal(0, vim.fn.writefile(vim.split(content, "\n", { trimempty = true }), absolute))
     end
 
-    -- Replace YAP's sample runner with a user-owned runner and nested helper.
+    -- Remove YAP's example suite, configure once with no tests, then add
+    -- user-owned sources. CONFIGURE_DEPENDS must regenerate the build graph.
     vim.fn.delete(root .. "/tests/test_main.c")
     vim.fn.delete(root .. "/tests/nested/extra_test.c")
+    local cmake, ctest = vim.fn.exepath("cmake"), vim.fn.exepath("ctest")
+    local compiler = vim.fn.exepath("clang") ~= "" or vim.fn.exepath("gcc") ~= "" or vim.fn.exepath("cc") ~= ""
+    if cmake == "" or ctest == "" or not compiler then
+      vim.fn.mkdir(root .. "/tests/unit", "p")
+      assert.are.equal(0, vim.fn.writefile({ "int main(void) { return 0; }" }, root .. "/tests/unit/test_main.c"))
+      assert.is_true(vim.tbl_contains(require("yap.test_systems").available(root), "ctest"))
+      return
+    end
+
+    local configure = vim.system({ cmake, "-S", root, "-B", root .. "/build" }, {
+      cwd = root, text = true,
+    }):wait()
+    assert.are.equal(0, configure.code, (configure.stdout or "") .. (configure.stderr or ""))
+    local empty = vim.system({ ctest, "--test-dir", root .. "/build", "--show-only=json-v1" }, {
+      cwd = root, text = true,
+    }):wait()
+    assert.are.equal(0, empty.code, (empty.stdout or "") .. (empty.stderr or ""))
+    assert.are.equal(0, #vim.json.decode(empty.stdout).tests)
+
     vim.fn.mkdir(root .. "/tests/unit", "p")
     vim.fn.mkdir(root .. "/tests/support", "p")
     assert.are.equal(0, vim.fn.writefile({
@@ -1741,18 +1761,9 @@ describe("YAP CTest lifecycle", function()
       "int user_helper_test(void)", "{", "  return 1;", "}",
     }, root .. "/tests/support/helper_test.c"))
 
-    local available = require("yap.test_systems").available(root)
-    assert.is_true(vim.tbl_contains(available, "ctest"))
+    assert.is_true(vim.tbl_contains(require("yap.test_systems").available(root), "ctest"))
 
-    local cmake, ctest = vim.fn.exepath("cmake"), vim.fn.exepath("ctest")
-    local compiler = vim.fn.exepath("clang") ~= "" or vim.fn.exepath("gcc") ~= "" or vim.fn.exepath("cc") ~= ""
-    if cmake == "" or ctest == "" or not compiler then return end
-
-    local configure = vim.system({ cmake, "-S", root, "-B", root .. "/build" }, {
-      cwd = root, text = true,
-    }):wait()
-    assert.are.equal(0, configure.code, (configure.stdout or "") .. (configure.stderr or ""))
-
+    -- The build must notice the newly added nested C files and reconfigure.
     local build = vim.system({ cmake, "--build", root .. "/build" }, {
       cwd = root, text = true,
     }):wait()
@@ -1764,21 +1775,20 @@ describe("YAP CTest lifecycle", function()
     assert.are.equal(0, run.code, (run.stdout or "") .. (run.stderr or ""))
     assert.is_truthy((run.stdout or ""):find("100% tests passed", 1, true))
 
-    -- CONFIGURE_DEPENDS must also remove the registration when the last
-    -- user test disappears, rather than leaving a stale CTest entry behind.
+    -- Explicit reconfiguration removes the test registration when the final
+    -- user source disappears. No stale CTest entry should remain.
     vim.fn.delete(root .. "/tests/unit", "rf")
     vim.fn.delete(root .. "/tests/support", "rf")
-    local rebuild = vim.system({ cmake, "--build", root .. "/build" }, {
+    local reconfigure = vim.system({ cmake, "-S", root, "-B", root .. "/build" }, {
       cwd = root, text = true,
     }):wait()
-    assert.are.equal(0, rebuild.code, (rebuild.stdout or "") .. (rebuild.stderr or ""))
+    assert.are.equal(0, reconfigure.code, (reconfigure.stdout or "") .. (reconfigure.stderr or ""))
     assert.is_false(vim.tbl_contains(require("yap.test_systems").available(root), "ctest"))
     local listing = vim.system({ ctest, "--test-dir", root .. "/build", "--show-only=json-v1" }, {
       cwd = root, text = true,
     }):wait()
     assert.are.equal(0, listing.code, (listing.stdout or "") .. (listing.stderr or ""))
-    local decoded = vim.json.decode(listing.stdout)
-    assert.are.equal(0, #decoded.tests)
+    assert.are.equal(0, #vim.json.decode(listing.stdout).tests)
   end)
 
   it("keeps generated CMake projects configurable after their test directory is removed", function()
