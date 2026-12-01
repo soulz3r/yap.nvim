@@ -61,7 +61,7 @@ function M.validate(plan)
     if type(change.content) ~= "string" then return false, "Missing content for " .. relative end
     local path = vim.fs.joinpath(plan.root, relative)
     if not safe_destination(plan.root, relative) then
-      return false, "Refusing to write through a symlink outside the project: " .. relative
+      return false, "Refusing to write through a symlink outside the project or with an unresolved target: " .. relative
     end
     if change.operation == "create" and exists(path) then
       return false, "Refusing to overwrite existing path: " .. relative
