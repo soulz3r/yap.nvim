@@ -679,9 +679,9 @@ local function run_command(command, root, append, callback, output_label, option
 	return true
 end
 
-local function get_build_command(root, append, selected_script)
+local function get_build_command(root, append, selected_script, forced_system)
 	local config = require("yap.project_config").load(root) or {}
-	local preferred = config.build_system
+	local preferred = forced_system or config.build_system
 	local script = (not preferred or preferred == "shell") and build_script(root, selected_script) or nil
 	if script then
 		local command = script_command(script)
@@ -895,8 +895,8 @@ local function launch(file, root, append, args)
 	end
 end
 
-local function build(root, append, callback, selected_script)
-	local command, action = get_build_command(root, append, selected_script)
+local function build(root, append, callback, selected_script, forced_system)
+	local command, action = get_build_command(root, append, selected_script, forced_system)
 	if not command then
 		callback(false)
 		return
@@ -907,7 +907,7 @@ local function build(root, append, callback, selected_script)
 	local started = run_command(command, root, append, function(code, elapsed)
 		append(result_lines(code == 0, code, elapsed, action == "configure" and "CONFIGURATION" or "BUILD"))
 		if code == 0 and action == "configure" then
-			build(root, append, callback, selected_script)
+			build(root, append, callback, selected_script, forced_system)
 			return
 		end
 		callback(code == 0)
@@ -915,9 +915,9 @@ local function build(root, append, callback, selected_script)
 	if not started then callback(false) end
 end
 
-local function clean(root, append, callback)
+local function clean(root, append, callback, forced_system)
 	local config = require("yap.project_config").load(root) or {}
-	local preferred = config.build_system
+	local preferred = forced_system or config.build_system
 	local script = (not preferred or preferred == "shell") and clean_script(root) or nil
 	local command
 	if script then
@@ -1050,6 +1050,54 @@ function M.build(path, selected_script, callback)
 	build(root, append, function(ok)
 		if callback then callback(ok) end
 	end, selected_script)
+end
+
+function M.build_cmake(path, callback)
+  local root = project_root(path)
+  if vim.fn.filereadable(vim.fs.joinpath(root, "CMakeLists.txt")) ~= 1 then
+    return vim.notify("No CMakeLists.txt found in the current project.", vim.log.levels.WARN, { title = "YAP CMake" })
+  end
+  local append = open_output(root, "Build CMake Project", "BUILD")
+  build(root, append, function(ok)
+    if callback then callback(ok) end
+  end, nil, "cmake")
+end
+
+function M.run_cmake(path, args)
+  local root = project_root(path)
+  if vim.fn.filereadable(vim.fs.joinpath(root, "CMakeLists.txt")) ~= 1 then
+    return vim.notify("No CMakeLists.txt found in the current project.", vim.log.levels.WARN, { title = "YAP CMake" })
+  end
+  local append = open_output(root, "Run CMake Executable", "BUILD")
+  build(root, append, function(ok)
+    if not ok then return end
+    local executable = find_project_executable(root)
+    local available = find_bin_executables(root)
+    if not executable and #available == 1 then executable = available[1] end
+    if not executable then
+      append({
+        "", "No CMake-built executable was found in the project output directories.",
+        "This may be a library-only project. Use the CMake Build action instead of Run.",
+      })
+      if #available > 1 then
+        append({ "Multiple executables found. Use the project executable picker:" })
+        for _, file in ipairs(available) do append({ "  " .. vim.fn.fnamemodify(file, ":t") }) end
+      end
+      return
+    end
+    append({ "", section_separator("EXECUTION") })
+    launch(executable, root, append, args or {})
+  end, nil, "cmake")
+end
+
+function M.clean_cmake(path)
+  local root = project_root(path)
+  local append = open_output(root, "Clean CMake Project", "CLEAN")
+  clean(root, append, function(ok, found)
+    if not found then
+      vim.notify("CMake has no configured build directory to clean. Configure the project first.", vim.log.levels.INFO, { title = "YAP CMake" })
+    end
+  end, "cmake")
 end
 
 function M.clean(path)
