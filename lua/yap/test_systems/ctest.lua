@@ -6,6 +6,21 @@ local function build_directory(root)
   return vim.fs.joinpath(root, (config and config.build_directory) or "build")
 end
 
+local function build_configuration(directory)
+  local cache = vim.fs.joinpath(directory, "CMakeCache.txt")
+  if vim.fn.filereadable(cache) == 1 then
+    for _, line in ipairs(vim.fn.readfile(cache)) do
+      local configurations = line:match("^CMAKE_CONFIGURATION_TYPES:[^=]*=(.*)$")
+      if configurations and configurations ~= "" then return configurations:match("([^;]+)") end
+      local build_type = line:match("^CMAKE_BUILD_TYPE:[^=]*=(.*)$")
+      if build_type and build_type ~= "" then return build_type end
+    end
+  end
+  -- Multi-config generators on Windows need an explicit configuration even
+  -- when the cache has not recorded one yet.
+  return vim.fn.has("win32") == 1 and "Debug" or nil
+end
+
 function M.detect(root, config)
   local build = build_directory(root)
   local generated_files = vim.fs.find("CTestTestfile.cmake", { path = build, type = "file" })
@@ -83,10 +98,14 @@ function M.run(root, selected)
   vim.system({ cmake, "-S", root, "-B", directory }, { cwd = root, text = true }, function(configure)
     vim.schedule(function()
       if configure.code ~= 0 then return fail("CMake configuration", configure) end
-      vim.system({ cmake, "--build", directory }, { cwd = root, text = true }, function(build)
+      local configuration = build_configuration(directory)
+      local build_args = { "--build", directory }
+      if configuration then vim.list_extend(build_args, { "--config", configuration }) end
+      vim.system(vim.list_extend({ cmake }, build_args), { cwd = root, text = true }, function(build)
         vim.schedule(function()
           if build.code ~= 0 then return fail("CMake build", build) end
           local args = { "--test-dir", directory, "--output-on-failure" }
+          if configuration then vim.list_extend(args, { "-C", configuration }) end
           if selected and selected ~= "" and selected ~= "All tests" then
             vim.list_extend(args, { "-R", selected })
           end

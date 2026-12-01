@@ -784,7 +784,9 @@ describe("YAP cleanup confirmation", function()
       callback(items[2])
     end
     actions.rebuild(root)
-    assert.are.equal(root, rebuilt)
+    local normalized_root = vim.fs.normalize(root):gsub("[/\\\\]+$", "")
+    local normalized_rebuilt = vim.fs.normalize(rebuilt):gsub("[/\\\\]+$", "")
+    assert.are.equal(normalized_root, normalized_rebuilt)
     assert.is_truthy(prompt:find("clean and rebuild", 1, true))
     vim.ui.select, projects.clean, projects.rebuild = old_select, old_clean, old_rebuild
     vim.fn.delete(root, "rf")
@@ -912,7 +914,9 @@ describe("YAP project inspection and safe test plans", function()
       assert.is_true(require("yap.change_plan").apply(plan))
       local configure = vim.system({ vim.fn.exepath("cmake"), "-S", root, "-B", root .. "/build" }, { cwd = root, text = true }):wait()
       assert.are.equal(0, configure.code, configure.stdout .. "\\n" .. configure.stderr)
-      local run = vim.system({ vim.fn.exepath("ctest"), "--test-dir", root .. "/build", "--output-on-failure" }, { cwd = root, text = true }):wait()
+      local ctest_args = { vim.fn.exepath("ctest"), "--test-dir", root .. "/build", "--output-on-failure" }
+      if vim.fn.has("win32") == 1 then vim.list_extend(ctest_args, { "-C", "Debug" }) end
+      local run = vim.system(ctest_args, { cwd = root, text = true }):wait()
       assert.are.equal(0, run.code, run.stdout .. "\\n" .. run.stderr)
     end
   end)
