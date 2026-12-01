@@ -28,12 +28,12 @@ function M.detect(root, config)
     local relative = (vim.fs.relpath(root, path) or ""):gsub("\\", "/")
     if not relative:match("^build/") and not relative:match("^%.git/") then
       local content = table.concat(vim.fn.readfile(path), "\n"):lower()
-      if content:match("^[ \\t]*include%s*%(%s*ctest%s*%)")
-        or content:match("\n[ \\t]*include%s*%(%s*ctest%s*%)")
-        or content:match("^[ \\t]*enable_testing%s*%(")
-        or content:match("\n[ \\t]*enable_testing%s*%(") then testing_enabled = true end
-      if content:match("^[ \\t]*add_test%s*%(")
-        or content:match("\n[ \\t]*add_test%s*%(") then test_registered = true end
+      if content:match("^[ \t]*include%s*%(%s*ctest%s*%)")
+        or content:match("\n[ \t]*include%s*%(%s*ctest%s*%)")
+        or content:match("^[ \t]*enable_testing%s*%(")
+        or content:match("\n[ \t]*enable_testing%s*%(") then testing_enabled = true end
+      if content:match("^[ \t]*add_test%s*%(")
+        or content:match("\n[ \t]*add_test%s*%(") then test_registered = true end
     end
   end
   if not (testing_enabled and test_registered) then return false end
