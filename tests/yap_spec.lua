@@ -928,6 +928,45 @@ describe("YAP project action consistency", function()
   end)
 
 
+
+  it("binds CMake and debugger actions to the project selected in the picker", function()
+    local root, other = vim.fn.tempname(), vim.fn.tempname()
+    vim.fn.mkdir(root .. "/build", "p")
+    vim.fn.mkdir(other .. "/.git", "p")
+    assert.are.equal(0, vim.fn.writefile({ "cmake_minimum_required(VERSION 3.21)", "project(sample C)" }, root .. "/CMakeLists.txt"))
+    assert.are.equal(0, vim.fn.writefile({ "configured" }, root .. "/build/CMakeCache.txt"))
+    assert.are.equal(0, vim.fn.writefile({ "int main(void) { return 0; }" }, other .. "/main.c"))
+    local original_buf, original_cwd = vim.api.nvim_get_current_buf(), vim.fn.getcwd()
+    local buf = vim.api.nvim_create_buf(true, false)
+    vim.api.nvim_buf_set_name(buf, other .. "/main.c")
+    vim.api.nvim_set_current_buf(buf)
+    vim.api.nvim_set_current_dir(other)
+    local cmake, dap = require("yap.cmake"), require("yap.dap")
+    local old_configure, old_targets = cmake.configure, cmake.targets
+    local old_available, old_launch = dap.available, dap.launch
+    local configured, listed, launched
+    cmake.configure = function(path) configured = path end
+    cmake.targets = function(path) listed = path end
+    dap.available = function() return true end
+    dap.launch = function(path) launched = path end
+    local items = require("yap.actions").project_items(root)
+    for _, item in ipairs(items) do
+      if item.label == "CMake · Configure" then item.run()
+      elseif item.label == "CMake · List targets" then item.run()
+      elseif item.label == "Build and debug" then item.run() end
+    end
+    cmake.configure, cmake.targets = old_configure, old_targets
+    dap.available, dap.launch = old_available, old_launch
+    vim.api.nvim_set_current_buf(original_buf)
+    vim.api.nvim_set_current_dir(original_cwd)
+    vim.api.nvim_buf_delete(buf, { force = true })
+    assert.are.equal(vim.fs.normalize(root), vim.fs.normalize(configured))
+    assert.are.equal(vim.fs.normalize(root), vim.fs.normalize(listed))
+    assert.are.equal(vim.fs.normalize(root), vim.fs.normalize(launched))
+    vim.fn.delete(root, "rf")
+    vim.fn.delete(other, "rf")
+  end)
+
   it("keeps CMake actions visible when a shell script is the primary build route", function()
     local root = vim.fn.tempname()
     vim.fn.mkdir(root .. "/build", "p")
