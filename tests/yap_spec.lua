@@ -134,6 +134,31 @@ describe("YAP project templates", function()
     local cmake = assert(generator.render("sample", "cmake", "engine_testbed"))
     assert.is_truthy(cmake["engine/CMakeLists.txt"]:find("CONFIGURE_DEPENDS src/*.c", 1, true))
   end)
+
+  it("creates shell projects when executable permissions are unavailable", function()
+    local parent = vim.fn.tempname()
+    local project = vim.fs.joinpath(parent, "sample")
+    vim.fn.mkdir(parent, "p")
+
+    local old_setfperm = vim.fn.setfperm
+    local registry = require("yap.project_registry")
+    local old_touch = registry.touch
+    vim.fn.setfperm = function() return -1 end
+    registry.touch = function() return true end
+
+    local ok, err = pcall(generator.create, "sample", "shell", "application", parent)
+
+    vim.fn.setfperm = old_setfperm
+    registry.touch = old_touch
+
+    assert.is_true(ok, tostring(err))
+    assert.are.equal(1, vim.fn.filereadable(vim.fs.joinpath(project, "build.sh")))
+    assert.are.equal(1, vim.fn.filereadable(vim.fs.joinpath(project, "clean.sh")))
+    local readme = table.concat(vim.fn.readfile(vim.fs.joinpath(project, "README.md")), "\\n")
+    assert.is_truthy(readme:find("bash build.sh", 1, true))
+    assert.is_truthy(readme:find("bash clean.sh", 1, true))
+    vim.fn.delete(parent, "rf")
+  end)
 end)
 
 describe("YAP optional integrations", function()

@@ -212,7 +212,7 @@ local function make_files(name, build_system, project_type)
 	end
 	vim.list_extend(readme, { "## Build", "" })
 	if build_system == "shell" then
-		vim.list_extend(readme, { "    ./build.sh", "" })
+		vim.list_extend(readme, { "    bash build.sh", "" })
 	elseif build_system == "cmake" then
 		vim.list_extend(readme, { "    cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug", "    cmake --build build", "" })
 	else
@@ -223,7 +223,7 @@ local function make_files(name, build_system, project_type)
 		(build_system == "cmake" and "    ./build/bin/" or "    ./bin/")
 			.. name .. (engine and "_testbed" or ""),
 		"", "## Clean", "",
-		build_system == "shell" and "    ./clean.sh"
+		build_system == "shell" and "    bash clean.sh"
 			or build_system == "cmake" and "    cmake --build build --target clean"
 			or "    make clean",
 	})
@@ -282,10 +282,12 @@ function M.create(name, build_system, project_type, parent_dir)
 		local lines = vim.split(content, "\n", { plain = true }); if lines[#lines] == "" then table.remove(lines) end
 		if vim.fn.writefile(lines, path) ~= 0 then return rollback("Failed to write generated file: " .. relative) end
 	end
-	if build_system == "shell" then
-		if vim.fn.setfperm(staging .. "/build.sh", "rwxr-xr-x") ~= 0 or vim.fn.setfperm(staging .. "/clean.sh", "rwxr-xr-x") ~= 0 then
-			return rollback("Could not set executable permissions on generated shell scripts")
-		end
+	if build_system == "shell" and vim.fn.has("win32") ~= 1 then
+		-- YAP invokes these scripts through bash, so chmod is a convenience only.
+		-- Some filesystems do not support Unix permission bits; that must not
+		-- prevent an otherwise valid project from being created.
+		pcall(vim.fn.setfperm, staging .. "/build.sh", "rwxr-xr-x")
+		pcall(vim.fn.setfperm, staging .. "/clean.sh", "rwxr-xr-x")
 	end
 	local config_ok, config_err = require("yap.project_config").save(staging, {
 		name=name, language="c", standard="c23", build_system=build_system, build_directory="build",
