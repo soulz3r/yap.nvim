@@ -686,6 +686,46 @@ describe("YAP C helper regressions", function()
     vim.api.nvim_buf_delete(buf, { force = true })
   end)
 
+
+  it("extracts definitions into src/ when the declaration is in include/", function()
+    local root = vim.fn.tempname()
+    vim.fn.mkdir(root .. "/.git", "p")
+    vim.fn.mkdir(root .. "/include", "p")
+    assert.are.equal(0, vim.fn.writefile({ "int widget_run(void);" }, root .. "/include/widget.h"))
+    local declaration_child = {
+      type = function() return "function_declarator" end,
+      iter_children = function() return function() end end,
+    }
+    local declaration = {
+      type = function() return "declaration" end,
+      parent = function() return nil end,
+      iter_children = function() return function() return declaration_child end end,
+    }
+    local old_get_node, old_get_text = vim.treesitter.get_node, vim.treesitter.get_node_text
+    local old_ast = package.loaded["yap.c_ast"]
+    local change_plan = require("yap.change_plan")
+    local old_preview = change_plan.preview
+    local captured
+    vim.treesitter.get_node = function() return declaration end
+    vim.treesitter.get_node_text = function() return "int widget_run(void);" end
+    package.loaded["yap.c_ast"] = { declarator_name = function() return "widget_run" end }
+    change_plan.preview = function(plan) captured = plan end
+    local buf = vim.api.nvim_create_buf(true, false)
+    vim.api.nvim_buf_set_name(buf, root .. "/include/widget.h")
+    vim.api.nvim_set_current_buf(buf)
+    vim.bo[buf].filetype = "c"
+    require("yap.c_extra").setup({ keymaps = false })
+    vim.cmd("CExtractDefinition")
+    assert.is_table(captured)
+    assert.are.equal("src/widget.c", captured.changes[1].path)
+    assert.is_truthy(captured.changes[1].content:find('#include "widget.h"', 1, true))
+    vim.treesitter.get_node, vim.treesitter.get_node_text = old_get_node, old_get_text
+    package.loaded["yap.c_ast"] = old_ast
+    change_plan.preview = old_preview
+    vim.api.nvim_buf_delete(buf, { force = true })
+    vim.fn.delete(root, "rf")
+  end)
+
   it("inserts a struct initializer after the closing declaration line", function()
     local field_list = {
       type = function() return "field_declaration_list" end,
