@@ -65,6 +65,8 @@ local function has_clean_action(root, build_system)
   return false
 end
 
+M.can_clean = has_clean_action
+
 function M.list(root)
   root = projects.get_root(root)
   local build_system = projects.detect_build_system(root)
