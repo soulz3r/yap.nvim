@@ -1095,13 +1095,14 @@ describe("YAP explicit CMake operation routing", function()
     local projects = require("yap.projects")
     local cmake = require("yap.cmake")
     local old_build, old_run = projects.build_cmake, projects.run_cmake
+    local root = vim.fn.tempname()
     local calls = {}
-    projects.build_cmake = function() calls[#calls + 1] = "build-cmake" end
-    projects.run_cmake = function() calls[#calls + 1] = "run-cmake" end
-    cmake.build()
-    cmake.run()
+    projects.build_cmake = function(path) calls[#calls + 1] = { "build-cmake", path } end
+    projects.run_cmake = function(path) calls[#calls + 1] = { "run-cmake", path } end
+    cmake.build(root)
+    cmake.run(root)
     projects.build_cmake, projects.run_cmake = old_build, old_run
-    assert.are.same({ "build-cmake", "run-cmake" }, calls)
+    assert.are.same({ { "build-cmake", root }, { "run-cmake", root } }, calls)
   end)
 
   it("checks clean availability against CMake even when shell is the preferred project system", function()
