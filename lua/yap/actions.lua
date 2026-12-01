@@ -82,7 +82,7 @@ local function open_directory(root)
 end
 
 local function confirm_cleanup(root, rebuild)
-  if not require("yap.tasks").can_clean(root, projects.detect_build_system(root)) then
+  if not require("yap.tasks").can_clean(root) then
     return vim.notify("This project has no detected clean script or build-system clean target.", vim.log.levels.INFO, { title = "YAP" })
   end
   local action = rebuild and "clean and rebuild" or "clean"
