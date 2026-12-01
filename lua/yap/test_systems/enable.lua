@@ -140,31 +140,46 @@ function M.enable(root, system)
   system = system or projects.detect_build_system(root)
   if system == "cmake" then
     local ok, err = write_sample(root)
-    if not ok then return vim.notify(err, vim.log.levels.ERROR, { title = "YAP Tests" }) end
+    if not ok then
+      vim.notify(err, vim.log.levels.ERROR, { title = "YAP Tests" })
+      return false
+    end
     ok, err = enable_cmake(root)
     if not ok then
       for relative in pairs(sample_files()) do vim.fn.delete(vim.fs.joinpath(root, relative)) end
-      return vim.notify(err, vim.log.levels.ERROR, { title = "YAP Tests" })
+      vim.notify(err, vim.log.levels.ERROR, { title = "YAP Tests" })
+      return false
     end
   elseif system == "meson" then
     local ok, err = write_sample(root)
-    if not ok then return vim.notify(err, vim.log.levels.ERROR, { title = "YAP Tests" }) end
+    if not ok then
+      vim.notify(err, vim.log.levels.ERROR, { title = "YAP Tests" })
+      return false
+    end
     ok, err = enable_meson(root)
     if not ok then
       for relative in pairs(sample_files()) do vim.fn.delete(vim.fs.joinpath(root, relative)) end
-      return vim.notify(err, vim.log.levels.ERROR, { title = "YAP Tests" })
+      vim.notify(err, vim.log.levels.ERROR, { title = "YAP Tests" })
+      return false
     end
   elseif system == "make" then
     local ok, err = write_sample(root)
-    if not ok then return vim.notify(err, vim.log.levels.ERROR, { title = "YAP Tests" }) end
+    if not ok then
+      vim.notify(err, vim.log.levels.ERROR, { title = "YAP Tests" })
+      return false
+    end
     ok, err = enable_make(root)
     if not ok then
       for relative in pairs(sample_files()) do vim.fn.delete(vim.fs.joinpath(root, relative)) end
-      return vim.notify(err, vim.log.levels.ERROR, { title = "YAP Tests" })
+      vim.notify(err, vim.log.levels.ERROR, { title = "YAP Tests" })
+      return false
     end
   else
     local ok, err = write_sample(root)
-    if not ok then return vim.notify(err, vim.log.levels.ERROR, { title = "YAP Tests" }) end
+    if not ok then
+      vim.notify(err, vim.log.levels.ERROR, { title = "YAP Tests" })
+      return false
+    end
   end
 
   local command_hint = system == "make" and " or make yap-test"
