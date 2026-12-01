@@ -891,6 +891,25 @@ describe("YAP project registry management", function()
     registry.prune()
   end)
 
+
+  it("stores symlink aliases as one canonical project entry", function()
+    if vim.fn.has("win32") == 1 then return end
+    local root, alias = vim.fn.tempname(), vim.fn.tempname() .. "-alias"
+    vim.fn.mkdir(root, "p")
+    local linked, err = vim.uv.fs_symlink(root, alias)
+    if not linked then
+      vim.fn.delete(root, "rf")
+      pending("could not create a directory symlink: " .. tostring(err))
+      return
+    end
+    assert.is_true(registry.add(root))
+    assert.is_true(registry.add(alias))
+    assert.are.equal(vim.fs.normalize(root), registry.get(alias).root)
+    vim.fn.delete(alias)
+    vim.fn.delete(root, "rf")
+    registry.prune()
+  end)
+
   it("rejects missing directories when adding a project", function()
     local ok, err = registry.add(vim.fn.tempname() .. "/missing")
     assert.is_false(ok)
