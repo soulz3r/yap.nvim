@@ -84,13 +84,16 @@ function M.project_items(root)
   local metadata = registry.get(root) or {}
 
   if build_system then
+    local _, available_executables = projects.list_executables(root)
     vim.list_extend(items, {
       { label = "Build and run", description = "Build the project, then launch its executable", run = function() run(root) end },
       { label = "Build only", description = "Compile without running", run = function() projects.build(root) end },
-      { label = "Run executable", description = "Choose an executable from the output directories", run = function() executable(root) end },
       { label = "Clean", description = "Remove generated build artifacts", run = function() projects.clean(root) end },
       { label = "Clean and rebuild", description = "Clean, then compile from scratch", run = function() projects.rebuild(root) end },
     })
+    if #available_executables > 0 then
+      items[#items + 1] = { label = "Run executable", description = "Choose an executable from the output directories", run = function() executable(root) end }
+    end
     if build_system == "shell" then
       items[#items + 1] = { label = "Choose build script", description = "Select a project shell build script", run = function() build_script(root) end }
     end
