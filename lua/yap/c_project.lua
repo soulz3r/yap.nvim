@@ -209,10 +209,12 @@ local function test_files(name, engine)
 	if engine then
 		files["tests/CMakeLists.txt"] = join({
 			"file(GLOB_RECURSE TEST_SOURCES CONFIGURE_DEPENDS *.c)",
-			"add_executable(" .. name .. "_tests ${TEST_SOURCES})",
-			"target_include_directories(" .. name .. "_tests PRIVATE ${PROJECT_SOURCE_DIR}/engine/include)",
-			"target_link_libraries(" .. name .. "_tests PRIVATE " .. name .. "_engine)",
-			"add_test(NAME " .. name .. "_tests COMMAND " .. name .. "_tests)",
+			"if(TEST_SOURCES)",
+			"\tadd_executable(" .. name .. "_tests ${TEST_SOURCES})",
+			"\ttarget_include_directories(" .. name .. "_tests PRIVATE ${PROJECT_SOURCE_DIR}/engine/include)",
+			"\ttarget_link_libraries(" .. name .. "_tests PRIVATE " .. name .. "_engine)",
+			"\tadd_test(NAME " .. name .. "_tests COMMAND " .. name .. "_tests)",
+			"endif()",
 		})
 	end
 	return files
@@ -268,11 +270,13 @@ local function make_files(name, build_system, project_type, test_system)
 			files["CMakeLists.txt"] = files["CMakeLists.txt"] .. join({
 				"include(CTest)", "if(BUILD_TESTING)",
 				"\tfile(GLOB_RECURSE PROJECT_TEST_SOURCES CONFIGURE_DEPENDS tests/*.c)",
-				"\tfile(GLOB_RECURSE PROJECT_LIBRARY_SOURCES CONFIGURE_DEPENDS src/*.c)",
-				'\tlist(FILTER PROJECT_LIBRARY_SOURCES EXCLUDE REGEX "/main\\.c$")',
-				"\tadd_executable(" .. name .. "_tests ${PROJECT_TEST_SOURCES} ${PROJECT_LIBRARY_SOURCES})",
-				"\ttarget_include_directories(" .. name .. "_tests PRIVATE include)",
-				"\tadd_test(NAME " .. name .. "_tests COMMAND " .. name .. "_tests)",
+				"\tif(PROJECT_TEST_SOURCES)",
+				"\t\tfile(GLOB_RECURSE PROJECT_LIBRARY_SOURCES CONFIGURE_DEPENDS src/*.c)",
+				'\t\tlist(FILTER PROJECT_LIBRARY_SOURCES EXCLUDE REGEX "/main\\.c$")',
+				"\t\tadd_executable(" .. name .. "_tests ${PROJECT_TEST_SOURCES} ${PROJECT_LIBRARY_SOURCES})",
+				"\t\ttarget_include_directories(" .. name .. "_tests PRIVATE include)",
+				"\t\tadd_test(NAME " .. name .. "_tests COMMAND " .. name .. "_tests)",
+				"\tendif()",
 				"endif()",
 			})
 		end
