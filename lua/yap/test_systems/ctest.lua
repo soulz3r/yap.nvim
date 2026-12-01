@@ -27,6 +27,25 @@ local ignored_cmake_directories = {
   ["__pycache__"] = true, [".tox"] = true, [".pytest_cache"] = true,
 }
 
+local function has_c_test_source(directory)
+  if vim.fn.isdirectory(directory) ~= 1 then return false end
+  local pending = { directory }
+  while #pending > 0 do
+    local current = table.remove(pending)
+    local ok, iterator, state, control = pcall(vim.fs.dir, current)
+    if ok and iterator then
+      for name, kind in iterator, state, control do
+        if kind == "file" and name:match("%.c$") then
+          return true
+        elseif kind == "directory" and not ignored_cmake_directories[name] then
+          pending[#pending + 1] = vim.fs.joinpath(current, name)
+        end
+      end
+    end
+  end
+  return false
+end
+
 local function find_cmake_lists(root, configured_build)
   local found, pending = {}, { root }
   while #pending > 0 and #found < 1000 do
@@ -115,20 +134,15 @@ function M.detect(root, config)
     local live_yap_suite = false
     if yap_example_managed then
       -- Legacy YAP sample registrations compile only tests/yap_example/*.c.
-      local sources = vim.fs.find(function(name) return name:match("%.c$") ~= nil end, {
-        path = vim.fs.joinpath(root, "tests", "yap_example"), type = "file",
-      })
-      live_yap_suite = live_yap_suite or #sources > 0
+      live_yap_suite = live_yap_suite
+        or has_c_test_source(vim.fs.joinpath(root, "tests", "yap_example"))
     end
     if yap_managed then
-      -- Generated CMake templates glob only C sources below tests/.
+      -- Generated CMake templates discover C sources recursively below tests/.
       for _, directory in ipairs({ "tests", "test" }) do
-        local path = vim.fs.joinpath(root, directory)
-        if vim.fn.isdirectory(path) == 1 then
-          local sources = vim.fs.find(function(name) return name:match("%.c$") ~= nil end, {
-            path = path, type = "file",
-          })
-          if #sources > 0 then live_yap_suite = true; break end
+        if has_c_test_source(vim.fs.joinpath(root, directory)) then
+          live_yap_suite = true
+          break
         end
       end
     end
