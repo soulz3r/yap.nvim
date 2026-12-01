@@ -1230,7 +1230,7 @@ describe("YAP project inspection and safe test plans", function()
       if change.content and change.content:find("check:", 1, true) then makefile = change.content end
     end
     assert.is_truthy(makefile, vim.inspect(change_paths))
-    assert.is_truthy(makefile:find("check:", 1, true))
+    assert.is_truthy(makefile:find("check:", 1, true), makefile)
     assert.is_truthy(makefile:find("test:\n\t@echo existing test", 1, true))
     assert.is_true(require("yap.change_plan").apply(plan))
     if vim.fn.exepath("make") ~= "" and vim.fn.exepath("bash") ~= "" then
