@@ -40,7 +40,10 @@ local function has_clean_action(root, build_system)
   if not build_system then return false end
   local config = project_config.load(root) or {}
   if build_system == "shell" then
-    for _, name in ipairs({ "clean_all.sh", "clean.sh", "clean_all.bat", "clean.bat" }) do
+    local names = vim.fn.has("win32") == 1
+      and { "clean_all.bat", "clean.bat", "clean_all.sh", "clean.sh" }
+      or { "clean_all.sh", "clean.sh" }
+    for _, name in ipairs(names) do
       if vim.fn.filereadable(vim.fs.joinpath(root, name)) == 1 then return true end
     end
     return false
