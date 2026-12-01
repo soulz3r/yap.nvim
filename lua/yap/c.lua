@@ -103,7 +103,7 @@ local function compile_metadata()
 		"",
 	}
 
-	for _, name in ipairs({ "compile_commands.json", "compile_flags.txt", ".clangd", "CMakeLists.txt", "Makefile" }) do
+	for _, name in ipairs({ "compile_commands.json", "compile_flags.txt", ".clangd", "CMakeLists.txt" }) do
 		local path = project .. "/" .. name
 		lines[#lines + 1] = (vim.fn.filereadable(path) == 1 and "✓ " or "· ") .. name
 	end
@@ -118,6 +118,9 @@ local function compile_metadata()
 			lines[#lines + 1] = "  " .. client.name
 		end
 	end
+
+	local makefile = require("yap.makefile").find(project)
+	lines[#lines + 1] = (makefile and "✓ " or "· ") .. (makefile and vim.fn.fnamemodify(makefile, ":t") or "Makefile")
 
 	local flags = project .. "/compile_flags.txt"
 	if vim.fn.filereadable(flags) == 1 then
