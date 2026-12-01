@@ -130,26 +130,29 @@ function M.setup(opts)
  end,{desc="Format C/C++ buffer"})
  if opts.keymaps ~= false then
   local group = vim.api.nvim_create_augroup("YapCExtraKeymaps", { clear = true })
-  vim.api.nvim_create_autocmd("FileType", {
-   group = group,
-   pattern = { "c", "cpp", "h", "hpp", "hh", "hxx" },
-   callback = function(args)
-    local map = function(lhs, rhs, desc)
-     vim.keymap.set("n", lhs, rhs, { buffer = args.buf, silent = true, desc = desc })
-    end
-    map("<leader>cn", function()
-     vim.ui.input({ prompt = "New C module name: " }, function(name)
-      if name and vim.trim(name) ~= "" then vim.cmd("CNewModule " .. vim.fn.fnameescape(vim.trim(name))) end
-     end)
-    end, "C: Create module")
-    map("<leader>cF", function() vim.cmd("CFormat") end, "C: Format buffer")
-    map("<leader>cI", function() vim.cmd("CIncludeFormat") end, "C: Format includes")
-    if vim.bo[args.buf].filetype == "c" then
-     map("<leader>ce", function() vim.cmd("CExtractDefinition") end, "C: Extract function definition")
-     map("<leader>cs", function() vim.cmd("CStructInit") end, "C: Generate struct initializer")
-    end
-   end,
-  })
+  local function attach(args)
+   local map = function(lhs, rhs, desc)
+    vim.keymap.set("n", lhs, rhs, { buffer = args.buf, silent = true, desc = desc })
+   end
+   map("<leader>cn", function()
+    vim.ui.input({ prompt = "New C module name: " }, function(name)
+     if name and vim.trim(name) ~= "" then vim.cmd("CNewModule " .. vim.fn.fnameescape(vim.trim(name))) end
+    end)
+   end, "C: Create module")
+   map("<leader>cF", function() vim.cmd("CFormat") end, "C: Format buffer")
+   map("<leader>cI", function() vim.cmd("CIncludeFormat") end, "C: Format includes")
+   if vim.bo[args.buf].filetype == "c" then
+    map("<leader>ce", function() vim.cmd("CExtractDefinition") end, "C: Extract function definition")
+    map("<leader>cs", function() vim.cmd("CStructInit") end, "C: Generate struct initializer")
+   end
+  end
+  local filetypes = { "c", "cpp", "h", "hpp", "hh", "hxx" }
+  vim.api.nvim_create_autocmd("FileType", { group = group, pattern = filetypes, callback = attach })
+  for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+   if vim.api.nvim_buf_is_loaded(buf) and vim.tbl_contains(filetypes, vim.bo[buf].filetype) then
+    attach({ buf = buf })
+   end
+  end
  end
 end
 return M
