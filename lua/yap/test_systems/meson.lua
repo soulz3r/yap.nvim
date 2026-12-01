@@ -13,7 +13,7 @@ function M.detect(root, config)
   local files = vim.fs.find("meson.build", { path = root, type = "file" })
   for _, path in ipairs(files) do
     local relative = vim.fs.relpath(root, path) or ""
-    relative = relative:gsub("\\\\", "/")
+    relative = relative:gsub("\\", "/")
     if not relative:match("^build/") and not relative:match("^%.git/") then
       local content = table.concat(vim.fn.readfile(path), "\n")
       if content:match("test%s*%(") then return true end
