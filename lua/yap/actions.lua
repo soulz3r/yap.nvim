@@ -156,7 +156,7 @@ function M.project_items(root)
     end
     local dap_ok, dap = pcall(require, "yap.dap")
     if features.dap and dap_ok and dap.available and dap.available() then
-      items[#items + 1] = { label = "Build and debug", description = "Build the project and launch nvim-dap", run = dap.launch }
+      items[#items + 1] = { label = "Build and debug", description = "Build the project and launch nvim-dap", run = function() dap.launch(root) end }
     end
   end
 
@@ -174,8 +174,7 @@ function M.project_items(root)
   end
 
   local supports_generated_tests = require("yap.project_inspection").has_language(info, "Bash")
-    or require("yap.project_inspection").has_language(info, "C")
-    or require("yap.project_inspection").has_language(info, "C++")
+    or info.has_c_sources == true
   if features.tests and supports_generated_tests then
     local has_tests = #available_test_systems > 0
     items[#items + 1] = {
@@ -192,16 +191,16 @@ function M.project_items(root)
 
   if features.cmake and info.has_cmake then
     local cmake = require("yap.cmake")
-    items[#items + 1] = { label = "CMake · Configure", description = "Configure the existing CMake build directory", run = cmake.configure }
+    items[#items + 1] = { label = "CMake · Configure", description = "Configure the existing CMake build directory", run = function() cmake.configure(root) end }
     if info.cmake_configured then
-      items[#items + 1] = { label = "CMake · List targets", description = "Inspect targets registered with CMake", run = cmake.targets }
+      items[#items + 1] = { label = "CMake · List targets", description = "Inspect targets registered with CMake", run = function() cmake.targets(root) end }
     end
   end
 
   items[#items + 1] = { label = "Inspect project", description = "Review detected languages, build systems, test suites, and available tools", run = function() project_info(root) end }
   items[#items + 1] = { label = "Open project directory", description = "Open the project root in the current window", run = function() open_directory(root) end }
   if metadata.last_executable and vim.fn.filereadable(metadata.last_executable) == 1 then
-    items[#items + 1] = { label = "Rerun last executable", description = "Run the most recently launched binary", run = projects.rerun }
+    items[#items + 1] = { label = "Rerun last executable", description = "Run the most recently launched binary for this project", run = function() projects.rerun(root) end }
   end
   if registry.get(root) then
     items[#items + 1] = { label = "Forget project (keep files)", description = "Remove it from YAP without deleting its folder", run = function()
@@ -264,50 +263,64 @@ local function current_project()
   return nil
 end
 
-local function action_palette()
+function M.palette_items()
   local items = {
-    { "Projects · Open project picker", project_picker },
-    { "Projects · Add current directory", function() add_project(vim.fn.getcwd()) end },
-    { "Projects · Add directory...", function() add_directory_prompt(false) end },
-    { "Projects · Generate project", function() require("yap.c_project").prompt() end },
-    { "Projects · Clone GitHub repository", function() require("yap.git").prompt() end },
-    { "Projects · Clear saved project list", function() vim.cmd("YapProjectsClear") end },
-    { "Projects · Prune missing projects", function() vim.cmd("YapProjectsPrune") end },
-    { "YAP · Health check", function() require("yap.health").check() end },
+    { label = "Projects · Open project picker", description = "Browse registered and discovered project folders", run = project_picker },
+    { label = "Projects · Add current directory", description = "Save the current working directory in YAP", run = function() add_project(vim.fn.getcwd()) end },
+    { label = "Projects · Add directory...", description = "Register any existing folder, including non-build folders", run = function() add_directory_prompt(false) end },
+    { label = "Projects · Generate project", description = "Create a C project from a guided template", run = function() require("yap.c_project").prompt() end },
+    { label = "Projects · Clone GitHub repository", description = "Clone a GitHub repository into a chosen parent directory", run = function() require("yap.git").prompt() end },
+    { label = "Projects · Clear saved project list", description = "Forget all saved entries without deleting project folders", run = function() vim.cmd("YapProjectsClear") end },
+    { label = "Projects · Prune missing projects", description = "Remove registry entries whose folders no longer exist", run = function() vim.cmd("YapProjectsPrune") end },
+    { label = "YAP · Health check", description = "Check tools, optional integrations, and project state", run = function() require("yap.health").check() end },
   }
 
   local root = current_project()
   if root then
     for _, item in ipairs(M.project_items(root)) do
-      items[#items + 1] = { "Project · " .. item.label, item.run }
+      items[#items + 1] = {
+        label = "Project · " .. item.label,
+        description = item.description,
+        run = item.run,
+      }
     end
   end
 
   local ft = vim.bo.filetype
-  if vim.tbl_contains({ "c", "cpp", "objc", "objcpp", "h", "hpp" }, ft) then
-    vim.list_extend(items, {
-      { "C · Switch source/header", function() vim.cmd("CSwitchHeader") end },
-      { "C · Insert include", function() vim.cmd("YapInsertInclude") end },
-      { "C · Project information", function() vim.cmd("CProjectInfo") end },
-      { "C · Extract definition", function() vim.cmd("CExtractDefinition") end },
-      { "C · Struct initializer", function() vim.cmd("CStructInit") end },
-      { "C · Create module", function()
+  if vim.tbl_contains({ "c", "cpp", "h", "hpp", "hh", "hxx" }, ft) then
+    local c_items = {
+      { label = "C · Switch source/header", description = "Open the matching implementation or header", run = function() vim.cmd("CSwitchHeader") end },
+      { label = "C · Insert include", description = "Insert an include directive at the cursor", run = function() vim.cmd("YapInsertInclude") end },
+      { label = "C · Project information", description = "Inspect compile metadata and attached language servers", run = function() vim.cmd("CProjectInfo") end },
+      { label = "C · Create module", description = "Preview and create a matching header/source pair", run = function()
         vim.ui.input({ prompt = "New C module name: " }, function(name)
           if name and vim.trim(name) ~= "" then vim.cmd("CNewModule " .. vim.fn.fnameescape(vim.trim(name))) end
         end)
       end },
-      { "C · Format buffer", function() vim.cmd("CFormat") end },
-      { "C · Format includes", function() vim.cmd("CIncludeFormat") end },
-    })
+      { label = "C · Format buffer", description = "Format the current buffer with clang-format", run = function() vim.cmd("CFormat") end },
+      { label = "C · Format includes", description = "Deduplicate and group the include block", run = function() vim.cmd("CIncludeFormat") end },
+    }
+    if ft == "c" then
+      vim.list_extend(c_items, {
+        { label = "C · Extract definition", description = "Create a function definition stub from a header declaration", run = function() vim.cmd("CExtractDefinition") end },
+        { label = "C · Struct initializer", description = "Generate designated fields for the struct under the cursor", run = function() vim.cmd("CStructInit") end },
+      })
+    end
+    vim.list_extend(items, c_items)
   end
+  return items
+end
 
-  choose(items, "YAP actions", function(item) return item[1] end, function(item) item[2]() end)
+local function action_palette()
+  choose(M.palette_items(), "YAP actions", function(item)
+    return item.label .. (item.description and "  ·  " .. item.description or "")
+  end, function(item) item.run() end)
 end
 
 function M.setup(opts)
   opts = opts or {}
   projects_dir = opts.projects_dir or require("yap.config").projects_dir
-  features = vim.tbl_deep_extend("force", features, opts.features or {})
+  features = vim.tbl_deep_extend("force", { tests = true, tasks = true, cmake = true, dap = true }, opts.features or {})
   vim.api.nvim_create_user_command("YapActions", action_palette, { desc = "Browse YAP actions" })
   vim.api.nvim_create_user_command("YapProjects", project_picker, { desc = "Choose a YAP project" })
   vim.api.nvim_create_user_command("YapProjectsAdd", function(args)
