@@ -8,8 +8,6 @@ end
 
 function M.detect(root, config)
   if config and config.build_system and config.build_system ~= "cmake" then return false end
-  if config and config.test_system == "ctest" then return true end
-
   local build = build_directory(root)
   local generated_files = vim.fs.find("CTestTestfile.cmake", { path = build, type = "file" })
   for _, path in ipairs(generated_files) do
