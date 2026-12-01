@@ -702,10 +702,11 @@ describe("YAP test picker behavior", function()
     vim.fn.mkdir(root, "p")
     assert.are.equal(0, vim.fn.writefile({ "test:", "check:", "yap-test:" }, root .. "/Makefile"))
     local projects = require("yap.projects")
-    local old_run_task, dispatched = projects.run_task
+    local old_run_task, old_exepath, dispatched = projects.run_task, vim.fn.exepath
     projects.run_task = function(task) dispatched = task end
+    vim.fn.exepath = function(name) return name == "make" and "make" or old_exepath(name) end
     require("yap.test_systems.make").run(root)
-    projects.run_task = old_run_task
+    projects.run_task, vim.fn.exepath = old_run_task, old_exepath
     assert.are.same({ "-C", root, "test", "check", "yap-test" }, dispatched.args)
     vim.fn.delete(root, "rf")
   end)
