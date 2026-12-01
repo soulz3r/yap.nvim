@@ -119,7 +119,7 @@ function M.setup(opts)
   local group = vim.api.nvim_create_augroup("YapCExtraKeymaps", { clear = true })
   vim.api.nvim_create_autocmd("FileType", {
    group = group,
-   pattern = { "c", "cpp" },
+   pattern = { "c", "cpp", "h", "hpp", "hh", "hxx" },
    callback = function(args)
     local map = function(lhs, rhs, desc)
      vim.keymap.set("n", lhs, rhs, { buffer = args.buf, silent = true, desc = desc })
