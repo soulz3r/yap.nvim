@@ -308,7 +308,7 @@ function M.create(name, build_system, project_type, parent_dir)
 		"Location: " .. project_dir,
 		"Entry point: " .. first_file,
 		"Next: " .. build_command,
-	}, "\\n"), vim.log.levels.INFO, { title = "YAP Project Generator" })
+	}, "\n"), vim.log.levels.INFO, { title = "YAP Project Generator" })
 end
 
 local function select_option(prompt, options, callback)
