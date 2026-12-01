@@ -30,7 +30,7 @@ function M.detect(root, config)
       local content = table.concat(vim.fn.readfile(path), "\n"):lower()
       if content:find("project_test_sources", 1, true)
         or content:find("yap_example_test_sources", 1, true)
-        or content:find("test_sources", 1, true) then
+        or (relative == "tests/CMakeLists.txt" and content:find("test_sources", 1, true)) then
         yap_managed = true
       end
       if content:match("^[ \t]*include%s*%(%s*ctest%s*%)")
