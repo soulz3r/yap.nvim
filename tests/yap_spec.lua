@@ -323,6 +323,8 @@ describe("YAP test-system detection", function()
   it("offers Enable tests when a build project has no registered test suite", function()
     local root = vim.fn.tempname()
     vim.fn.mkdir(root, "p")
+    vim.fn.mkdir(root .. "/src", "p")
+    assert.are.equal(0, vim.fn.writefile({ "int main(void) { return 0; }" }, root .. "/src/main.c"))
     assert.are.equal(0, vim.fn.writefile({
       "cmake_minimum_required(VERSION 3.21)",
       "project(existing C)",
@@ -391,6 +393,8 @@ describe("YAP test-system detection", function()
   it("enables CTest in an existing CMake project without replacing its contents", function()
     local root = vim.fn.tempname()
     vim.fn.mkdir(root, "p")
+    vim.fn.mkdir(root .. "/src", "p")
+    assert.are.equal(0, vim.fn.writefile({ "int main(void) { return 0; }" }, root .. "/src/main.c"))
     local path = root .. "/CMakeLists.txt"
     assert.are.equal(0, vim.fn.writefile({
       "cmake_minimum_required(VERSION 3.21)",
@@ -753,7 +757,37 @@ describe("YAP shared project discovery and actions", function()
     assert.is_false(vim.tbl_contains(labels, "Build"))
     assert.is_false(vim.tbl_contains(labels, "Build and run"))
     assert.is_true(vim.tbl_contains(labels, "Open project directory"))
-    assert.is_true(vim.tbl_contains(labels, "Show project information"))
+    assert.is_true(vim.tbl_contains(labels, "Inspect project"))
+  end)
+end)
+
+
+describe("YAP cleanup confirmation", function()
+  it("requires confirmation for clean and rebuild actions", function()
+    local root = vim.fn.tempname()
+    vim.fn.mkdir(root, "p")
+    local projects = require("yap.projects")
+    local actions = require("yap.actions")
+    local old_select, old_clean, old_rebuild = vim.ui.select, projects.clean, projects.rebuild
+    local cleaned, rebuilt, prompt
+    projects.clean = function(path) cleaned = path end
+    projects.rebuild = function(path) rebuilt = path end
+    vim.ui.select = function(items, opts, callback)
+      prompt = opts.prompt
+      callback(items[1])
+    end
+    actions.clean(root)
+    assert.is_nil(cleaned)
+    assert.is_truthy(prompt:find("may delete generated files", 1, true))
+    vim.ui.select = function(items, opts, callback)
+      prompt = opts.prompt
+      callback(items[2])
+    end
+    actions.rebuild(root)
+    assert.are.equal(root, rebuilt)
+    assert.is_truthy(prompt:find("clean and rebuild", 1, true))
+    vim.ui.select, projects.clean, projects.rebuild = old_select, old_clean, old_rebuild
+    vim.fn.delete(root, "rf")
   end)
 end)
 

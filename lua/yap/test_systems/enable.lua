@@ -45,7 +45,8 @@ local function c_runner_file()
   return join({
     "#!/usr/bin/env bash", "set -euo pipefail",
     'ROOT="$(cd "$(dirname "$0")/.." && pwd)"', 'cd "$ROOT"',
-    'CC="${CC:-clang}"',
+    'CC="${CC:-$(command -v clang || command -v gcc || command -v cc || true)}"',
+    'if [[ -z "$CC" ]]; then echo "No C compiler found. Set CC or install Clang/GCC." >&2; exit 127; fi',
     'CFLAGS="${CFLAGS:--std=c23 -g -O0 -Wall -Wextra -Wpedantic}"',
     'read -r -a CFLAGS_ARRAY <<< "$CFLAGS"', 'mkdir -p build/tests',
     '"$CC" "${CFLAGS_ARRAY[@]}" tests/yap_example/*.c -o build/tests/yap_example_tests',
@@ -308,80 +309,73 @@ end
 
 function M.choices(build_system, info)
   local choices = {}
-  if info and inspection.has_language(info, "Bash") then
+  local has_bash = info and inspection.has_language(info, "Bash")
+  local has_c = info and inspection.has_language(info, "C")
+
+  if has_bash then
     add_choice(choices, info, "bats", "Bats",
       "Add a sample Bats suite without changing build scripts.", { "bats" })
     add_choice(choices, info, "bash", "Plain Bash test runner",
       "Add dependency-free *.test.sh examples and a runner under tests/bash/.", { "bash" })
     if info.has_meson then
-      add_choice(choices, info, "meson-bash", "Meson test",
+      add_choice(choices, info, "meson-bash", "Meson test · Bash",
         "Register the Bash test with the existing Meson build.", { "meson", "ninja", "bash" })
     end
     if info.has_makefile then
-      add_choice(choices, info, "make-bash", "Make test",
+      add_choice(choices, info, "make-bash", "Make test · Bash",
         "Add a collision-safe Make target that runs the Bash suite.", { "make", "bash" })
     end
     add_choice(choices, info, "ctest-bash",
-      info.has_cmake and "CTest (existing CMake project)" or "CTest (introduce CMake)",
+      info.has_cmake and "CTest · Bash suite" or "CTest · introduce CMake",
       info.has_cmake and "Register Bash tests with the existing CMake configuration."
         or "Introduce a minimal CMake/CTest harness. Existing Bash scripts remain untouched.",
       { "cmake", "ctest", "bash" })
-    if inspection.has_language(info, "C") then
-      local choice = {
-        system = "script", label = "Standalone C test runner",
-        description = "Also compile and run C test sources; separate from Bash tests.",
-        requires = { "bash", "clang" },
-        missing = {},
-      }
-      if not info.tools.bash then choice.missing[#choice.missing + 1] = "bash" end
-      if not info.tools.clang then choice.missing[#choice.missing + 1] = "clang" end
-      choice.available = #choice.missing == 0
-      choices[#choices + 1] = choice
-    end
-    return choices
   end
 
-  if info then
-    if not inspection.has_language(info, "C") then return choices end
+  if has_c then
     for _, system in ipairs(info.build_systems or {}) do
       if system == "cmake" then
-        add_choice(choices, info, "cmake", "CTest",
-          "Register the example suite with CMake and CTest.", { "cmake", "ctest" })
+        add_choice(choices, info, "cmake", has_bash and "CTest · C suite" or "CTest",
+          "Register the example C suite with the existing CMake project.", { "cmake", "ctest" })
       elseif system == "meson" then
-        add_choice(choices, info, "meson", "Meson test",
-          "Register the example suite with Meson's native test() support.", { "meson", "ninja" })
+        add_choice(choices, info, "meson", has_bash and "Meson test · C suite" or "Meson test",
+          "Register the example C suite with Meson's native test() support.", { "meson", "ninja" })
       elseif system == "make" then
-        add_choice(choices, info, "make", "Make test",
-          "Add a collision-safe test target and Clang-based runner to the existing Makefile.", { "make", "bash", "clang" })
+        add_choice(choices, info, "make", has_bash and "Make test · C suite" or "Make test",
+          "Add a collision-safe Make target and C test runner to the existing Makefile.", { "make", "bash" })
       end
     end
     local choice = {
-      system = "script", label = "Standalone C runner",
-      description = "Add tests/run.sh without changing build configuration",
-      requires = { "bash", "clang" },
+      system = "script",
+      label = "Standalone C test runner",
+      description = "Compile and run C test sources separately from any Bash tests.",
+      requires = { "bash", "C compiler (clang, gcc, or cc)" },
       missing = {},
     }
     if not info.tools.bash then choice.missing[#choice.missing + 1] = "bash" end
-    if not info.tools.clang then choice.missing[#choice.missing + 1] = "clang" end
+    if not (info.tools.clang or info.tools.gcc or info.tools.cc) then
+      choice.missing[#choice.missing + 1] = "C compiler (clang, gcc, or cc)"
+    end
     choice.available = #choice.missing == 0
     choices[#choices + 1] = choice
-    return choices
   end
 
-  if build_system == "cmake" then
-    choices[#choices + 1] = { system = "cmake", label = "CTest", description = "Register the example suite with CMake and CTest" }
-  elseif build_system == "meson" then
-    choices[#choices + 1] = { system = "meson", label = "Meson test", description = "Register the example suite with Meson's native test() support" }
-  elseif build_system == "make" then
-    choices[#choices + 1] = { system = "make", label = "Make test", description = "Add a collision-safe test target to the existing Makefile" }
+  if not info then
+    if build_system == "cmake" then
+      choices[#choices + 1] = { system = "cmake", label = "CTest", description = "Register the example suite with CMake and CTest" }
+    elseif build_system == "meson" then
+      choices[#choices + 1] = { system = "meson", label = "Meson test", description = "Register the example suite with Meson's native test() support" }
+    elseif build_system == "make" then
+      choices[#choices + 1] = { system = "make", label = "Make test", description = "Add a collision-safe test target to the existing Makefile" }
+    end
+    choices[#choices + 1] = {
+      system = "script", label = "Standalone C runner",
+      description = "Add tests/run.sh without changing build configuration",
+    }
   end
-  choices[#choices + 1] = {
-    system = "script", label = "Standalone C runner",
-    description = "Add tests/run.sh without changing build configuration",
-  }
+
   return choices
 end
-
 function M.prompt(root)
   root = projects.get_root(root)
   local info = inspection.inspect(root)
