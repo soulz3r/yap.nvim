@@ -137,20 +137,28 @@ function M.project_actions(root)
   end)
 end
 
+local add_directory_prompt
+
 local function project_picker()
   local found = discovery.list(projects_dir)
+  table.insert(found, 1, { add_directory = true })
   choose(found, "YAP projects", function(item)
+    if item.add_directory then return "+ Add directory..." end
     local details = item.build_system or "folder"
     if item.last_opened > 0 then details = details .. " · opened " .. os.date("%b %d", item.last_opened) end
     return vim.fn.fnamemodify(item.root, ":t") .. "  [" .. details .. "]  " .. item.root
   end, function(item)
+    if item.add_directory then
+      add_directory_prompt(true)
+      return
+    end
     vim.cmd.cd(vim.fn.fnameescape(item.root))
     registry.touch(item.root)
     M.project_actions(item.root)
   end)
 end
 
-local function add_directory_prompt(open_after_add)
+add_directory_prompt = function(open_after_add)
   vim.ui.input({
     prompt = "Project directory: ",
     default = vim.fn.getcwd() .. "/",
