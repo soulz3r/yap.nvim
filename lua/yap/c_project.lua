@@ -95,7 +95,8 @@ local function add_build_files(files, name, build_system, engine)
 		local script = {
 			"#!/usr/bin/env bash", "set -euo pipefail",
 			'ROOT="$(cd "$(dirname "$0")" && pwd)"',
-			'cd "$ROOT"', 'CC="${CC:-clang}"',
+			'cd "$ROOT"', 'CC="${CC:-$(command -v clang || command -v gcc || command -v cc || true)}"',
+			'if [[ -z "$CC" ]]; then echo "No C compiler found. Set CC or install Clang/GCC." >&2; exit 127; fi',
 			'CFLAGS="${CFLAGS:--std=c23 -g -O0 -Wall -Wextra -Wpedantic}"',
 			'AR="${AR:-ar}"',
 			"mkdir -p build bin",
