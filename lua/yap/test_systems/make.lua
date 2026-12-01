@@ -22,7 +22,6 @@ end
 
 function M.detect(root, config)
   if config and config.build_system and config.build_system ~= "make" then return false end
-  if config and config.test_system == "make" then return true end
   return #targets(root) > 0
 end
 
