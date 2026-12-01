@@ -930,7 +930,37 @@ describe("YAP CMake feature switches", function()
     assert.is_true(commands.YapCMakeBuild)
     assert.is_nil(commands.YapCMakeTest)
     assert.is_nil(maps["<leader>mt"])
-    assert.is_true(maps["<leader>mb"])
+    assert.is_true(maps["<leader>mc"])
+    assert.is_true(maps["<leader>mC"])
+    assert.is_nil(maps["<leader>mb"])
+    assert.is_nil(maps["<leader>mr"])
+  end)
+end)
+
+
+describe("YAP explicit CMake operation routing", function()
+  it("routes CMake build and run commands to CMake-specific project operations", function()
+    local projects = require("yap.projects")
+    local cmake = require("yap.cmake")
+    local old_build, old_run = projects.build_cmake, projects.run_cmake
+    local calls = {}
+    projects.build_cmake = function() calls[#calls + 1] = "build-cmake" end
+    projects.run_cmake = function() calls[#calls + 1] = "run-cmake" end
+    cmake.build()
+    cmake.run()
+    projects.build_cmake, projects.run_cmake = old_build, old_run
+    assert.are.same({ "build-cmake", "run-cmake" }, calls)
+  end)
+
+  it("checks clean availability against CMake even when shell is the preferred project system", function()
+    local root = vim.fn.tempname()
+    vim.fn.mkdir(root .. "/build", "p")
+    assert.are.equal(0, vim.fn.writefile({ "CMAKE_BUILD_TYPE:STRING=Debug" }, root .. "/build/CMakeCache.txt"))
+    assert.are.equal(0, vim.fn.writefile({ '{"version":1,"build_system":"shell"}' }, root .. "/.yap/project.json"))
+    local tasks = require("yap.tasks")
+    assert.is_false(tasks.can_clean(root))
+    assert.is_true(tasks.can_clean(root, "cmake"))
+    vim.fn.delete(root, "rf")
   end)
 end)
 
