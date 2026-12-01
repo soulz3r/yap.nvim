@@ -29,7 +29,7 @@ local function c_sample_files()
       "#include <stdio.h>", "", "int test_example(void);", "",
       "int main(void)", "{",
       "  if (test_example() != 0) {",
-      '    fputs("FAIL: example test\\n", stderr);',
+      '    fputs("FAIL: example test\n", stderr);',
       "    return 1;", "  }", "",
       '  puts("PASS: example test");', "  return 0;", "}",
     }),
@@ -60,7 +60,7 @@ local function bash_sample_files()
       "#!/usr/bin/env bash", "set -euo pipefail", "",
       'actual="$(printf "%s" "YAP")"',
       '[[ "$actual" == "YAP" ]]',
-      'printf "PASS: example Bash test\\n"',
+      'printf "PASS: example Bash test\n"',
     }),
     ["tests/bash/run.sh"] = join({
       "#!/usr/bin/env bash", "set -euo pipefail",
@@ -69,7 +69,7 @@ local function bash_sample_files()
       "test_count=0",
       'while IFS= read -r -d "" test_file; do',
       "  test_count=$((test_count + 1))",
-      '  printf "==> %s\\n" "$test_file"',
+      '  printf "==> %s\n" "$test_file"',
       '  bash "$test_file"',
       'done < <(find tests/bash -type f -name "*.test.sh" -print0)',
       'if (( test_count == 0 )); then',
@@ -134,7 +134,7 @@ local function add_c_native_registration(info, system, changes)
   if system == "cmake" then
     local path = vim.fs.joinpath(info.root, "CMakeLists.txt")
     local old = read(path) or ""
-    local lines = vim.split(old, "\\n", { plain = true })
+    local lines = vim.split(old, "\n", { plain = true })
     local cleaned, removed, index = {}, false, 1
     while index <= #lines do
       -- Remove registrations emitted by older YAP versions. They shared one
@@ -150,7 +150,7 @@ local function add_c_native_registration(info, system, changes)
         index = index + 1
       end
     end
-    local base = table.concat(cleaned, "\\n"):gsub("\\n+$", "")
+    local base = table.concat(cleaned, "\n"):gsub("\n+$", "")
     local registration_lines = {}
     if not base:lower():match("include%s*%(%s*ctest%s*%)") then
       registration_lines[#registration_lines + 1] = "include(CTest)"
@@ -167,7 +167,7 @@ local function add_c_native_registration(info, system, changes)
     if removed or not old:find("YAP_EXAMPLE_TEST_SOURCES", 1, true) then
       changes[#changes + 1] = {
         path = "CMakeLists.txt",
-        content = (base ~= "" and base .. "\\n\\n" or "") .. join(registration_lines),
+        content = (base ~= "" and base .. "\n\n" or "") .. join(registration_lines),
         operation = "replace",
         reason = "Register one source-checked sample C suite with CTest.",
         preview = join(registration_lines),
