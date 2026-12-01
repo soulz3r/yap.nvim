@@ -1234,10 +1234,6 @@ describe("YAP project root detection", function()
     registry.prune()
   end)
 
-end)
-
-
-
   it("uses the current file's project before an unrelated working directory", function()
     local root, other = vim.fn.tempname(), vim.fn.tempname()
     vim.fn.mkdir(root .. "/.git", "p")
@@ -1256,7 +1252,7 @@ end)
     vim.fn.delete(root, "rf")
     vim.fn.delete(other, "rf")
   end)
-
+end)
 
 describe("YAP build-system detection", function()
   it("distinguishes ordinary folders from buildable projects", function()
