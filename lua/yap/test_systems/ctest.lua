@@ -90,7 +90,7 @@ function M.detect(root, config)
         or lines[index]:match("^%s*if%s*%(%s*yap_test_sources%s*%)")
       if starts_yap_block or starts_yap_source_guard then
         local depth = 1
-        index = index + (starts_yap_block and 1 or 0)
+        index = index + 1
         while index <= #lines and depth > 0 do
           if lines[index]:match("^%s*if%s*%(") then depth = depth + 1 end
           if lines[index]:match("^%s*endif%s*%(") then depth = depth - 1 end
