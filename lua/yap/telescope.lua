@@ -144,6 +144,7 @@ function M.setup(opts)
 					if not selected_history then
 						save_argument(history_path, history, input)
 					end
+					registry.update(root, { last_args = vim.deepcopy(args) })
 
 					actions.close(prompt_bufnr)
 
@@ -290,7 +291,6 @@ function M.setup(opts)
 	end
 
 	local function open_yap_actions()
-		local cmake = require("yap.cmake")
 		local items = {
 			{ label = "Projects · Open project picker", run = open_project_picker },
 			{ label = "Projects · Add current directory", run = function()
@@ -306,39 +306,42 @@ function M.setup(opts)
 					else vim.notify(path, vim.log.levels.ERROR, { title = "YAP Projects" }) end
 				end)
 			end },
+			{ label = "Projects · Generate project", run = function() require("yap.c_project").prompt() end },
 			{ label = "Projects · Clone GitHub repository", run = function() require("yap.git").prompt() end },
-			{ label = "Projects · Clear saved project list", run = function() vim.cmd("YapProjectsClear") end },
+			{ label = "Projects · Clear saved list", run = function() vim.cmd("YapProjectsClear") end },
 			{ label = "Projects · Prune missing projects", run = function() vim.cmd("YapProjectsPrune") end },
-			{ label = "Project · Build and run", run = open_project_run_picker },
-			{ label = "Project · Build", run = projects.build },
-			{ label = "Project · Clean", run = projects.clean },
-			{ label = "Project · Clean and rebuild", run = projects.rebuild },
-			{ label = "Project · Choose shell build script", run = open_build_script_picker },
-			{ label = "Project · Select executable", run = open_executable_picker },
-			{ label = "Project · Stop process", run = projects.stop },
-			{ label = "Project · Rerun last executable", run = projects.rerun },
-			{ label = "Project · Generate new project", run = function() require("yap.c_project").prompt() end },
-			{ label = "C · Create module", run = function() prompt_command("CNewModule", "New module name: ") end },
-			{ label = "C · Switch source/header", run = function() vim.cmd("CSwitchHeader") end },
-			{ label = "C · Insert include", run = function() vim.cmd("YapInsertInclude") end },
-			{ label = "C · Project information", run = function() vim.cmd("CProjectInfo") end },
-			{ label = "C · Extract function definition", run = function() vim.cmd("CExtractDefinition") end },
-			{ label = "C · Generate struct initializer", run = function() vim.cmd("CStructInit") end },
-			{ label = "C · Format buffer", run = function() vim.cmd("CFormat") end },
-			{ label = "C · Format includes", run = function() vim.cmd("CIncludeFormat") end },
-			{ label = "CMake · Configure", run = cmake.configure },
-			{ label = "CMake · Build", run = cmake.build },
-			{ label = "CMake · Run", run = cmake.run },
-			{ label = "CMake · Clean", run = cmake.clean },
-			{ label = "CMake · Run tests", run = cmake.test },
-			{ label = "CMake · List targets", run = cmake.targets },
-			{ label = "Debug · Start or continue", run = function() require("dap").continue() end },
-			{ label = "Debug · Toggle breakpoint", run = function() require("dap").toggle_breakpoint() end },
-			{ label = "Debug · Step over", run = function() require("dap").step_over() end },
-			{ label = "Debug · Step into", run = function() require("dap").step_into() end },
-			{ label = "Debug · Step out", run = function() require("dap").step_out() end },
-			{ label = "Debug · Terminate", run = function() require("dap").terminate() end },
+			{ label = "YAP · Health check", run = function() require("yap.health").check() end },
 		}
+		local root = projects.get_root()
+		if vim.fn.isdirectory(root) == 1 then
+			for _, item in ipairs(require("yap.actions").project_items(root)) do
+				items[#items + 1] = { label = "Project · " .. item.label, run = item.run }
+			end
+		end
+		local ft = vim.bo.filetype
+		if vim.tbl_contains({ "c", "cpp", "objc", "objcpp", "h", "hpp" }, ft) then
+			vim.list_extend(items, {
+				{ label = "C · Create module", run = function() prompt_command("CNewModule", "New module name: ") end },
+				{ label = "C · Switch source/header", run = function() vim.cmd("CSwitchHeader") end },
+				{ label = "C · Insert include", run = function() vim.cmd("YapInsertInclude") end },
+				{ label = "C · Project information", run = function() vim.cmd("CProjectInfo") end },
+				{ label = "C · Extract function definition", run = function() vim.cmd("CExtractDefinition") end },
+				{ label = "C · Generate struct initializer", run = function() vim.cmd("CStructInit") end },
+				{ label = "C · Format buffer", run = function() vim.cmd("CFormat") end },
+				{ label = "C · Format includes", run = function() vim.cmd("CIncludeFormat") end },
+			})
+		end
+		if projects.detect_build_system(root) == "cmake" then
+			local cmake = require("yap.cmake")
+			vim.list_extend(items, {
+				{ label = "CMake · Configure", run = cmake.configure },
+				{ label = "CMake · Build", run = cmake.build },
+				{ label = "CMake · Run", run = cmake.run },
+				{ label = "CMake · Clean", run = cmake.clean },
+				{ label = "CMake · Run tests", run = cmake.test },
+				{ label = "CMake · List targets", run = cmake.targets },
+			})
+		end
 		open_action_picker("YAP Actions", items)
 	end
 
@@ -384,51 +387,7 @@ function M.setup(opts)
 	end
 
 	local function project_directories()
-		local found = {}
-		local seen = {}
-		local markers = {
-			".git", "build.sh", "build.bat", "build_all.sh", "build_all.bat",
-			"compile_commands.json", "compile_flags.txt", "CMakeLists.txt",
-			"meson.build", "Makefile", "build.ninja",
-		}
-
-		local function add(path)
-			if type(path) ~= "string" or path == "" or vim.fn.isdirectory(path) ~= 1 then
-				return
-			end
-			path = vim.fs.normalize(vim.fn.fnamemodify(path, ":p"))
-			if seen[path] or registry.is_ignored(path) then return end
-			seen[path] = true
-			found[#found + 1] = path
-		end
-
-		for _, entry in ipairs(registry.list()) do
-			add(entry.root)
-		end
-
-		local base_dirs = {
-			opts.projects_dir or require("yap.config").projects_dir,
-		}
-		for _, base in ipairs(base_dirs) do
-			if vim.fn.isdirectory(base) == 1 then
-				for _, path in ipairs(vim.fn.globpath(base, "*", false, true)) do
-					if vim.fn.isdirectory(path) == 1 then
-						for _, marker in ipairs(markers) do
-							local candidate = path .. "/" .. marker
-							if vim.fn.isdirectory(candidate) == 1 or vim.fn.filereadable(candidate) == 1 then
-								add(path)
-								break
-							end
-						end
-					end
-				end
-			end
-		end
-
-		table.sort(found, function(a, b)
-			return a:lower() < b:lower()
-		end)
-		return found
+		return require("yap.project_discovery").list(opts.projects_dir or require("yap.config").projects_dir)
 	end
 
 	local show_project_actions
@@ -444,11 +403,14 @@ function M.setup(opts)
 					if type(path) == "table" and path.yap_add_directory then
 						return { value = path, ordinal = "+ Add directory...", display = "+ Add directory..." }
 					end
-					local name = vim.fn.fnamemodify(path, ":t")
+					local root = path.root
+					local name = vim.fn.fnamemodify(root, ":t")
+					local detail = path.build_system or "folder"
+					if path.last_opened > 0 then detail = detail .. " · " .. os.date("%b %d", path.last_opened) end
 					return {
-						value = path,
-						ordinal = name .. " " .. path,
-						display = name .. "  " .. path,
+						value = root,
+						ordinal = name .. " " .. detail .. " " .. root,
+						display = name .. "  [" .. detail .. "]  " .. root,
 					}
 				end,
 			}),
@@ -496,42 +458,11 @@ function M.setup(opts)
 		local summary = metadata.last_executable
 			and ("Last executable: " .. vim.fn.fnamemodify(metadata.last_executable, ":t"))
 			or "No executable recorded yet"
-		local actions_list = {}
-		if projects.detect_build_system(path) then
-			vim.list_extend(actions_list, {
-				{ label = "Build and run", run = function() open_project_run_picker(path) end },
-				{ label = "Build only", run = function() projects.build(path) end },
-				{ label = "Run executable", run = function() open_executable_picker(path) end },
-				{ label = "Clean", run = function() projects.clean(path) end },
-				{ label = "Clean and rebuild", run = function() projects.rebuild(path) end },
-			})
-			if projects.detect_build_system(path) == "shell" then
-				actions_list[#actions_list + 1] = { label = "Choose shell build script", run = function() open_build_script_picker(path) end }
-			end
-			local build_system = projects.detect_build_system(path)
-			if build_system == "cmake" or build_system == "meson" then
-				actions_list[#actions_list + 1] = { label = "Run tests", run = function() require("yap.tests").open(path) end }
-			end
-			if pcall(require, "dap") then
-				actions_list[#actions_list + 1] = { label = "Build and debug", run = function() require("yap.dap").launch() end }
-			end
+		local items = {}
+		for _, item in ipairs(require("yap.actions").project_items(path)) do
+			items[#items + 1] = { label = item.label .. (item.description and "  ·  " .. item.description or ""), run = item.run }
 		end
-		local config = require("yap.project_config").load(path)
-		if config and config.tasks and next(config.tasks) then
-			actions_list[#actions_list + 1] = { label = "Run project tasks", run = function() require("yap.tasks").open(path) end }
-		end
-		actions_list[#actions_list + 1] = { label = "Open project directory", run = function() vim.cmd("edit " .. vim.fn.fnameescape(path)) end }
-		actions_list[#actions_list + 1] = { label = "Show project information", run = function()
-			require("yap.ui").open_text({
-				"PROJECT", string.rep("─", 48), "Root: " .. path,
-				"Build system: " .. (projects.detect_build_system(path) or "Not detected"),
-				"Last executable: " .. (metadata.last_executable or "Not recorded"),
-			}, " YAP Project ")
-		end }
-		actions_list[#actions_list + 1] = { label = "Forget project from YAP list", run = function()
-			if registry.remove(path) then vim.notify("Forgot " .. path .. " (files kept).", vim.log.levels.INFO, { title = "YAP Projects" }) end
-		end }
-		open_action_picker("Project actions · " .. vim.fn.fnamemodify(path, ":t") .. " · " .. summary, actions_list)
+		open_action_picker("Project actions · " .. vim.fn.fnamemodify(path, ":t") .. " · " .. summary, items)
 	end
 
 	local function open_project_actions(prompt_bufnr)

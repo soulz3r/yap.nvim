@@ -300,7 +300,15 @@ function M.create(name, build_system, project_type, parent_dir)
 	if not registry.touch(project_dir) then vim.notify("Project created, but YAP could not update its project registry.", vim.log.levels.WARN) end
 	local first_file = project_type == "engine_testbed" and "testbed/src/main.c" or "src/main.c"
 	vim.cmd.edit(vim.fn.fnameescape(project_dir .. "/" .. first_file))
-	vim.notify("Created " .. name .. " (" .. build_system .. ", " .. project_type .. "): " .. project_dir)
+	local build_command = build_system == "shell" and "bash build.sh"
+		or build_system == "cmake" and "cmake -S . -B build && cmake --build build"
+		or "make"
+	vim.notify(table.concat({
+		"Created " .. name .. " (" .. build_system .. ", " .. project_type .. ")",
+		"Location: " .. project_dir,
+		"Entry point: " .. first_file,
+		"Next: " .. build_command,
+	}, "\n"), vim.log.levels.INFO, { title = "YAP Project Generator" })
 end
 
 local function select_option(prompt, options, callback)
@@ -323,8 +331,41 @@ function M.prompt()
 			{ label = "Application + engine / testbed", value = "engine_testbed" },
 		}, function(type_choice)
 			require("yap.project_location").select_parent(function(parent)
-				local name = vim.trim(vim.fn.input("Project name: "))
-				if name ~= "" then M.create(name, build_choice.value, type_choice.value, parent) end
+				vim.ui.input({ prompt = "Project name: " }, function(value)
+					if value == nil then return end
+					local name = vim.trim(value)
+					if name == "" then return end
+					if not name:match("^[%a_][%w_%-]*$") then
+						return vim.notify("Use a name starting with a letter or underscore, followed by letters, numbers, underscores, or hyphens.", vim.log.levels.ERROR, { title = "YAP" })
+					end
+
+					local destination = vim.fs.joinpath(parent, name)
+					if vim.fn.isdirectory(destination) == 1 or vim.fn.filereadable(destination) == 1 then
+						return vim.notify("Destination already exists: " .. destination, vim.log.levels.ERROR, { title = "YAP" })
+					end
+
+					local required = { "clang" }
+					if build_choice.value == "shell" then required[#required + 1] = "bash"
+					elseif build_choice.value == "cmake" then required[#required + 1] = "cmake"
+					else required[#required + 1] = "make" end
+					local missing = {}
+					for _, tool in ipairs(required) do
+						if vim.fn.exepath(tool) == "" then missing[#missing + 1] = tool end
+					end
+					local label = "Create " .. destination
+					if #missing > 0 then label = label .. "  (missing: " .. table.concat(missing, ", ") .. ")" end
+					local choices = {
+						{ label = label, create = true },
+						{ label = "Cancel", create = false },
+					}
+				vim.ui.select(choices, {
+						prompt = "Review project destination and requirements",
+						format_item = function(item) return item.label end,
+					}, function(choice)
+						if not choice or not choice.create then return end
+						M.create(name, build_choice.value, type_choice.value, parent)
+					end)
+				end)
 			end, M.projects_dir)
 		end)
 	end)

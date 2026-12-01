@@ -391,6 +391,43 @@ describe("YAP project registry management", function()
   end)
 end)
 
+
+describe("YAP shared project discovery and actions", function()
+  local root, projects_dir
+  before_each(function()
+    root = vim.fn.tempname()
+    projects_dir = vim.fs.joinpath(root, "projects")
+    vim.fn.mkdir(projects_dir .. "/.hidden-project", "p")
+    vim.fn.mkdir(projects_dir .. "/ordinary-folder", "p")
+    assert.are.equal(0, vim.fn.writefile({ "all:" }, projects_dir .. "/.hidden-project/Makefile"))
+  end)
+
+  after_each(function()
+    vim.fn.delete(root, "rf")
+  end)
+
+  it("discovers hidden project directories without registering ordinary folders", function()
+    local found = require("yap.project_discovery").list(projects_dir)
+    local function normalize(path)
+      path = vim.fs.normalize(path)
+      return vim.fn.has("win32") == 1 and path:lower() or path
+    end
+    local paths = vim.tbl_map(function(item) return normalize(item.root) end, found)
+    assert.is_truthy(vim.tbl_contains(paths, normalize(projects_dir .. "/.hidden-project")))
+    assert.is_false(vim.tbl_contains(paths, normalize(projects_dir .. "/ordinary-folder")))
+  end)
+
+  it("shows build actions only for projects with a detected build system", function()
+    local plain = vim.fs.joinpath(projects_dir, "ordinary-folder")
+    local items = require("yap.actions").project_items(plain)
+    local labels = vim.tbl_map(function(item) return item.label end, items)
+    assert.is_false(vim.tbl_contains(labels, "Build"))
+    assert.is_false(vim.tbl_contains(labels, "Build and run"))
+    assert.is_true(vim.tbl_contains(labels, "Open project directory"))
+    assert.is_true(vim.tbl_contains(labels, "Show project information"))
+  end)
+end)
+
 describe("YAP GitHub clone URL parsing", function()
   local git
   before_each(function()

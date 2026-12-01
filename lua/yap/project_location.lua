@@ -34,15 +34,19 @@ local function browse(path, callback)
     table.insert(entries, 2, { label = "⬆  ..", path = parent })
   end
 
-  local children = vim.fn.globpath(path, "*", false, true)
+  local children = {}
+  local ok, iterator, state, control = pcall(vim.fs.dir, path)
+  if ok and iterator then
+    for name, kind in iterator, state, control do
+      if kind == "directory" then children[#children + 1] = vim.fs.joinpath(path, name) end
+    end
+  end
   table.sort(children, function(a, b) return a:lower() < b:lower() end)
   for _, child in ipairs(children) do
-    if vim.fn.isdirectory(child) == 1 then
-      entries[#entries + 1] = {
-        label = "󰉋  " .. vim.fn.fnamemodify(child, ":t"),
-        path = child,
-      }
-    end
+    entries[#entries + 1] = {
+      label = "󰉋  " .. vim.fn.fnamemodify(child, ":t"),
+      path = child,
+    }
   end
 
   vim.ui.select(entries, {
