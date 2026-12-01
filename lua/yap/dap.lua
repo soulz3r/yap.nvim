@@ -2,6 +2,7 @@ local M = {}
 local configured = false
 local enabled = true
 local commands_registered = false
+local active_root
 
 local function project_program(root)
   local config = require("yap.project_config").load(root)
@@ -57,7 +58,7 @@ function M.setup(opts)
     return false
   end
   if not configure_adapter(dap, require("yap.projects").get_root()) then return false end
-  local function root() return require("yap.projects").get_root() end
+  local function root() return active_root or require("yap.projects").get_root() end
   local function arguments()
     local metadata = require("yap.project_registry").get(root()) or {}
     if type(metadata.last_args) == "table" then return vim.deepcopy(metadata.last_args) end
@@ -93,14 +94,19 @@ function M.available()
   return enabled and configured
 end
 
-function M.launch()
+function M.launch(path)
   if not enabled then return vim.notify("YAP debugging is disabled in the plugin configuration", vim.log.levels.INFO) end
   local ok, dap = pcall(require, "dap")
   if not ok then return vim.notify("Install nvim-dap to use YAP debugging", vim.log.levels.WARN) end
   if not configured and not M.setup({ keymaps = false }) then return end
-  if not configure_adapter(dap, require("yap.projects").get_root()) then return end
-  return require("yap.projects").build(nil, nil, function(success)
-    if success then dap.continue() end
+  active_root = require("yap.projects").get_root(path)
+  if not configure_adapter(dap, active_root) then active_root = nil; return end
+  return require("yap.projects").build(active_root, nil, function(success)
+    if success then
+      dap.continue()
+    else
+      active_root = nil
+    end
   end)
 end
 
@@ -108,6 +114,7 @@ function M.stop()
   local ok, dap = pcall(require, "dap")
   if not ok then return false end
   dap.terminate()
+  active_root = nil
   return true
 end
 
