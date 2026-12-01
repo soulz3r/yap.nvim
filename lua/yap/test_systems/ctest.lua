@@ -160,7 +160,7 @@ function M.run(root, selected)
           local args = { "--test-dir", directory, "--output-on-failure" }
           if configuration then vim.list_extend(args, { "-C", configuration }) end
           if selected and selected ~= "" and selected ~= "All tests" then
-            local exact = "^" .. vim.fn.escape(selected, [[\.^$*+?(){}|[]]]) .. "$"
+            local exact = "^" .. vim.fn.escape(selected, [=[\.^$*+?(){}|[]]=]) .. "$"
             vim.list_extend(args, { "-R", exact })
           end
           projects.run_task({ command = ctest, args = args, label = "CTest" }, root)
