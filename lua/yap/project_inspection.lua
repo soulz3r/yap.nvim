@@ -40,15 +40,17 @@ local function collect(root, predicate)
 end
 local function languages(root)
   local result = {}
+  local has_c_sources = false
   local extensions = {
     c = "C", h = "C", cc = "C++", cpp = "C++", cxx = "C++",
-    hpp = "C++", hh = "C++", sh = "Bash", bash = "Bash", bats = "Bash",
+    hpp = "C++", hh = "C++", hxx = "C++", sh = "Bash", bash = "Bash", bats = "Bash",
     py = "Python", lua = "Lua", rs = "Rust", go = "Go", js = "JavaScript",
     mjs = "JavaScript", ts = "TypeScript", java = "Java", rb = "Ruby",
     php = "PHP", cs = "C#", swift = "Swift", kt = "Kotlin",
   }
   for _, path in ipairs(collect(root, function() return true end)) do
     local ext = path:match("%.([%w]+)$")
+    if ext and ext:lower() == "c" then has_c_sources = true end
     local language = ext and extensions[ext:lower()] or nil
     if language then
       result[language] = true
@@ -60,7 +62,7 @@ local function languages(root)
   local list = {}
   for name in pairs(result) do list[#list + 1] = name end
   table.sort(list)
-  return list
+  return list, has_c_sources
 end
 
 local function tools()
@@ -79,6 +81,7 @@ function M.inspect(path)
   local config, config_error = require("yap.project_config").load(root)
   local has_project_config = vim.fn.filereadable(vim.fs.joinpath(root, ".yap", "project.json")) == 1
   config = config or {}
+  local detected_languages, has_c_sources = languages(root)
   local cmake_build_directory = vim.fs.joinpath(root, config.build_directory or "build")
   local test_systems = require("yap.test_systems")
   local detected = test_systems.available(root)
@@ -101,7 +104,8 @@ function M.inspect(path)
     name = vim.fn.fnamemodify(root, ":t"),
     has_project_config = has_project_config,
     config_error = has_project_config and config_error or nil,
-    languages = languages(root),
+    languages = detected_languages,
+    has_c_sources = has_c_sources,
     build_systems = build_systems,
     build_system = projects.detect_build_system(root),
     configured_build_system = config.build_system,
