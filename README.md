@@ -139,6 +139,32 @@ The project picker lists registered projects and project folders found directly 
 
 When `telescope = true`, YAP adds the Telescope Projects extension. Inside Telescope Projects: `<C-g>`/`gR` builds and runs, `<C-y>`/`gB` builds, `<C-e>`/`gE` selects an executable, `<C-a>`/`gA` opens project actions, `gC` cleans, `gX` cleans and rebuilds, and `gS` chooses a build script.
 
+### Dressing integration
+
+YAP's built-in pickers use `vim.ui.select()` and `vim.ui.input()`. If you use Dressing with Telescope, configure Dressing's select backend to use the same Telescope dropdown geometry as YAP's Telescope pickers. Keep this in your UI plugin configuration, after both plugins are available:
+
+```lua
+require("dressing").setup({
+  select = {
+    backend = { "telescope", "builtin" },
+    telescope = require("telescope.themes").get_dropdown({
+      width = 0.68,
+      height = 0.72,
+      previewer = false,
+    }),
+  },
+  input = {
+    relative = "editor",
+    border = "rounded",
+    width = 0.68,
+    min_width = { 40, 0.68 },
+    max_width = { 140, 0.68 },
+  },
+})
+```
+
+This makes YAP's `vim.ui.select()` menus use Telescope's dropdown UI and keeps Dressing input prompts at the same 68% editor width. YAP does not require Dressing or Telescope for its core UI.
+
 ### C and C++ helpers
 
 | Keymap | Action |

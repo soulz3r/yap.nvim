@@ -13,6 +13,13 @@ function M.setup(opts)
 	local pickers = require("telescope.pickers")
 	local conf = require("telescope.config").values
 	local themes = require("telescope.themes")
+	local function dropdown_theme()
+		return themes.get_dropdown({
+			width = 0.68,
+			height = 0.72,
+			previewer = false,
+		})
+	end
 	local projects = require("yap.projects")
 	local registry = require("yap.project_registry")
 
@@ -110,7 +117,7 @@ function M.setup(opts)
 			table.insert(suggestions, history[index])
 		end
 
-		pickers.new(themes.get_dropdown({}), {
+		pickers.new(dropdown_theme(), {
 			prompt_title = "Arguments: " .. vim.fn.fnamemodify(executable, ":t"),
 			finder = finders.new_table({
 				results = suggestions,
@@ -162,7 +169,7 @@ function M.setup(opts)
 			return
 		end
 
-		pickers.new(themes.get_dropdown({}), {
+		pickers.new(dropdown_theme(), {
 			prompt_title = "Project Executables",
 			finder = finders.new_table({
 				results = executables,
@@ -220,7 +227,7 @@ function M.setup(opts)
 			return
 		end
 
-		pickers.new(themes.get_dropdown({}), {
+		pickers.new(dropdown_theme(), {
 			prompt_title = "Build Script",
 			finder = finders.new_table({
 				results = scripts,
@@ -248,13 +255,7 @@ function M.setup(opts)
 	end
 
 	local function open_action_picker(title, items)
-		pickers.new({
-			layout_strategy = "center",
-			layout_config = {
-				width = 0.68,
-				height = 0.72,
-			},
-		}, {
+		pickers.new(dropdown_theme(), {
 			prompt_title = title,
 			finder = finders.new_table({
 				results = items,
@@ -435,7 +436,7 @@ function M.setup(opts)
 	local function open_project_picker()
 		local directories = project_directories()
 		table.insert(directories, 1, { yap_add_directory = true })
-		pickers.new(themes.get_dropdown({}), {
+		pickers.new(dropdown_theme(), {
 			prompt_title = "YAP Projects",
 			finder = finders.new_table({
 				results = directories,
