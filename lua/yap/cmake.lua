@@ -5,7 +5,14 @@ function M.configure() return projects.configure() end
 function M.build() return projects.build() end
 function M.clean() return require("yap.actions").clean(projects.get_root()) end
 function M.run() return projects.run() end
-function M.test() return require("yap.tests").run() end
+function M.test()
+  local root = projects.get_root()
+  local ctest = require("yap.test_systems.ctest")
+  if not ctest.detect(root, require("yap.project_config").load(root)) then
+    return vim.notify("No registered CTest suite was detected in this CMake project.", vim.log.levels.INFO, { title = "YAP CMake" })
+  end
+  return ctest.run(root)
+end
 function M.targets()
   local root = projects.get_root()
   local config = require("yap.project_config").load(root)
