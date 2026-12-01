@@ -3,6 +3,7 @@ local M = {}
 
 local paths = require("yap.config")
 local registry = require("yap.project_registry")
+local makefile = require("yap.makefile")
 
 local root_markers = {
 	".yap",
@@ -15,6 +16,8 @@ local root_markers = {
 	"compile_flags.txt",
 	"CMakeLists.txt",
 	"meson.build",
+	"GNUmakefile",
+	"makefile",
 	"Makefile",
 	"build.ninja",
 }
@@ -737,15 +740,15 @@ local function get_build_command(root, append, selected_script)
 		return { meson, "compile", "-C", build_dir }, "build"
 	end
 
-	if (not preferred or preferred == "make") and vim.fn.filereadable(root .. "/Makefile") == 1 then
+	if (not preferred or preferred == "make") and makefile.find(root) then
 		local make = vim.fn.exepath("make")
 		if make == "" then make = vim.fn.exepath("gmake") end
 		if make == "" then
 			append({ "", "This project has a Makefile, but make is not installed or available in PATH." })
 			return nil
 		end
-		append({ "Action: Compile project", "Build system: Make", "Build file: Makefile" })
-		return { make, "--jobs" }, "build"
+		append({ "Action: Compile project", "Build system: Make", "Build file: " .. vim.fn.fnamemodify(makefile.find(root), ":t") })
+		return { make, "-j" }, "build"
 	end
 
 	local configured_ninja = build_directory(root) .. "/build.ninja"
@@ -893,7 +896,7 @@ local function clean(root, append, callback)
 			command = { meson, "compile", "-C", build_directory(root), "--clean" }
 			append({ "Action: Remove generated build artifacts", "Build system: Meson" })
 		end
-	elseif (not preferred or preferred == "make") and vim.fn.filereadable(root .. "/Makefile") == 1 then
+	elseif (not preferred or preferred == "make") and makefile.find(root) then
 		local make = vim.fn.exepath("make")
 		if make == "" then make = vim.fn.exepath("gmake") end
 		if make ~= "" then
@@ -1137,7 +1140,7 @@ local function detect_build_system(path)
 		if system == "shell" then return #list_build_scripts(root) > 0 end
 		if system == "cmake" then return vim.fn.filereadable(root .. "/CMakeLists.txt") == 1 end
 		if system == "meson" then return vim.fn.filereadable(root .. "/meson.build") == 1 end
-		if system == "make" then return vim.fn.filereadable(root .. "/Makefile") == 1 end
+		if system == "make" then return makefile.find(root) ~= nil end
 		if system == "ninja" then
 			return vim.fn.filereadable(root .. "/build.ninja") == 1
 				or vim.fn.filereadable(build_directory(root) .. "/build.ninja") == 1
