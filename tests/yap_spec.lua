@@ -664,6 +664,26 @@ describe("YAP Makefile discovery", function()
   end)
 end)
 
+
+describe("YAP multi-configuration executable discovery", function()
+  it("finds executables under CMake configuration-specific output directories", function()
+    local root = vim.fn.tempname()
+    local name = vim.fn.fnamemodify(root, ":t")
+    local suffix = vim.fn.has("win32") == 1 and ".exe" or ""
+    local directory = root .. "/build/bin/Debug"
+    vim.fn.mkdir(directory, "p")
+    assert.are.equal(0, vim.fn.writefile({ "cmake_minimum_required(VERSION 3.21)", "project(sample C)" }, root .. "/CMakeLists.txt"))
+    assert.are.equal(0, vim.fn.writefile({ "CMAKE_CONFIGURATION_TYPES:STRING=Debug;Release" }, root .. "/build/CMakeCache.txt"))
+    local executable = directory .. "/" .. name .. suffix
+    assert.are.equal(0, vim.fn.writefile({ "binary" }, executable))
+    if vim.fn.has("win32") ~= 1 then vim.fn.setfperm(executable, "rwxr-xr-x") end
+    assert.are.equal(vim.fs.normalize(executable), vim.fs.normalize(require("yap.projects").project_executable(root)))
+    local _, found = require("yap.projects").list_executables(root)
+    assert.is_true(vim.tbl_contains(vim.tbl_map(vim.fs.normalize, found), vim.fs.normalize(executable)))
+    vim.fn.delete(root, "rf")
+  end)
+end)
+
 describe("YAP project task availability", function()
   local root
   before_each(function()
