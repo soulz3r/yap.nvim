@@ -636,6 +636,81 @@ describe("YAP core keymaps", function()
   end)
 end)
 
+
+describe("YAP project task availability", function()
+  local root
+  before_each(function()
+    root = vim.fn.tempname()
+    vim.fn.mkdir(root, "p")
+  end)
+  after_each(function() vim.fn.delete(root, "rf") end)
+
+  it("does not offer built-in tasks that the project cannot perform", function()
+    local tasks = require("yap.tasks").list(root)
+    assert.are.same({}, tasks)
+  end)
+
+  it("filters build, clean, and test tasks using detected project capabilities", function()
+    assert.are.equal(0, vim.fn.writefile({
+      "all:", "test:", "check:", "yap-test:", "clean:",
+    }, root .. "/Makefile"))
+    local tasks = require("yap.tasks").list(root)
+    local names = vim.tbl_map(function(item) return item.name end, tasks)
+    assert.is_true(vim.tbl_contains(names, "build"))
+    assert.is_true(vim.tbl_contains(names, "run"))
+    assert.is_true(vim.tbl_contains(names, "clean"))
+    assert.is_true(vim.tbl_contains(names, "rebuild"))
+    assert.is_true(vim.tbl_contains(names, "test"))
+    assert.is_false(vim.tbl_contains(names, "debug"))
+  end)
+
+  it("keeps custom tasks available in a folder without a build system", function()
+    vim.fn.mkdir(root .. "/.yap", "p")
+    assert.are.equal(0, vim.fn.writefile({
+      '{"version":1,"tasks":{"format":{"command":"clang-format","args":["-i","src/main.c"]}}}',
+    }, root .. "/.yap/project.json"))
+    local tasks = require("yap.tasks").list(root)
+    assert.are.equal(1, #tasks)
+    assert.are.equal("format", tasks[1].name)
+  end)
+end)
+
+describe("YAP test picker behavior", function()
+  it("offers a distinct run-all choice and dispatches it without a filter", function()
+    local root = vim.fn.tempname()
+    vim.fn.mkdir(root .. "/tests", "p")
+    assert.are.equal(0, vim.fn.writefile({ "int main(void) { return 0; }" }, root .. "/tests/sample.c"))
+    assert.are.equal(0, vim.fn.writefile({ "#!/bin/sh", "exit 0" }, root .. "/tests/run.sh"))
+    local projects = require("yap.projects")
+    local old_select, old_run_task = vim.ui.select, projects.run_task
+    local selected, dispatched
+    vim.ui.select = function(items, opts, callback)
+      selected = items
+      callback(items[1])
+    end
+    projects.run_task = function(task, path) dispatched = { task = task, path = path } end
+    require("yap.test_systems").open(root)
+    vim.ui.select, projects.run_task = old_select, old_run_task
+    assert.are.equal("Run all tests", selected[1].label)
+    assert.is_true(dispatched.task.label == "C tests")
+    assert.are.equal(vim.fs.normalize(root), vim.fs.normalize(dispatched.path))
+    vim.fn.delete(root, "rf")
+  end)
+
+  it("runs every detected Make test target when no filter is supplied", function()
+    local root = vim.fn.tempname()
+    vim.fn.mkdir(root, "p")
+    assert.are.equal(0, vim.fn.writefile({ "test:", "check:", "yap-test:" }, root .. "/Makefile"))
+    local projects = require("yap.projects")
+    local old_run_task, dispatched = projects.run_task
+    projects.run_task = function(task) dispatched = task end
+    require("yap.test_systems.make").run(root)
+    projects.run_task = old_run_task
+    assert.are.same({ "-C", root, "test", "check", "yap-test" }, dispatched.args)
+    vim.fn.delete(root, "rf")
+  end)
+end)
+
 describe("YAP project root detection", function()
   it("recognizes a project with only YAP metadata", function()
     local root = vim.fn.tempname()
