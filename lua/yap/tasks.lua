@@ -118,6 +118,12 @@ function M.run(name, root)
 end
 
 function M.open(root)
+  root = projects.get_root(root)
+  local _, config_error = project_config.load(root)
+  if config_error and vim.fn.filereadable(vim.fs.joinpath(root, ".yap", "project.json")) == 1 then
+    vim.notify("YAP project configuration is invalid; custom tasks and build preferences may be unavailable. Run :YapInspect for details.\n"
+      .. tostring(config_error), vim.log.levels.WARN, { title = "YAP Tasks" })
+  end
   vim.ui.select(M.list(root), {
     prompt = "YAP project tasks",
     format_item = function(item) return item.label .. (item.description and "  ·  " .. item.description or "") end,
