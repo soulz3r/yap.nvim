@@ -815,11 +815,12 @@ describe("YAP asynchronous test discovery", function()
     assert.are.equal(0, vim.fn.writefile({ "configured" }, root .. "/build/meson-private/coredata.dat"))
     local meson = require("yap.test_systems.meson")
     local old_system, old_exepath = vim.system, vim.fn.exepath
-    local command, discovered
+    local commands, discovered = {}, nil
     vim.fn.exepath = function(name) return name == "meson" and "meson" or old_exepath(name) end
     vim.system = function(args, _, callback)
-      command = args
-      callback({ code = 0, stdout = '[{"name":"unit"}]', stderr = "" })
+      commands[#commands + 1] = args
+      local stdout = args[2] == "introspect" and '[{"name":"unit"}]' or ""
+      callback({ code = 0, stdout = stdout, stderr = "" })
       return {}
     end
     meson.discover_async(root, function(items, err) discovered = { items = items, err = err } end)
@@ -827,8 +828,10 @@ describe("YAP asynchronous test discovery", function()
     vim.system, vim.fn.exepath = old_system, old_exepath
     assert.is_nil(discovered.err)
     assert.are.same({ "unit" }, discovered.items)
+    assert.are.same({ "meson", "setup", "--reconfigure", vim.fs.normalize(root .. "/build"), vim.fs.normalize(root) },
+      { commands[1][1], commands[1][2], commands[1][3], vim.fs.normalize(commands[1][4]), vim.fs.normalize(commands[1][5]) })
     assert.are.same({ "meson", "introspect", "--tests", vim.fs.normalize(root .. "/build") },
-      { command[1], command[2], command[3], vim.fs.normalize(command[4]) })
+      { commands[2][1], commands[2][2], commands[2][3], vim.fs.normalize(commands[2][4]) })
     vim.fn.delete(root, "rf")
   end)
 end)
