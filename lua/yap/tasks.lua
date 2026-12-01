@@ -114,7 +114,7 @@ function M.run(name, root)
     if not tests_enabled then return vim.notify("YAP tests are disabled in the plugin configuration.", vim.log.levels.INFO, { title = "YAP Tasks" }) end
     return require("yap.tests").open(root)
   end
-  if name == "debug" then return require("yap.dap").launch() end
+  if name == "debug" then return require("yap.dap").launch(root) end
   local config, err = project_config.load(root)
   if not config then return vim.notify(err or "No YAP project configuration found", vim.log.levels.WARN) end
   local task = config.tasks and config.tasks[name]
