@@ -361,6 +361,31 @@ describe("YAP test-system detection", function()
     vim.fn.delete(root, "rf")
   end)
 
+
+  it("labels detected test systems whose required tools are missing", function()
+    local root = vim.fn.tempname()
+    vim.fn.mkdir(root .. "/tests/bash", "p")
+    assert.are.equal(0, vim.fn.writefile({
+      "cmake_minimum_required(VERSION 3.21)", "project(sample C)", "include(CTest)",
+      "add_test(NAME smoke COMMAND cmake -E true)",
+    }, root .. "/CMakeLists.txt"))
+    assert.are.equal(0, vim.fn.writefile({ "#!/bin/bash", "exit 0" }, root .. "/tests/bash/run.sh"))
+    assert.are.equal(0, vim.fn.writefile({ "#!/bin/bash", "exit 0" }, root .. "/tests/bash/smoke.test.sh"))
+    local old_select, old_exepath = vim.ui.select, vim.fn.exepath
+    local choices
+    vim.ui.select = function(items) choices = items end
+    vim.fn.exepath = function(name)
+      if name == "cmake" or name == "bash" then return name end
+      return ""
+    end
+    require("yap.test_systems").open(root)
+    vim.ui.select, vim.fn.exepath = old_select, old_exepath
+    local ctest_choice = vim.tbl_filter(function(item) return item.name == "ctest" end, choices)[1]
+    assert.is_truthy(ctest_choice)
+    assert.is_truthy(ctest_choice.label:find("missing: ctest", 1, true))
+    vim.fn.delete(root, "rf")
+  end)
+
   it("detects existing CTest and Meson projects without YAP metadata", function()
     local cmake_root = vim.fn.tempname()
     vim.fn.mkdir(cmake_root, "p")
