@@ -45,9 +45,9 @@ function M.list(projects_dir)
 
   projects_dir = projects_dir or require("yap.config").projects_dir
   if vim.fn.isdirectory(projects_dir) == 1 then
-    local ok, iterator = pcall(vim.fs.dir, projects_dir)
+    local ok, iterator, state, control = pcall(vim.fs.dir, projects_dir)
     if ok and iterator then
-      for name, kind in iterator do
+      for name, kind in iterator, state, control do
         if kind == "directory" then
           local path = vim.fs.joinpath(projects_dir, name)
           if has_marker(path) then add(path, false) end
