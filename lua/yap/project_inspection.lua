@@ -40,7 +40,7 @@ local function languages(root)
 end
 
 local function tools()
-  local names = { "bash", "bats", "clang", "gcc", "cc", "cmake", "ctest", "meson", "make", "ninja" }
+  local names = { "bash", "bats", "clang", "clangd", "clang-format", "gcc", "cc", "cmake", "ctest", "meson", "make", "gmake", "ninja" }
   local result = {}
   for _, name in ipairs(names) do
     local path = vim.fn.exepath(name)
