@@ -108,7 +108,7 @@ function M.run(name, root)
   if name == "clean" then return require("yap.actions").clean(root) end
   if name == "rebuild" then return require("yap.actions").rebuild(root) end
   if name == "test" then return require("yap.tests").open(root) end
-  if name == "debug" then return require("yap.dap").launch() end
+  if name == "debug" then return require("yap.dap").launch(root) end
   local config, err = project_config.load(root)
   if not config then return vim.notify(err or "No YAP project configuration found", vim.log.levels.WARN) end
   local task = config.tasks and config.tasks[name]
