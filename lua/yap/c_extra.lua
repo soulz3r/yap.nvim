@@ -116,15 +116,27 @@ function M.setup(opts)
   vim.cmd("silent %!"..vim.fn.shellescape(exe))
  end,{desc="Format C/C++ buffer"})
  if opts.keymaps ~= false then
- vim.keymap.set("n","<leader>ce",function() vim.cmd("CExtractDefinition") end,{desc="C: Extract function definition"})
- vim.keymap.set("n","<leader>cs",function() vim.cmd("CStructInit") end,{desc="C: Generate struct initializer"})
- vim.keymap.set("n","<leader>cn",function()
-  vim.ui.input({prompt="New C module name: "},function(name)
-   if name and vim.trim(name)~="" then vim.cmd("CNewModule "..vim.fn.fnameescape(vim.trim(name))) end
-  end)
- end,{desc="C: Create module"})
- vim.keymap.set("n","<leader>cF",function() vim.cmd("CFormat") end,{desc="C: Format buffer"})
- vim.keymap.set("n","<leader>cI",function() vim.cmd("CIncludeFormat") end,{desc="C: Format includes"})
+  local group = vim.api.nvim_create_augroup("YapCExtraKeymaps", { clear = true })
+  vim.api.nvim_create_autocmd("FileType", {
+   group = group,
+   pattern = { "c", "cpp" },
+   callback = function(args)
+    local map = function(lhs, rhs, desc)
+     vim.keymap.set("n", lhs, rhs, { buffer = args.buf, silent = true, desc = desc })
+    end
+    map("<leader>cn", function()
+     vim.ui.input({ prompt = "New C module name: " }, function(name)
+      if name and vim.trim(name) ~= "" then vim.cmd("CNewModule " .. vim.fn.fnameescape(vim.trim(name))) end
+     end)
+    end, "C: Create module")
+    map("<leader>cF", function() vim.cmd("CFormat") end, "C: Format buffer")
+    map("<leader>cI", function() vim.cmd("CIncludeFormat") end, "C: Format includes")
+    if vim.bo[args.buf].filetype == "c" then
+     map("<leader>ce", function() vim.cmd("CExtractDefinition") end, "C: Extract function definition")
+     map("<leader>cs", function() vim.cmd("CStructInit") end, "C: Generate struct initializer")
+    end
+   end,
+  })
  end
 end
 return M
