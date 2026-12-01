@@ -92,7 +92,7 @@ The build system and build directory guide project detection; missing metadata f
 - `:YapTask format`: run a named custom task.
 - `:YapTests`: discover and select CTest, Meson, or Bats test files.
 - `:YapTest [filter]`: run all tests, filter by CTest regular expression / Meson test name, or run one Bats file.
-- Existing projects are inspected for test support. CTest is detected from CMake test configuration, Meson from `meson.build`, and Bats from recursively discovered `*.bats` files. Detection is read-only: YAP does not modify an existing project's build files.
+- Existing projects are inspected for test support. CTest is detected from CMake test configuration, Meson from `meson.build`, and Bats from recursively discovered `*.bats` files. Detection is read-only. CMake projects without CTest expose an explicit `Enable CTest` action; YAP only edits the root `CMakeLists.txt` after you choose that action.
 - `:YapSymbols` or `<leader>cS`: browse document symbols using LSP, with Tree-sitter fallback.
 
 nvim-dap is optional. If it is not installed, YAP's project and build features continue to work. Disable the debugger integration with `dap = { enabled = false }`.
@@ -209,7 +209,7 @@ Set `keymaps = false` to disable YAP's mappings while keeping its commands avail
 
 YAP runs commands from the project root. Explicit shell build scripts take priority (Windows: `build_all.bat`, then `build.bat`; Unix: `build_all.sh`, then `build.sh`). Without a script, YAP detects `CMakeLists.txt` (configuring `build/` on first build), `meson.build` (configuring `build/` on first build), a root `Makefile`, or a standalone `build.ninja` (at the project root or in `build/`). Clean uses the matching clean script, CMake clean target, Meson clean operation, Make clean target, or Ninja clean tool.
 
-Test execution is dispatched through independent test-system modules under `lua/yap/test_systems/`. CTest is used for CMake projects, Meson for Meson projects, and Bats for projects containing `*.bats` files. Bats must be installed separately and is never installed automatically.
+Test execution is dispatched through independent test-system modules under `lua/yap/test_systems/`. CTest is used for CMake projects, Meson for Meson projects, and Bats for projects containing `*.bats` files. Bats must be installed separately and is never installed automatically. The project action picker offers `Enable CTest` for CMake projects that do not already enable it. This appends an `include(CTest)` directive after the `project()` declaration (or after `cmake_minimum_required()` when no project declaration exists); it does not generate test cases or rewrite other build configuration.
 
 YAP searches for executables in `bin/`, `build/bin/`, and the CMake build root. It prefers the project-named executable, then the generated `<project>_testbed` executable, and lets you choose when multiple executables are available.
 

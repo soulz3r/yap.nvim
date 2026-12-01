@@ -229,7 +229,7 @@ describe("YAP test-system detection", function()
     vim.fn.delete(root, "rf")
   end)
 
-  it("honors an explicit disabled test-system setting", function()
+  it("detects tests added after generating a no-tests project", function()
     local root = vim.fn.tempname()
     vim.fn.mkdir(root, "p")
     vim.fn.mkdir(root .. "/.yap", "p")
@@ -237,7 +237,25 @@ describe("YAP test-system detection", function()
     assert.are.equal(0, vim.fn.writefile({
       '{"version":1,"build_system":"cmake","test_system":"none"}',
     }, root .. "/.yap/project.json"))
-    assert.is_nil(systems.detect(root))
+    assert.are.equal("ctest", systems.detect(root))
+    vim.fn.delete(root, "rf")
+  end)
+
+  it("enables CTest in an existing CMake project without replacing its contents", function()
+    local root = vim.fn.tempname()
+    vim.fn.mkdir(root, "p")
+    local path = root .. "/CMakeLists.txt"
+    assert.are.equal(0, vim.fn.writefile({
+      "cmake_minimum_required(VERSION 3.21)",
+      "project(existing C)",
+      "add_executable(existing src/main.c)",
+    }, path))
+    local original = table.concat(vim.fn.readfile(path), "\n")
+    assert.is_true(require("yap.test_systems.ctest").enable(root))
+    local updated = table.concat(vim.fn.readfile(path), "\n")
+    assert.is_truthy(updated:find(original, 1, true))
+    assert.is_truthy(updated:find("include(CTest)", 1, true))
+    assert.are.equal("ctest", systems.detect(root))
     vim.fn.delete(root, "rf")
   end)
 end)

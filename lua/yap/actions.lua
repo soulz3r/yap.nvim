@@ -132,6 +132,15 @@ function M.project_items(root)
     }
   end
 
+  local config = require("yap.project_config").load(root) or {}
+  if build_system == "cmake" and not require("yap.test_systems.ctest").detect(root, config) then
+    items[#items + 1] = {
+      label = "Enable CTest",
+      description = "Add CTest support to the existing CMake project",
+      run = function() require("yap.test_systems.ctest").enable(root) end,
+    }
+  end
+
   local config = require("yap.project_config").load(root)
   if config and type(config.tasks) == "table" and next(config.tasks) then
     items[#items + 1] = { label = "Run project tasks", description = "Open tasks defined in .yap/project.json", run = function() require("yap.tasks").open(root) end }

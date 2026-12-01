@@ -20,8 +20,7 @@ function M.detect(root)
   root = require("yap.projects").get_root(root)
   local config = require("yap.project_config").load(root) or {}
 
-  if config.test_system == "none" then return nil end
-  if config.test_system and systems[config.test_system] then
+  if config.test_system and config.test_system ~= "none" and systems[config.test_system] then
     if systems[config.test_system].detect(root, config) then return config.test_system end
     return nil
   end

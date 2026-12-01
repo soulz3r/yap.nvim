@@ -18,9 +18,7 @@ local function test_files(root)
   return files
 end
 
-function M.detect(root, config)
-  if config and config.test_system == "none" then return false end
-  if config and config.test_system == "bats" then return #test_files(root) > 0 end
+function M.detect(root)
   return #test_files(root) > 0
 end
 
