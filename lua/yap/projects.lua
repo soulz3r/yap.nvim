@@ -1192,10 +1192,12 @@ function M.run_binary(file, root, args)
 	launch(file, root, append, args)
 end
 
-function M.rerun()
+function M.rerun(path)
 	local previous
+	local selected_root = path and project_root(path) or nil
 	for root, run in pairs(last_runs) do
-		if type(run) == "table" then
+		local matches_root = not selected_root or vim.fs.normalize(root) == vim.fs.normalize(selected_root)
+		if matches_root and type(run) == "table" then
 			local metadata = registry.get(root) or {}
 			local timestamp = run.last_run or metadata.last_run or 0
 			if not previous or timestamp > previous.last_run then
