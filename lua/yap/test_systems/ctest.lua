@@ -1,0 +1,54 @@
+local M = {}
+local projects = require("yap.projects")
+
+local function build_directory(root)
+  local config = require("yap.project_config").load(root)
+  return vim.fs.joinpath(root, (config and config.build_directory) or "build")
+end
+
+function M.detect(root, config)
+  if config and config.build_system and config.build_system ~= "cmake" then return false end
+  if config and config.test_system == "ctest" then return true end
+
+  local build = build_directory(root)
+  if vim.fn.filereadable(build .. "/CTestTestfile.cmake") == 1 then return true end
+  if vim.fn.filereadable(root .. "/CMakeLists.txt") ~= 1 then return false end
+
+  local content = table.concat(vim.fn.readfile(root .. "/CMakeLists.txt"), "\n")
+  return content:match("include%s*%(%s*CTest%s*%)") ~= nil
+    or content:match("enable_testing%s*%(") ~= nil
+end
+
+function M.discover(root)
+  local directory = build_directory(root)
+  if vim.fn.isdirectory(directory) ~= 1 then return {}, "Configure the CMake project before discovering CTest tests" end
+  local ctest = vim.fn.exepath("ctest")
+  if ctest == "" then return {}, "ctest is not installed or available in PATH" end
+
+  local result = vim.system({ ctest, "--test-dir", directory, "--show-only=json-v1" }, {
+    cwd = root, text = true,
+  }):wait()
+  if result.code ~= 0 then return {}, vim.trim(result.stderr or "CTest test discovery failed") end
+
+  local ok, data = pcall(vim.json.decode, result.stdout or "")
+  if not ok or type(data) ~= "table" or type(data.tests) ~= "table" then
+    return {}, "CTest returned invalid test discovery data"
+  end
+
+  local names = {}
+  for _, test in ipairs(data.tests) do
+    if type(test.name) == "string" then names[#names + 1] = test.name end
+  end
+  table.sort(names)
+  return names
+end
+
+function M.run(root, selected)
+  local ctest = vim.fn.exepath("ctest")
+  if ctest == "" then return vim.notify("ctest is not installed or available in PATH", vim.log.levels.ERROR) end
+  local args = { "--test-dir", build_directory(root), "--output-on-failure" }
+  if selected and selected ~= "" then vim.list_extend(args, { "-R", selected }) end
+  return projects.run_task({ command = ctest, args = args, label = "CTest" }, root)
+end
+
+return M

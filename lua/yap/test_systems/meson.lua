@@ -1,0 +1,43 @@
+local M = {}
+local projects = require("yap.projects")
+
+local function build_directory(root)
+  local config = require("yap.project_config").load(root)
+  return vim.fs.joinpath(root, (config and config.build_directory) or "build")
+end
+
+function M.detect(root, config)
+  if config and config.build_system and config.build_system ~= "meson" then return false end
+  return (config and config.test_system == "meson") or vim.fn.filereadable(root .. "/meson.build") == 1
+end
+
+function M.discover(root)
+  local directory = build_directory(root)
+  if vim.fn.isdirectory(directory) ~= 1 then return {}, "Configure the Meson project before discovering tests" end
+  local meson = vim.fn.exepath("meson")
+  if meson == "" then return {}, "meson is not installed or available in PATH" end
+
+  local result = vim.system({ meson, "introspect", "--tests", directory }, {
+    cwd = root, text = true,
+  }):wait()
+  if result.code ~= 0 then return {}, vim.trim(result.stderr or "Meson test discovery failed") end
+
+  local ok, data = pcall(vim.json.decode, result.stdout or "")
+  if not ok or type(data) ~= "table" then return {}, "Meson returned invalid test discovery data" end
+  local names = {}
+  for _, test in ipairs(data) do
+    if type(test.name) == "string" then names[#names + 1] = test.name end
+  end
+  table.sort(names)
+  return names
+end
+
+function M.run(root, selected)
+  local meson = vim.fn.exepath("meson")
+  if meson == "" then return vim.notify("meson is not installed or available in PATH", vim.log.levels.ERROR) end
+  local args = { "test", "-C", build_directory(root), "--print-errorlogs" }
+  if selected and selected ~= "" then args[#args + 1] = selected end
+  return projects.run_task({ command = meson, args = args, label = "Meson tests" }, root)
+end
+
+return M

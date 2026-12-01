@@ -114,11 +114,14 @@ function M.project_items(root)
     if build_system == "shell" then
       items[#items + 1] = { label = "Choose build script", description = "Select a project shell build script", run = function() build_script(root) end }
     end
-    if build_system == "cmake" or build_system == "meson" then
-      local ok, tests = pcall(require, "yap.tests")
-      if ok and tests then
-        items[#items + 1] = { label = "Run tests", description = "Discover and run project tests", run = function() tests.open(root) end }
-      end
+    local test_systems = require("yap.test_systems")
+    local test_system = test_systems.detect(root)
+    if test_system then
+      items[#items + 1] = {
+        label = "Run tests",
+        description = "Run " .. test_systems.label(test_system) .. " tests",
+        run = function() require("yap.tests").open(root) end,
+      }
     end
     local dap_ok, dap = pcall(require, "yap.dap")
     if dap_ok and dap.available and dap.available() then

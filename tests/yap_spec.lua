@@ -183,6 +183,48 @@ describe("YAP project templates", function()
   end)
 end)
 
+describe("YAP test-system detection", function()
+  local systems = require("yap.test_systems")
+
+  it("detects recursive Bats suites in existing projects", function()
+    local root = vim.fn.tempname()
+    local nested = vim.fs.joinpath(root, "tests", "integration")
+    vim.fn.mkdir(nested, "p")
+    assert.are.equal(0, vim.fn.writefile({ "@test \"smoke\" { true; }" }, nested .. "/smoke.bats"))
+    assert.are.equal("bats", systems.detect(root))
+    local files = assert(systems.discover(root))
+    assert.are.equal(1, #files)
+    assert.are.equal("tests/integration/smoke.bats", files[1])
+    vim.fn.delete(root, "rf")
+  end)
+
+  it("detects existing CTest and Meson projects without YAP metadata", function()
+    local cmake_root = vim.fn.tempname()
+    vim.fn.mkdir(cmake_root, "p")
+    assert.are.equal(0, vim.fn.writefile({ "include(CTest)" }, cmake_root .. "/CMakeLists.txt"))
+    assert.are.equal("ctest", systems.detect(cmake_root))
+    vim.fn.delete(cmake_root, "rf")
+
+    local meson_root = vim.fn.tempname()
+    vim.fn.mkdir(meson_root, "p")
+    assert.are.equal(0, vim.fn.writefile({ "project('sample', 'c')" }, meson_root .. "/meson.build"))
+    assert.are.equal("meson", systems.detect(meson_root))
+    vim.fn.delete(meson_root, "rf")
+  end)
+
+  it("honors an explicit disabled test-system setting", function()
+    local root = vim.fn.tempname()
+    vim.fn.mkdir(root, "p")
+    vim.fn.mkdir(root .. "/.yap", "p")
+    assert.are.equal(0, vim.fn.writefile({ "include(CTest)" }, root .. "/CMakeLists.txt"))
+    assert.are.equal(0, vim.fn.writefile({
+      '{"version":1,"build_system":"cmake","test_system":"none"}',
+    }, root .. "/.yap/project.json"))
+    assert.is_nil(systems.detect(root))
+    vim.fn.delete(root, "rf")
+  end)
+end)
+
 describe("YAP optional integrations", function()
   it("loads the plugin without nvim-dap installed", function()
     package.loaded["dap"] = nil
