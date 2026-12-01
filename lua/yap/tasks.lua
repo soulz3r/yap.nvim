@@ -36,35 +36,39 @@ local function valid_task(task)
 end
 M.validate_task = valid_task
 
-local function has_clean_action(root, build_system)
-  if not build_system then return false end
+local function has_clean_action(root)
   local config = project_config.load(root) or {}
-  if build_system == "shell" then
-    local names = vim.fn.has("win32") == 1
-      and { "clean_all.bat", "clean.bat", "clean_all.sh", "clean.sh" }
-      or { "clean_all.sh", "clean.sh" }
-    for _, name in ipairs(names) do
-      if vim.fn.filereadable(vim.fs.joinpath(root, name)) == 1 then return true end
-    end
-    return false
-  end
-  local directory = vim.fs.joinpath(root, config.build_directory or "build")
-  if build_system == "cmake" then return vim.fn.filereadable(vim.fs.joinpath(directory, "CMakeCache.txt")) == 1 end
-  if build_system == "meson" then return vim.fn.filereadable(vim.fs.joinpath(directory, "meson-private", "coredata.dat")) == 1 end
-  if build_system == "ninja" then
-    return vim.fn.filereadable(vim.fs.joinpath(root, "build.ninja")) == 1
-      or vim.fn.filereadable(vim.fs.joinpath(directory, "build.ninja")) == 1
-  end
-  if build_system == "make" then
-    local makefile = require("yap.makefile").find(root)
-    if not makefile then return false end
-    for _, line in ipairs(vim.fn.readfile(makefile)) do
-      if line:match("^clean%s*:") then return true end
+  local systems = config.build_system and { config.build_system }
+    or { "shell", "cmake", "meson", "make", "ninja" }
+  for _, build_system in ipairs(systems) do
+    if build_system == "shell" then
+      local names = vim.fn.has("win32") == 1
+        and { "clean_all.bat", "clean.bat", "clean_all.sh", "clean.sh" }
+        or { "clean_all.sh", "clean.sh" }
+      for _, name in ipairs(names) do
+        if vim.fn.filereadable(vim.fs.joinpath(root, name)) == 1 then return true end
+      end
+    elseif build_system == "cmake" then
+      local directory = vim.fs.joinpath(root, config.build_directory or "build")
+      if vim.fn.filereadable(vim.fs.joinpath(directory, "CMakeCache.txt")) == 1 then return true end
+    elseif build_system == "meson" then
+      local directory = vim.fs.joinpath(root, config.build_directory or "build")
+      if vim.fn.filereadable(vim.fs.joinpath(directory, "meson-private", "coredata.dat")) == 1 then return true end
+    elseif build_system == "ninja" then
+      local directory = vim.fs.joinpath(root, config.build_directory or "build")
+      if vim.fn.filereadable(vim.fs.joinpath(root, "build.ninja")) == 1
+        or vim.fn.filereadable(vim.fs.joinpath(directory, "build.ninja")) == 1 then return true end
+    elseif build_system == "make" then
+      local makefile = require("yap.makefile").find(root)
+      if makefile then
+        for _, line in ipairs(vim.fn.readfile(makefile)) do
+          if line:match("^clean%s*:") then return true end
+        end
+      end
     end
   end
   return false
 end
-
 M.can_clean = has_clean_action
 
 function M.list(root)
@@ -74,7 +78,7 @@ function M.list(root)
   for _, item in ipairs(builtins) do
     if (item.name == "build" or item.name == "run") and build_system then
       items[#items + 1] = vim.deepcopy(item)
-    elseif (item.name == "clean" or item.name == "rebuild") and has_clean_action(root, build_system) then
+    elseif (item.name == "clean" or item.name == "rebuild") and has_clean_action(root) then
       items[#items + 1] = vim.deepcopy(item)
     elseif item.name == "test" and #require("yap.test_systems").available(root) > 0 then
       items[#items + 1] = vim.deepcopy(item)
