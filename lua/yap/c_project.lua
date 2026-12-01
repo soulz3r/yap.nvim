@@ -223,16 +223,16 @@ local function make_files(name, build_system, project_type, test_system)
 	if test_system == "ctest" then
 		files = vim.tbl_extend("force", files, test_files(name, engine))
 		if engine then
-			files["CMakeLists.txt"] = files["CMakeLists.txt"]:gsub("add_subdirectory%(testbed%)", "add_subdirectory(testbed)\\ninclude(CTest)\\nif(BUILD_TESTING)\\n\\tadd_subdirectory(tests)\\nendif()")
+			files["CMakeLists.txt"] = files["CMakeLists.txt"]:gsub("add_subdirectory%(testbed%)", "add_subdirectory(testbed)\ninclude(CTest)\nif(BUILD_TESTING)\n\tadd_subdirectory(tests)\nendif()")
 		else
 			files["CMakeLists.txt"] = files["CMakeLists.txt"] .. join({
 				"include(CTest)", "if(BUILD_TESTING)",
-				"\\tfile(GLOB_RECURSE PROJECT_TEST_SOURCES CONFIGURE_DEPENDS tests/*.c)",
-				"\\tfile(GLOB_RECURSE PROJECT_LIBRARY_SOURCES CONFIGURE_DEPENDS src/*.c)",
-				'\\tlist(FILTER PROJECT_LIBRARY_SOURCES EXCLUDE REGEX "/main\\\\.c$")',
-				"\\tadd_executable(" .. name .. "_tests ${PROJECT_TEST_SOURCES} ${PROJECT_LIBRARY_SOURCES})",
-				"\\ttarget_include_directories(" .. name .. "_tests PRIVATE include)",
-				"\\tadd_test(NAME " .. name .. "_tests COMMAND " .. name .. "_tests)",
+				"\tfile(GLOB_RECURSE PROJECT_TEST_SOURCES CONFIGURE_DEPENDS tests/*.c)",
+				"\tfile(GLOB_RECURSE PROJECT_LIBRARY_SOURCES CONFIGURE_DEPENDS src/*.c)",
+				'\tlist(FILTER PROJECT_LIBRARY_SOURCES EXCLUDE REGEX "/main\\.c$")',
+				"\tadd_executable(" .. name .. "_tests ${PROJECT_TEST_SOURCES} ${PROJECT_LIBRARY_SOURCES})",
+				"\ttarget_include_directories(" .. name .. "_tests PRIVATE include)",
+				"\tadd_test(NAME " .. name .. "_tests COMMAND " .. name .. "_tests)",
 				"endif()",
 			})
 		end
