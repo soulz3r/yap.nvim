@@ -106,7 +106,7 @@ local function add_missing_samples(root, changes, samples, reason)
     if read(vim.fs.joinpath(root, path)) then existing = true else missing = true end
   end
   if existing and missing then
-    return false, "Part of this sample suite already exists. YAP will not overwrite or partially replace it."
+    return false, "Refusing to overwrite or partially replace a sample suite when only some of its files exist."
   end
   if not existing then
     for path, content in pairs(samples) do add_change(changes, path, content, reason) end
