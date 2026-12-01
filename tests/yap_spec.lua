@@ -768,6 +768,8 @@ describe("YAP project action consistency", function()
     assert.are.equal(0, vim.fn.writefile({ "cmake_minimum_required(VERSION 3.21)", "project(sample C)" }, root .. "/CMakeLists.txt"))
     local labels = vim.tbl_map(function(item) return item.label end, require("yap.actions").project_items(root))
     assert.is_true(vim.tbl_contains(labels, "Build only"))
+    assert.is_false(vim.tbl_contains(labels, "Clean"))
+    assert.is_false(vim.tbl_contains(labels, "Clean and rebuild"))
     assert.is_true(vim.tbl_contains(labels, "CMake · Configure"))
     assert.is_true(vim.tbl_contains(labels, "CMake · List targets"))
     for _, duplicate in ipairs({ "CMake · Build", "CMake · Run", "CMake · Clean", "CMake · Run tests" }) do
