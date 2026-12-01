@@ -39,6 +39,23 @@ local function contains(n,wanted)
  for c in n:iter_children() do if contains(c,wanted) then return true end end
  return false
 end
+local function implementation_target(root, header)
+  local relative = vim.fs.relpath(root, header)
+  if not relative then return nil end
+  relative = relative:gsub("\\", "/")
+  for _, mapping in ipairs({
+    { "engine/include/", "engine/src/" },
+    { "testbed/include/", "testbed/src/" },
+    { "include/", "src/" },
+  }) do
+    if relative:sub(1, #mapping[1]) == mapping[1] then
+      local suffix = relative:sub(#mapping[1] + 1)
+      return vim.fs.joinpath(root, mapping[2] .. suffix:gsub("%.[Hh]$", ".c")), suffix
+    end
+  end
+  return header:gsub("%.[Hh]$", ".c"), vim.fn.fnamemodify(header, ":t")
+end
+
 local function struct_initializer()
  local buf=vim.api.nvim_get_current_buf()
  if vim.bo[buf].filetype~="c" then return end
@@ -61,8 +78,17 @@ local function struct_initializer()
  local output={type_name.." "..variable.." = {"}
  for _,name in ipairs(fields) do output[#output+1]="\t."..name.." = {0}," end
  output[#output+1]="};"
- local row=vim.api.nvim_win_get_cursor(0)[1]
- vim.api.nvim_buf_set_lines(buf,row,row,false,output)
+ local insertion_node = node
+ local parent = node:parent()
+ while parent do
+  if parent:type() == "declaration" or parent:type() == "type_definition" then
+   insertion_node = parent
+   break
+  end
+  parent = parent:parent()
+ end
+ local end_row = select(1, insertion_node:end_())
+ vim.api.nvim_buf_set_lines(buf,end_row,end_row,false,output)
 end
 
 function M.setup(opts)
@@ -77,13 +103,13 @@ function M.setup(opts)
   if decl:match("%f[%w_]static%f[^%w_]") or decl:match("%f[%w_]inline%f[^%w_]") then return vim.notify("Static/inline declarations are not extracted",vim.log.levels.WARN) end
   local name=require("yap.c_ast").declarator_name(n,b); local header=vim.api.nvim_buf_get_name(b)
   if not name or not header:match("%.[Hh]$") then return vim.notify("Save a .h header and place cursor on a simple function declaration",vim.log.levels.WARN) end
-  local target=header:gsub("%.[Hh]$",".c")
   local root=require("yap.projects").get_root(header)
-  local relative=vim.fs.relpath(root,target)
+  local target, include_name=implementation_target(root, header)
+  local relative=target and vim.fs.relpath(root,target)
   if not relative then return vim.notify("The generated definition would be outside the project root",vim.log.levels.ERROR) end
   local exists=vim.fn.filereadable(target)==1
   local original=exists and (table.concat(vim.fn.readfile(target),"\n").."\n")
-    or ('#include "'..vim.fn.fnamemodify(header,":t")..'"\n\n')
+    or ('#include "'..include_name..'"\n\n')
   if original:find(name.."%s*%(") then return vim.notify("Definition may already exist",vim.log.levels.WARN) end
   local addition=table.concat({decl,"{","\t","}",""},"\n")
   local content=original..(original:sub(-1)=="\n" and "" or "\n")..addition
@@ -100,15 +126,27 @@ function M.setup(opts)
   vim.cmd("silent %!"..vim.fn.shellescape(exe))
  end,{desc="Format C/C++ buffer"})
  if opts.keymaps ~= false then
- vim.keymap.set("n","<leader>ce",function() vim.cmd("CExtractDefinition") end,{desc="C: Extract function definition"})
- vim.keymap.set("n","<leader>cs",function() vim.cmd("CStructInit") end,{desc="C: Generate struct initializer"})
- vim.keymap.set("n","<leader>cn",function()
-  vim.ui.input({prompt="New C module name: "},function(name)
-   if name and vim.trim(name)~="" then vim.cmd("CNewModule "..vim.fn.fnameescape(vim.trim(name))) end
-  end)
- end,{desc="C: Create module"})
- vim.keymap.set("n","<leader>cF",function() vim.cmd("CFormat") end,{desc="C: Format buffer"})
- vim.keymap.set("n","<leader>cI",function() vim.cmd("CIncludeFormat") end,{desc="C: Format includes"})
+  local group = vim.api.nvim_create_augroup("YapCExtraKeymaps", { clear = true })
+  vim.api.nvim_create_autocmd("FileType", {
+   group = group,
+   pattern = { "c", "cpp", "h", "hpp", "hh", "hxx" },
+   callback = function(args)
+    local map = function(lhs, rhs, desc)
+     vim.keymap.set("n", lhs, rhs, { buffer = args.buf, silent = true, desc = desc })
+    end
+    map("<leader>cn", function()
+     vim.ui.input({ prompt = "New C module name: " }, function(name)
+      if name and vim.trim(name) ~= "" then vim.cmd("CNewModule " .. vim.fn.fnameescape(vim.trim(name))) end
+     end)
+    end, "C: Create module")
+    map("<leader>cF", function() vim.cmd("CFormat") end, "C: Format buffer")
+    map("<leader>cI", function() vim.cmd("CIncludeFormat") end, "C: Format includes")
+    if vim.bo[args.buf].filetype == "c" then
+     map("<leader>ce", function() vim.cmd("CExtractDefinition") end, "C: Extract function definition")
+     map("<leader>cs", function() vim.cmd("CStructInit") end, "C: Generate struct initializer")
+    end
+   end,
+  })
  end
 end
 return M
