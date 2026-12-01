@@ -41,6 +41,7 @@ function M.discover(root)
     if type(test.name) == "string" then names[#names + 1] = test.name end
   end
   table.sort(names)
+  if #names == 0 then return { "All tests" } end
   return names
 end
 
