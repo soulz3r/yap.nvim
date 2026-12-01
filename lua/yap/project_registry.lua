@@ -3,7 +3,8 @@ local function registry_path()
   local dir = vim.fn.stdpath("state") .. "/yap"; vim.fn.mkdir(dir, "p"); return dir .. "/projects.json"
 end
 local function normalize(root)
-  root = vim.fs.normalize(vim.fn.fnamemodify(root, ":p")); return vim.fn.has("win32") == 1 and root:lower() or root
+  root = vim.fs.normalize(vim.uv.fs_realpath(root) or vim.fn.fnamemodify(root, ":p"))
+  return vim.fn.has("win32") == 1 and root:lower() or root
 end
 local function read()
   local path = registry_path()
