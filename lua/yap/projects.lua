@@ -77,7 +77,11 @@ local function build_directory(root)
 end
 
 local function project_root(path)
-	path = vim.fn.fnamemodify(path or vim.fn.getcwd(), ":p")
+	if path == nil or path == "" then
+		local buffer_path = vim.api.nvim_buf_get_name(0)
+		path = buffer_path ~= "" and not buffer_path:match("^%a[%w+.-]*://") and buffer_path or vim.fn.getcwd()
+	end
+	path = vim.fn.fnamemodify(path, ":p")
 
 	if vim.fn.isdirectory(path) ~= 1 then
 		path = vim.fs.dirname(path)
