@@ -31,6 +31,13 @@ end
 local function mutable()
   local data, err = read(); if not data then vim.notify(err, vim.log.levels.ERROR, {title="YAP"}) end; return data
 end
+function M.check()
+  local data, err = read()
+  if not data then return false, err end
+  local count = 0
+  for key in pairs(data) do if key ~= "_ignored" then count = count + 1 end end
+  return true, count
+end
 function M.get(root) if type(root) ~= "string" or root == "" then return nil end; local d=read(); return d and d[normalize(root)] or nil end
 function M.update(root, fields)
   if type(root) ~= "string" or root == "" or type(fields) ~= "table" then return false end
