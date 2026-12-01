@@ -147,22 +147,23 @@ function M.setup(opts)
   end
 
 	local group = vim.api.nvim_create_augroup("YapCTools", { clear = true })
+	local function attach(args)
+		if opts.keymaps == false then return end
+		vim.keymap.set("n", "<leader>ch", switch_header_source, {
+			buffer = args.buf, desc = "C: Switch source/header",
+		})
+		vim.keymap.set("n", "<leader>ci", insert_include, { buffer = args.buf, desc = "C: Insert include" })
+		vim.keymap.set("n", "<leader>cp", compile_metadata, { buffer = args.buf, desc = "C: Project information" })
+	end
+	local filetypes = { "c", "cpp", "h", "hpp", "hh", "hxx" }
 	vim.api.nvim_create_autocmd("FileType", {
-		group = group,
-		pattern = { "c", "cpp" },
-		callback = function(args)
-      if opts.keymaps ~= false then
-        vim.keymap.set(
-          "n",
-          "<leader>ch",
-				switch_header_source,
-				{ buffer = args.buf, desc = "C: Switch source/header" }
-			)
-        vim.keymap.set("n", "<leader>ci", insert_include, { buffer = args.buf, desc = "C: Insert include" })
-        vim.keymap.set("n", "<leader>cp", compile_metadata, { buffer = args.buf, desc = "C: Project information" })
-      end
-    end,
+		group = group, pattern = filetypes, callback = attach,
 	})
+	for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+		if vim.api.nvim_buf_is_loaded(buf) and vim.tbl_contains(filetypes, vim.bo[buf].filetype) then
+			attach({ buf = buf })
+		end
+	end
 
 	vim.api.nvim_create_user_command("CProjectInfo", compile_metadata, { desc = "Show C project metadata" })
 	vim.api.nvim_create_user_command("CSwitchHeader", switch_header_source, { desc = "Switch C source/header" })
