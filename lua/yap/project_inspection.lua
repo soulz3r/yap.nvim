@@ -8,8 +8,10 @@ local excluded = {
 local function collect(root, predicate)
   local found = vim.fs.find(function(name, path)
     local relative = (vim.fs.relpath(root, path) or ""):gsub("\\", "/")
-    local first = relative:match("^([^/]+)")
-    return not excluded[first] and predicate(name, path)
+    for component in relative:gmatch("[^/]+") do
+      if excluded[component] then return false end
+    end
+    return predicate(name, path)
   end, { path = root, type = "file", limit = 1000 })
   return found
 end
@@ -19,7 +21,7 @@ local function languages(root)
   local has_c_sources = false
   local extensions = {
     c = "C", h = "C", cc = "C++", cpp = "C++", cxx = "C++",
-    hpp = "C++", hh = "C++", sh = "Bash", bash = "Bash", bats = "Bash",
+    hpp = "C++", hh = "C++", hxx = "C++", sh = "Bash", bash = "Bash", bats = "Bash",
     py = "Python", lua = "Lua", rs = "Rust", go = "Go", js = "JavaScript",
     mjs = "JavaScript", ts = "TypeScript", java = "Java", rb = "Ruby",
     php = "PHP", cs = "C#", swift = "Swift", kt = "Kotlin",
