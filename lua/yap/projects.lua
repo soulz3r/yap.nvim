@@ -6,7 +6,7 @@ local registry = require("yap.project_registry")
 local makefile = require("yap.makefile")
 
 local root_markers = {
-	".yap",
+	".yap/project.json",
 	".git",
 	"build.sh",
 	"build.bat",
