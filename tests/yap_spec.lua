@@ -89,6 +89,7 @@ describe("YAP project configuration", function()
     assert.is_true(config.validate({ version = 1, build_system = "make", test_system = "none" }))
     assert.is_true(config.validate({ version = 1, build_system = "meson", test_system = "meson" }))
     assert.is_true(config.validate({ version = 1, test_system = "bats" }))
+    assert.is_true(config.validate({ version = 1, build_system = "make", test_system = "script" }))
     assert.is_false(config.validate({ version = 1, build_system = "make", test_system = "ctest" }))
     assert.is_false(config.validate({ version = 1, build_system = "cmake", test_system = "meson" }))
     assert.is_false(config.validate({ version = 1, build_system = "cmake", test_system = "unity" }))
@@ -158,6 +159,9 @@ describe("YAP project templates", function()
     assert.is_truthy(engine["tests/CMakeLists.txt"]:find("GLOB_RECURSE TEST_SOURCES CONFIGURE_DEPENDS *.c", 1, true))
     assert.is_truthy(engine["tests/test_main.c"])
     assert.is_truthy(engine["engine/CMakeLists.txt"]:find("GLOB_RECURSE ENGINE_SOURCES CONFIGURE_DEPENDS src/*.c", 1, true))
+    local make = assert(generator.render("sample", "make", "application"))
+    assert.is_truthy(make["tests/run.sh"])
+    assert.is_truthy(make.Makefile:find("bash tests/run.sh", 1, true))
   end)
 
   it("creates shell projects when executable permissions are unavailable", function()
@@ -357,6 +361,42 @@ describe("YAP generated project integration", function()
   end)
 end)
 
+
+describe("YAP generated script-test projects", function()
+  it("builds and runs recursive tests for Make and Bash app and engine layouts", function()
+    if vim.fn.has("win32") == 1 then return end
+    local clang, bash = vim.fn.exepath("clang"), vim.fn.exepath("bash")
+    if clang == "" or bash == "" then
+      pending("clang and bash are required for generated script-test integration tests")
+      return
+    end
+
+    local generator = require("yap.c_project")
+    for _, build_system in ipairs({ "shell", "make" }) do
+      for _, project_type in ipairs({ "application", "engine_testbed" }) do
+        local root = vim.fn.tempname()
+        vim.fn.mkdir(root, "p")
+        local generated = assert(generator.render("sample", build_system, project_type))
+        assert.is_truthy(generated["tests/run.sh"])
+        for relative, content in pairs(generated) do
+          local path = vim.fs.joinpath(root, relative)
+          vim.fn.mkdir(vim.fs.dirname(path), "p")
+          local lines = vim.split(content, "\n", { plain = true, trimempty = true })
+          assert.are.equal(0, vim.fn.writefile(lines, path), "could not write " .. relative)
+        end
+
+        local result = vim.system({ bash, "tests/run.sh" }, { cwd = root, text = true }):wait()
+        assert.are.equal(0, result.code, result.stdout .. "\n" .. result.stderr)
+
+        if build_system == "make" and vim.fn.exepath("make") ~= "" then
+          local make_result = vim.system({ "make", "test" }, { cwd = root, text = true }):wait()
+          assert.are.equal(0, make_result.code, make_result.stdout .. "\n" .. make_result.stderr)
+        end
+        vim.fn.delete(root, "rf")
+      end
+    end
+  end)
+end)
 
 describe("YAP generated CTest projects", function()
   it("builds and runs recursive application and engine tests", function()
