@@ -1159,6 +1159,8 @@ describe("YAP C helper regressions", function()
     assert.is_table(captured)
     assert.are.equal("src/widget.c", captured.changes[1].path)
     assert.is_truthy(captured.changes[1].content:find('#include "widget.h"', 1, true))
+    assert.is_truthy(captured.changes[1].content:find("#include <stdlib.h>", 1, true))
+    assert.is_truthy(captured.changes[1].content:find("abort();", 1, true))
     vim.treesitter.get_node, vim.treesitter.get_node_text = old_get_node, old_get_text
     package.loaded["yap.c_ast"] = old_ast
     change_plan.preview = old_preview
