@@ -835,7 +835,7 @@ local function find_project_executable(root)
 end
 
 local function find_bin_executables(root)
-	local found, seen = {}, {}
+	local found, seen, seen_names = {}, {}, {}
 	for _, directory in ipairs(binary_directories(root)) do
 		local ok, iterator, state, control = pcall(vim.fs.dir, directory)
 		if ok and iterator then
@@ -845,9 +845,10 @@ local function find_bin_executables(root)
 					local valid = paths.is_windows
 						and name:lower():match("%.exe$") ~= nil
 						or (not paths.is_windows and vim.fn.executable(file) == 1)
-					if valid and not seen[file] then
+					local name_key = paths.is_windows and name:lower() or name
+					if valid and not seen[file] and not seen_names[name_key] then
 						found[#found + 1] = file
-						seen[file] = true
+						seen[file], seen_names[name_key] = true, true
 					end
 				end
 			end
