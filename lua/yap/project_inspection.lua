@@ -2,7 +2,9 @@ local M = {}
 
 local excluded = {
   [".git"] = true, ["build"] = true, ["node_modules"] = true,
-  ["vendor"] = true, [".venv"] = true,
+  ["vendor"] = true, [".venv"] = true, ["target"] = true,
+  ["dist"] = true, [".cache"] = true, ["__pycache__"] = true,
+  [".pytest_cache"] = true, [".tox"] = true,
 }
 
 local function collect(root, predicate)
