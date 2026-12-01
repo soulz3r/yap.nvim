@@ -31,12 +31,15 @@ function M.detect(root, config)
   local function has_non_yap_registration(content)
     local lines, index = vim.split(content, "\n", { plain = true }), 1
     while index <= #lines do
-      if lines[index]:match("^%s*if%s*%(%s*BUILD_TESTING%s*%)")
+      local starts_yap_block = lines[index]:match("^%s*if%s*%(%s*build_testing%s*%)")
         and lines[index + 1]
         and (lines[index + 1]:find("yap_example_test_sources", 1, true)
-          or lines[index + 1]:find("project_test_sources", 1, true)) then
+          or lines[index + 1]:find("project_test_sources", 1, true))
+      local starts_yap_source_guard = lines[index]:match("^%s*if%s*%(%s*yap_example_test_sources%s*%)")
+        or lines[index]:match("^%s*if%s*%(%s*project_test_sources%s*%)")
+      if starts_yap_block or starts_yap_source_guard then
         local depth = 1
-        index = index + 1
+        index = index + (starts_yap_block and 1 or 0)
         while index <= #lines and depth > 0 do
           if lines[index]:match("^%s*if%s*%(") then depth = depth + 1 end
           if lines[index]:match("^%s*endif%s*%(") then depth = depth - 1 end
