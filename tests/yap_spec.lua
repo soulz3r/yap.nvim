@@ -784,7 +784,7 @@ describe("YAP project action consistency", function()
     assert.is_false(vim.tbl_contains(labels, "Clean"))
     assert.is_false(vim.tbl_contains(labels, "Clean and rebuild"))
     assert.is_true(vim.tbl_contains(labels, "CMake · Configure"))
-    assert.is_true(vim.tbl_contains(labels, "CMake · List targets"))
+    assert.is_false(vim.tbl_contains(labels, "CMake · List targets"))
     for _, duplicate in ipairs({ "CMake · Build", "CMake · Run", "CMake · Clean", "CMake · Run tests" }) do
       assert.is_false(vim.tbl_contains(labels, duplicate), "duplicate action: " .. duplicate)
     end
