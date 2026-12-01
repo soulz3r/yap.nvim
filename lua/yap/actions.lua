@@ -99,6 +99,7 @@ function M.project_items(root)
   local items = {}
   local build_system = projects.detect_build_system(root)
   local metadata = registry.get(root) or {}
+  local config = require("yap.project_config").load(root) or {}
 
   if build_system then
     local _, available_executables = projects.list_executables(root)
