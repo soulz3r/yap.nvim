@@ -82,6 +82,9 @@ local function open_directory(root)
 end
 
 local function confirm_cleanup(root, rebuild)
+  if not require("yap.tasks").can_clean(root, projects.detect_build_system(root)) then
+    return vim.notify("This project has no detected clean script or build-system clean target.", vim.log.levels.INFO, { title = "YAP" })
+  end
   local action = rebuild and "clean and rebuild" or "clean"
   vim.ui.select({
     { label = "Cancel", confirm = false },
@@ -136,9 +139,13 @@ function M.project_items(root)
     vim.list_extend(items, {
       { label = "Build and run", description = "Build the project, then launch its executable", run = function() run(root) end },
       { label = "Build only", description = "Compile without running", run = function() projects.build(root) end },
-      { label = "Clean", description = "Confirm, then run the project clean script or target", run = function() confirm_cleanup(root, false) end },
-      { label = "Clean and rebuild", description = "Confirm before cleaning generated files and rebuilding", run = function() confirm_cleanup(root, true) end },
     })
+    if require("yap.tasks").can_clean(root, build_system) then
+      vim.list_extend(items, {
+        { label = "Clean", description = "Confirm, then run the project clean script or target", run = function() confirm_cleanup(root, false) end },
+        { label = "Clean and rebuild", description = "Confirm before cleaning generated files and rebuilding", run = function() confirm_cleanup(root, true) end },
+      })
+    end
     if #available_executables > 0 then
       items[#items + 1] = { label = "Run executable", description = "Choose an executable from the output directories", run = function() executable(root) end }
     end
