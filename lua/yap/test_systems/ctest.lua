@@ -121,30 +121,11 @@ function M.enable(root)
   return require("yap.test_systems.enable").enable(root, "cmake")
 end
 
-function M.discover(root)
-  local directory = build_directory(root)
-  local cmake, ctest = vim.fn.exepath("cmake"), vim.fn.exepath("ctest")
-  if cmake == "" then return {}, "cmake is not installed or available in PATH" end
-  if ctest == "" then return {}, "ctest is not installed or available in PATH" end
-
-  -- Reconfigure before querying CTest so additions, removals, and renames are
-  -- reflected in the generated test manifest rather than stale build files.
-  local configure = vim.system({ cmake, "-S", root, "-B", directory }, {
-    cwd = root, text = true,
-  }):wait()
-  if configure.code ~= 0 then
-    return {}, vim.trim((configure.stderr or "") .. "\n" .. (configure.stdout or ""))
-  end
-
-  local result = vim.system({ ctest, "--test-dir", directory, "--show-only=json-v1" }, {
-    cwd = root, text = true,
-  }):wait()
-  if result.code ~= 0 then return {}, vim.trim(result.stderr or "CTest test discovery failed") end
-  local ok, data = pcall(vim.json.decode, result.stdout or "")
+local function parse_discovered_names(stdout)
+  local ok, data = pcall(vim.json.decode, stdout or "")
   if not ok or type(data) ~= "table" or type(data.tests) ~= "table" then
     return {}, "CTest returned invalid test discovery data"
   end
-
   local names = {}
   for _, test in ipairs(data.tests) do
     if type(test.name) == "string" then names[#names + 1] = test.name end
@@ -171,12 +152,52 @@ function M.discover(root)
       end
     end
   end
-  if not has_yap_base and smallest_yap_suffix then
-    filtered[#filtered + 1] = smallest_yap_suffix.name
-  end
+  if not has_yap_base and smallest_yap_suffix then filtered[#filtered + 1] = smallest_yap_suffix.name end
   table.sort(filtered)
   if #filtered == 0 then return {}, "No CTest tests are currently registered in this project" end
   return filtered
+end
+
+local function ctest_tools()
+  local cmake, ctest = vim.fn.exepath("cmake"), vim.fn.exepath("ctest")
+  if cmake == "" then return nil, nil, "cmake is not installed or available in PATH" end
+  if ctest == "" then return nil, nil, "ctest is not installed or available in PATH" end
+  return cmake, ctest
+end
+
+function M.discover(root)
+  local cmake, ctest, tool_error = ctest_tools()
+  if tool_error then return {}, tool_error end
+  local directory = build_directory(root)
+  local configure = vim.system({ cmake, "-S", root, "-B", directory }, { cwd = root, text = true }):wait()
+  if configure.code ~= 0 then
+    return {}, vim.trim((configure.stderr or "") .. "\n" .. (configure.stdout or ""))
+  end
+  local result = vim.system({ ctest, "--test-dir", directory, "--show-only=json-v1" }, {
+    cwd = root, text = true,
+  }):wait()
+  if result.code ~= 0 then return {}, vim.trim(result.stderr or "CTest test discovery failed") end
+  return parse_discovered_names(result.stdout)
+end
+
+function M.discover_async(root, callback)
+  local cmake, ctest, tool_error = ctest_tools()
+  if tool_error then return callback({}, tool_error) end
+  local directory = build_directory(root)
+  vim.system({ cmake, "-S", root, "-B", directory }, { cwd = root, text = true }, function(configure)
+    vim.schedule(function()
+      if configure.code ~= 0 then
+        return callback({}, vim.trim((configure.stderr or "") .. "\n" .. (configure.stdout or "")))
+      end
+      vim.system({ ctest, "--test-dir", directory, "--show-only=json-v1" }, { cwd = root, text = true }, function(result)
+        vim.schedule(function()
+          if result.code ~= 0 then return callback({}, vim.trim(result.stderr or "CTest test discovery failed")) end
+          local names, err = parse_discovered_names(result.stdout)
+          callback(names, err)
+        end)
+      end)
+    end)
+  end)
 end
 function M.run(root, selected)
   local ctest = vim.fn.exepath("ctest")
