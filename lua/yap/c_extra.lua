@@ -39,6 +39,11 @@ local function contains(n,wanted)
  for c in n:iter_children() do if contains(c,wanted) then return true end end
  return false
 end
+local function has_function_definition(content, name)
+  local pattern = "[%w_%s%*]+" .. name .. "%s*%([^;{}]*%)%s*{"
+  return content:find(pattern) ~= nil
+end
+
 local function implementation_target(root, header)
   local relative = vim.fs.relpath(root, header)
   if not relative then return nil end
@@ -121,7 +126,7 @@ function M.setup(opts)
   local exists=vim.fn.filereadable(target)==1
   local expected_content=exists and (table.concat(vim.fn.readfile(target),"\n").."\n") or nil
   local original=expected_content or ('#include "'..include_name..'"\n\n')
-  if original:find(name.."%s*%(") then return vim.notify("Definition may already exist",vim.log.levels.WARN) end
+  if has_function_definition(original, name) then return vim.notify("Definition already exists in the target source file",vim.log.levels.WARN) end
   if not original:find("#include%s*[<\"]stdlib%.h[>\"]") then
     original = '#include <stdlib.h>\n' .. original
   end
