@@ -36,9 +36,10 @@ local function valid_task(task)
 end
 M.validate_task = valid_task
 
-local function has_clean_action(root)
+local function has_clean_action(root, forced_system)
   local config = project_config.load(root) or {}
-  local systems = config.build_system and { config.build_system }
+  local systems = forced_system and { forced_system }
+    or config.build_system and { config.build_system }
     or { "shell", "cmake", "meson", "make", "ninja" }
   for _, build_system in ipairs(systems) do
     if build_system == "shell" then
