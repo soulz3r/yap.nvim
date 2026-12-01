@@ -211,7 +211,7 @@ describe("YAP existing-project test setup", function()
     local original = table.concat(vim.fn.readfile(cmake), "\n")
 
     assert.is_true(enable.enable(root, "cmake"))
-    local updated = table.concat(vim.fn.readfile(cmake), "\\n")
+    local updated = table.concat(vim.fn.readfile(cmake), "\n")
     assert.is_truthy(updated:find(original, 1, true))
     assert.is_truthy(updated:find("add_test(NAME yap_example_tests", 1, true))
     assert.are.equal(1, vim.fn.filereadable(root .. "/tests/yap_example/test_main.c"))
