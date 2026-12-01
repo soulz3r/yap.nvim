@@ -237,7 +237,8 @@ local function test_runner_file(engine)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
-CC="${CC:-clang}"
+CC="${CC:-$(command -v clang || command -v gcc || command -v cc || true)}"
+if [[ -z "$CC" ]]; then echo "No C compiler found. Set CC or install Clang/GCC." >&2; exit 127; fi
 CFLAGS="${CFLAGS:--std=c23 -g -O0 -Wall -Wextra -Wpedantic}"
 read -r -a CFLAGS_ARRAY <<< "$CFLAGS"
 mkdir -p build/tests
