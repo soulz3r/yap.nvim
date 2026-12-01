@@ -242,6 +242,8 @@ describe("YAP existing-project test setup", function()
     assert.is_truthy(makefile:find(".PHONY: yap-test", 1, true))
     assert.are.equal(1, vim.fn.filereadable(root .. "/tests/run.sh"))
     assert.are.equal("make", require("yap.test_systems").detect(root))
+    local targets = assert(require("yap.test_systems").discover(root))
+    assert.are.same({ "yap-test" }, targets)
     vim.fn.delete(root, "rf")
   end)
 
@@ -251,6 +253,11 @@ describe("YAP existing-project test setup", function()
     assert.is_true(enable.enable(root, "script"))
     assert.are.equal(1, vim.fn.filereadable(root .. "/tests/run.sh"))
     assert.are.equal("script", require("yap.test_systems").detect(root))
+    local clang, bash = vim.fn.exepath("clang"), vim.fn.exepath("bash")
+    if clang ~= "" and bash ~= "" then
+      local result = vim.system({ bash, "tests/run.sh" }, { cwd = root, text = true }):wait()
+      assert.are.equal(0, result.code, result.stdout .. "\\n" .. result.stderr)
+    end
     vim.fn.delete(root, "rf")
   end)
 
@@ -294,6 +301,20 @@ describe("YAP test-system detection", function()
     assert.are.equal(0, vim.fn.writefile({ "project('sample', 'c')", "test('smoke', find_program('true'))" }, meson_root .. "/meson.build"))
     assert.are.equal("meson", systems.detect(meson_root))
     vim.fn.delete(meson_root, "rf")
+  end)
+
+  it("detects existing Make test and check targets", function()
+    local root = vim.fn.tempname()
+    vim.fn.mkdir(root, "p")
+    assert.are.equal(0, vim.fn.writefile({
+      "test:",
+      "\\t@echo running tests",
+      "check:",
+      "\\t@echo checking",
+    }, root .. "/Makefile"))
+    assert.are.equal("make", systems.detect(root))
+    assert.are.same({ "test", "check" }, systems.discover(root))
+    vim.fn.delete(root, "rf")
   end)
 
   it("adds a test action for a Bash-only project without a build system", function()
