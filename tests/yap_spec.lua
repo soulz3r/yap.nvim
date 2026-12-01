@@ -677,7 +677,7 @@ describe("YAP C helper regressions", function()
     vim.ui.input = function(_, callback) callback("string.h") end
     vim.cmd("YapInsertInclude")
     vim.ui.input = old_input
-    assert.are.equal("#include <string.h>", vim.api.nvim_buf_get_lines(buf, 1, 2, false)[1])
+    assert.are.equal("#include <string.h>", vim.api.nvim_buf_get_lines(buf, 0, 1, false)[1])
     vim.api.nvim_buf_delete(buf, { force = true })
   end)
 
@@ -1083,6 +1083,8 @@ describe("YAP C test-system choices", function()
     local info = require("yap.project_inspection").inspect(root)
     assert.is_false(info.has_c_sources)
     assert.are.same({}, require("yap.test_systems.enable").choices(info.build_system, info))
+    local labels = vim.tbl_map(function(item) return item.label end, require("yap.actions").project_items(root))
+    assert.is_false(vim.tbl_contains(labels, "Enable tests"))
     vim.fn.delete(root, "rf")
   end)
 end)
