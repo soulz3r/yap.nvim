@@ -124,7 +124,7 @@ end
 local function enable_make(root)
   local path = vim.fs.joinpath(root, "Makefile")
   local content = table.concat(vim.fn.readfile(path), "\n")
-  local target = (content:match("^test%s*:") or content:match("\\ntest%s*:")) and "yap-test" or "test"
+  local target = "yap-test"
   return append_file(path, {
     ".PHONY: " .. target,
     target .. ":",
