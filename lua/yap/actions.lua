@@ -263,9 +263,10 @@ local function current_project()
   return nil
 end
 
-function M.palette_items()
+function M.palette_items(opts)
+  opts = opts or {}
   local items = {
-    { label = "Projects · Open project picker", description = "Browse registered and discovered project folders", run = project_picker },
+    { label = "Projects · Open project picker", description = "Browse registered and discovered project folders", run = opts.open_projects or project_picker },
     { label = "Projects · Add current directory", description = "Save the current working directory in YAP", run = function() add_project(vim.fn.getcwd()) end },
     { label = "Projects · Add directory...", description = "Register any existing folder, including non-build folders", run = function() add_directory_prompt(false) end },
     { label = "Projects · Generate project", description = "Create a C project from a guided template", run = function() require("yap.c_project").prompt() end },
