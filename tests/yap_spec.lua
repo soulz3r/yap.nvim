@@ -1097,6 +1097,37 @@ describe("YAP C helper regressions", function()
     vim.api.nvim_buf_delete(buf, { force = true })
   end)
 
+
+  it("registers C-only helper mappings only in C buffers", function()
+    local old_module = package.loaded["yap.c_extra"]
+    package.loaded["yap.c_extra"] = nil
+    local old_command, old_augroup, old_autocmd, old_set = vim.api.nvim_create_user_command,
+      vim.api.nvim_create_augroup, vim.api.nvim_create_autocmd, vim.keymap.set
+    local autocmd, maps = nil, {}
+    vim.api.nvim_create_user_command = function() end
+    vim.api.nvim_create_augroup = function() return 1 end
+    vim.api.nvim_create_autocmd = function(_, opts) autocmd = opts end
+    vim.keymap.set = function(_, lhs, _, opts)
+      maps[opts.buffer] = maps[opts.buffer] or {}
+      maps[opts.buffer][lhs] = true
+    end
+    require("yap.c_extra").setup({ keymaps = true })
+    local cbuf, cppbuf = vim.api.nvim_create_buf(true, false), vim.api.nvim_create_buf(true, false)
+    vim.bo[cbuf].filetype, vim.bo[cppbuf].filetype = "c", "cpp"
+    autocmd.callback({ buf = cbuf })
+    autocmd.callback({ buf = cppbuf })
+    assert.is_true(maps[cbuf]["<leader>ce"])
+    assert.is_true(maps[cbuf]["<leader>cs"])
+    assert.is_nil(maps[cppbuf]["<leader>ce"])
+    assert.is_nil(maps[cppbuf]["<leader>cs"])
+    assert.is_true(maps[cppbuf]["<leader>cF"])
+    vim.api.nvim_create_user_command, vim.api.nvim_create_augroup = old_command, old_augroup
+    vim.api.nvim_create_autocmd, vim.keymap.set = old_autocmd, old_set
+    package.loaded["yap.c_extra"] = old_module
+    vim.api.nvim_buf_delete(cbuf, { force = true })
+    vim.api.nvim_buf_delete(cppbuf, { force = true })
+  end)
+
   it("extracts declarations from include/ into the matching src/ file", function()
     local root = vim.fn.tempname()
     vim.fn.mkdir(root .. "/.git", "p")
