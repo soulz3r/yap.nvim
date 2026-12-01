@@ -34,6 +34,12 @@ function M.discover(root)
   local meson = vim.fn.exepath("meson")
   if meson == "" then return {}, "meson is not installed or available in PATH" end
 
+  local configure = vim.system({ meson, "setup", "--reconfigure", directory, root }, {
+    cwd = root, text = true,
+  }):wait()
+  if configure.code ~= 0 then
+    return {}, vim.trim((configure.stderr or "") .. "\n" .. (configure.stdout or ""))
+  end
   local result = vim.system({ meson, "introspect", "--tests", directory }, {
     cwd = root, text = true,
   }):wait()
@@ -58,17 +64,24 @@ function M.discover_async(root, callback)
   end
   local meson = vim.fn.exepath("meson")
   if meson == "" then return callback({}, "meson is not installed or available in PATH") end
-  vim.system({ meson, "introspect", "--tests", directory }, { cwd = root, text = true }, function(result)
+  vim.system({ meson, "setup", "--reconfigure", directory, root }, { cwd = root, text = true }, function(configure)
     vim.schedule(function()
-      if result.code ~= 0 then return callback({}, vim.trim(result.stderr or "Meson test discovery failed")) end
-      local ok, data = pcall(vim.json.decode, result.stdout or "")
-      if not ok or type(data) ~= "table" then return callback({}, "Meson returned invalid test discovery data") end
-      local names = {}
-      for _, test in ipairs(data) do
-        if type(test.name) == "string" then names[#names + 1] = test.name end
+      if configure.code ~= 0 then
+        return callback({}, vim.trim((configure.stderr or "") .. "\n" .. (configure.stdout or "")))
       end
-      table.sort(names)
-      callback(names)
+      vim.system({ meson, "introspect", "--tests", directory }, { cwd = root, text = true }, function(result)
+        vim.schedule(function()
+          if result.code ~= 0 then return callback({}, vim.trim(result.stderr or "Meson test discovery failed")) end
+          local ok, data = pcall(vim.json.decode, result.stdout or "")
+          if not ok or type(data) ~= "table" then return callback({}, "Meson returned invalid test discovery data") end
+          local names = {}
+          for _, test in ipairs(data) do
+            if type(test.name) == "string" then names[#names + 1] = test.name end
+          end
+          table.sort(names)
+          callback(names)
+        end)
+      end)
     end)
   end)
 end
