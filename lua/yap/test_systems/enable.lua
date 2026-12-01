@@ -196,7 +196,7 @@ local function add_c_native_registration(info, system, changes)
     }), "Register the sample C suite with Meson.")
   elseif system == "make" then
     local path = info.makefile_path or vim.fs.joinpath(info.root, "Makefile")
-    local relative = vim.fs.relpath(info.root, path) or "Makefile"
+    local relative = vim.fn.fnamemodify(path, ":t")
     local old = read(path) or ""
     local target = choose_make_target(old)
     if not target then return false, "Makefile already defines test, check, and yap-test targets; YAP will not overwrite them." end
@@ -227,7 +227,7 @@ end
 
 local function add_bash_make(info, changes)
   local path = info.makefile_path or vim.fs.joinpath(info.root, "Makefile")
-  local relative = vim.fs.relpath(info.root, path) or "Makefile"
+  local relative = vim.fn.fnamemodify(path, ":t")
   local old = read(path) or ""
   local target = choose_make_target(old)
   if not target then return false, "Makefile already defines test, check, and yap-test targets; YAP will not overwrite them." end
