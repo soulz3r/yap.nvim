@@ -2,7 +2,7 @@ local M = {}
 
 local markers = {
   ".git", ".yap/project.json", "compile_commands.json", "compile_flags.txt",
-  "CMakeLists.txt", "meson.build", "Makefile", "build.sh", "build.bat",
+  "CMakeLists.txt", "meson.build", "GNUmakefile", "makefile", "Makefile", "build.sh", "build.bat",
   "build_all.sh", "build_all.bat", "build.ninja",
 }
 
