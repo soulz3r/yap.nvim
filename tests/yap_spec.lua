@@ -274,6 +274,51 @@ describe("YAP generated project integration", function()
 end)
 
 
+describe("YAP generated CTest projects", function()
+  it("builds and runs recursive application and engine tests", function()
+    if vim.fn.has("win32") == 1 then return end
+    local clang, cmake, ctest = vim.fn.exepath("clang"), vim.fn.exepath("cmake"), vim.fn.exepath("ctest")
+    if clang == "" or cmake == "" or ctest == "" then
+      pending("clang, cmake, and ctest are required for generated CTest integration tests")
+      return
+    end
+
+    local generator = require("yap.c_project")
+    for _, project_type in ipairs({ "application", "engine_testbed" }) do
+      local root = vim.fn.tempname()
+      vim.fn.mkdir(root, "p")
+      local files = assert(generator.render("sample", "cmake", project_type, "ctest"))
+      for relative, content in pairs(files) do
+        local path = vim.fs.joinpath(root, relative)
+        vim.fn.mkdir(vim.fs.dirname(path), "p")
+        local lines = vim.split(content, "\n", { plain = true, trimempty = true })
+        assert.are.equal(0, vim.fn.writefile(lines, path), "could not write " .. relative)
+      end
+
+      local source_dir = project_type == "engine_testbed" and "engine/src/nested" or "src/nested"
+      vim.fn.mkdir(vim.fs.joinpath(root, source_dir), "p")
+      assert.are.equal(0, vim.fn.writefile({
+        "int sample_nested_source(void)", "{", "  return 0;", "}",
+      }, vim.fs.joinpath(root, source_dir, "extra.c")))
+
+      local build = vim.fs.joinpath(root, "build")
+      local configure = vim.system({
+        cmake, "-S", root, "-B", build, "-DCMAKE_C_COMPILER=" .. clang,
+      }, { cwd = root, text = true }):wait()
+      assert.are.equal(0, configure.code, configure.stdout .. "\n" .. configure.stderr)
+
+      local compile = vim.system({ cmake, "--build", build }, { cwd = root, text = true }):wait()
+      assert.are.equal(0, compile.code, compile.stdout .. "\n" .. compile.stderr)
+
+      local result = vim.system({
+        ctest, "--test-dir", build, "--output-on-failure",
+      }, { cwd = root, text = true }):wait()
+      assert.are.equal(0, result.code, result.stdout .. "\n" .. result.stderr)
+      vim.fn.delete(root, "rf")
+    end
+  end)
+end)
+
 describe("YAP core keymaps", function()
   it("registers project workflows without Telescope", function()
     local actions = require("yap.actions")
