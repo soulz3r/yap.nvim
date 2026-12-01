@@ -15,7 +15,13 @@ local function valid_task(task)
   if type(task.command) ~= "string" or vim.trim(task.command) == "" then return false, "task.command must be a non-empty executable" end
   if task.args ~= nil then
     if type(task.args) ~= "table" then return false, "task.args must be an array" end
-    for _, arg in ipairs(task.args) do if type(arg) ~= "string" then return false, "task arguments must be strings" end end
+    local count, maximum = 0, 0
+    for index, arg in pairs(task.args) do
+      if type(index) ~= "number" or index < 1 or index % 1 ~= 0 then return false, "task.args must be a dense array" end
+      if type(arg) ~= "string" then return false, "task arguments must be strings" end
+      count, maximum = count + 1, math.max(maximum, index)
+    end
+    if count ~= maximum then return false, "task.args must not contain missing entries" end
   end
   if task.cwd ~= nil and type(task.cwd) ~= "string" then return false, "task.cwd must be a string" end
   if task.label ~= nil and type(task.label) ~= "string" then return false, "task.label must be a string" end
@@ -30,9 +36,57 @@ local function valid_task(task)
 end
 M.validate_task = valid_task
 
+local function has_clean_action(root)
+  local config = project_config.load(root) or {}
+  local systems = config.build_system and { config.build_system }
+    or { "shell", "cmake", "meson", "make", "ninja" }
+  for _, build_system in ipairs(systems) do
+    if build_system == "shell" then
+      local names = vim.fn.has("win32") == 1
+        and { "clean_all.bat", "clean.bat", "clean_all.sh", "clean.sh" }
+        or { "clean_all.sh", "clean.sh" }
+      for _, name in ipairs(names) do
+        if vim.fn.filereadable(vim.fs.joinpath(root, name)) == 1 then return true end
+      end
+    elseif build_system == "cmake" then
+      local directory = vim.fs.joinpath(root, config.build_directory or "build")
+      if vim.fn.filereadable(vim.fs.joinpath(directory, "CMakeCache.txt")) == 1 then return true end
+    elseif build_system == "meson" then
+      local directory = vim.fs.joinpath(root, config.build_directory or "build")
+      if vim.fn.filereadable(vim.fs.joinpath(directory, "meson-private", "coredata.dat")) == 1 then return true end
+    elseif build_system == "ninja" then
+      local directory = vim.fs.joinpath(root, config.build_directory or "build")
+      if vim.fn.filereadable(vim.fs.joinpath(root, "build.ninja")) == 1
+        or vim.fn.filereadable(vim.fs.joinpath(directory, "build.ninja")) == 1 then return true end
+    elseif build_system == "make" then
+      local makefile = require("yap.makefile").find(root)
+      if makefile then
+        for _, line in ipairs(vim.fn.readfile(makefile)) do
+          if line:match("^clean%s*:") then return true end
+        end
+      end
+    end
+  end
+  return false
+end
+M.can_clean = has_clean_action
+
 function M.list(root)
   root = projects.get_root(root)
-  local items = vim.deepcopy(builtins)
+  local build_system = projects.detect_build_system(root)
+  local items = {}
+  for _, item in ipairs(builtins) do
+    if (item.name == "build" or item.name == "run") and build_system then
+      items[#items + 1] = vim.deepcopy(item)
+    elseif (item.name == "clean" or item.name == "rebuild") and has_clean_action(root) then
+      items[#items + 1] = vim.deepcopy(item)
+    elseif item.name == "test" and #require("yap.test_systems").available(root) > 0 then
+      items[#items + 1] = vim.deepcopy(item)
+    elseif item.name == "debug" then
+      local ok, dap = pcall(require, "yap.dap")
+      if ok and dap.available and dap.available() then items[#items + 1] = vim.deepcopy(item) end
+    end
+  end
   local config = project_config.load(root)
   for name, task in pairs(config and config.tasks or {}) do
     if type(name) == "string" then
@@ -64,6 +118,12 @@ function M.run(name, root)
 end
 
 function M.open(root)
+  root = projects.get_root(root)
+  local _, config_error = project_config.load(root)
+  if config_error and vim.fn.filereadable(vim.fs.joinpath(root, ".yap", "project.json")) == 1 then
+    vim.notify("YAP project configuration is invalid; custom tasks and build preferences may be unavailable. Run :YapInspect for details.\n"
+      .. tostring(config_error), vim.log.levels.WARN, { title = "YAP Tasks" })
+  end
   vim.ui.select(M.list(root), {
     prompt = "YAP project tasks",
     format_item = function(item) return item.label .. (item.description and "  ·  " .. item.description or "") end,

@@ -32,12 +32,24 @@ function M.setup(opts)
   M.git.projects_dir = config.projects_dir
   require("yap.ui").setup(config.highlights)
   M.c.setup({ keymaps = config.keymaps })
-  M.cmake.setup(vim.tbl_extend("force", config.cmake, { keymaps = config.keymaps }))
+  M.cmake.setup(vim.tbl_extend("force", config.cmake, {
+    keymaps = config.keymaps,
+    tests_enabled = config.tests.enabled ~= false,
+  }))
   M.c_extra.setup({ keymaps = config.keymaps })
   M.include_formatter.setup()
   M.dap.setup(vim.tbl_extend("force", config.dap, { keymaps = config.keymaps }))
   M.lsp.setup({ keymaps = config.keymaps })
-  M.actions.setup({ keymaps = config.keymaps, projects_dir = config.projects_dir })
+  M.actions.setup({
+    keymaps = config.keymaps,
+    projects_dir = config.projects_dir,
+    features = {
+      tests = config.tests.enabled ~= false,
+      tasks = config.tasks.enabled ~= false,
+      cmake = config.cmake.enabled ~= false,
+      dap = config.dap.enabled ~= false,
+    },
+  })
   M.tasks.setup(vim.tbl_extend("force", config.tasks, { keymaps = config.keymaps }))
   if config.tests.enabled ~= false then M.tests.setup() end
   M.symbols.setup(vim.tbl_extend("force", config.symbols, { keymaps = config.keymaps }))
@@ -63,7 +75,19 @@ function M.setup(opts)
     vim.notify(ok and ("Removed " .. count .. " stale YAP project entries.") or "Could not prune YAP project entries.",
       ok and vim.log.levels.INFO or vim.log.levels.ERROR, { title = "YAP" })
   end, { desc = "Remove missing projects from the YAP registry" })
-  if config.telescope then require("yap.telescope").setup(config) end
+  if config.telescope then
+    local ok, telescope = pcall(require, "yap.telescope")
+    if ok then
+      local configured, err = pcall(telescope.setup, config)
+      if not configured then
+        vim.notify("YAP: Telescope integration could not be loaded; native pickers remain available.\n" .. tostring(err),
+          vim.log.levels.WARN, { title = "YAP" })
+      end
+    else
+      vim.notify("YAP: Telescope integration could not be loaded; native pickers remain available.\n" .. tostring(telescope),
+        vim.log.levels.WARN, { title = "YAP" })
+    end
+  end
   return M
 end
 return M

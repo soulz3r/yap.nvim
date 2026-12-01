@@ -3,7 +3,8 @@ local function registry_path()
   local dir = vim.fn.stdpath("state") .. "/yap"; vim.fn.mkdir(dir, "p"); return dir .. "/projects.json"
 end
 local function normalize(root)
-  root = vim.fs.normalize(vim.fn.fnamemodify(root, ":p")); return vim.fn.has("win32") == 1 and root:lower() or root
+  root = vim.fs.normalize(vim.uv.fs_realpath(root) or vim.fn.fnamemodify(root, ":p"))
+  return vim.fn.has("win32") == 1 and root:lower() or root
 end
 local function read()
   local path = registry_path()
@@ -30,6 +31,13 @@ local function write(data)
 end
 local function mutable()
   local data, err = read(); if not data then vim.notify(err, vim.log.levels.ERROR, {title="YAP"}) end; return data
+end
+function M.check()
+  local data, err = read()
+  if not data then return false, err end
+  local count = 0
+  for key in pairs(data) do if key ~= "_ignored" then count = count + 1 end end
+  return true, count
 end
 function M.get(root) if type(root) ~= "string" or root == "" then return nil end; local d=read(); return d and d[normalize(root)] or nil end
 function M.update(root, fields)
@@ -83,7 +91,7 @@ function M.prune()
 end
 function M.status(root)
   root=root or vim.api.nvim_buf_get_name(0); if root=="" then root=vim.fn.getcwd() end
-  local markers={".yap",".git","compile_commands.json","compile_flags.txt","CMakeLists.txt","meson.build","Makefile","build.sh","build.bat","build_all.sh","build_all.bat","build.ninja"}
+  local markers={".yap",".git","compile_commands.json","compile_flags.txt","CMakeLists.txt","meson.build","GNUmakefile","makefile","Makefile","build.sh","build.bat","build_all.sh","build_all.bat","build.ninja"}
   local dir=vim.fn.isdirectory(root)==1 and root or vim.fs.dirname(root); local project=vim.fs.root(dir,markers)
   return project and ("󰉋 "..vim.fn.fnamemodify(project,":t")) or ""
 end

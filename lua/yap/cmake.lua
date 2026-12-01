@@ -5,11 +5,21 @@ function M.configure() return projects.configure() end
 function M.build() return projects.build() end
 function M.clean() return require("yap.actions").clean(projects.get_root()) end
 function M.run() return projects.run() end
-function M.test() return require("yap.tests").run() end
+function M.test()
+  local root = projects.get_root()
+  local ctest = require("yap.test_systems.ctest")
+  if not ctest.detect(root, require("yap.project_config").load(root)) then
+    return vim.notify("No registered CTest suite was detected in this CMake project.", vim.log.levels.INFO, { title = "YAP CMake" })
+  end
+  return ctest.run(root)
+end
 function M.targets()
   local root = projects.get_root()
   local config = require("yap.project_config").load(root)
   local directory = vim.fs.joinpath(root, (config and config.build_directory) or "build")
+  if vim.fn.filereadable(vim.fs.joinpath(directory, "CMakeCache.txt")) ~= 1 then
+    return vim.notify("Configure the CMake project before listing its targets.", vim.log.levels.INFO, { title = "YAP CMake" })
+  end
   local cmake = vim.fn.exepath("cmake")
   if cmake == "" then return vim.notify("cmake is not installed or available in PATH", vim.log.levels.ERROR) end
   return projects.run_task({ command = cmake, args = { "--build", directory, "--target", "help" } }, root)
@@ -19,15 +29,18 @@ function M.setup(opts)
   if opts.enabled == false then return end
   local commands = {
     YapCMakeConfigure = M.configure, YapCMakeBuild = M.build, YapCMakeRun = M.run,
-    YapCMakeClean = M.clean, YapCMakeTest = M.test, YapCMakeTargets = M.targets,
+    YapCMakeClean = M.clean, YapCMakeTargets = M.targets,
   }
+  if opts.tests_enabled ~= false then commands.YapCMakeTest = M.test end
   for name, callback in pairs(commands) do vim.api.nvim_create_user_command(name, callback, { desc = name:gsub("YapCMake", "CMake ") }) end
   if opts.keymaps ~= false then
     vim.keymap.set("n", "<leader>mc", M.configure, { desc = "CMake: Configure project" })
     vim.keymap.set("n", "<leader>mb", M.build, { desc = "CMake: Build project" })
     vim.keymap.set("n", "<leader>mr", M.run, { desc = "CMake: Run project" })
     vim.keymap.set("n", "<leader>mC", M.clean, { desc = "CMake: Clean project" })
-    vim.keymap.set("n", "<leader>mt", M.test, { desc = "CMake: Run tests" })
+    if opts.tests_enabled ~= false then
+      vim.keymap.set("n", "<leader>mt", M.test, { desc = "CMake: Run tests" })
+    end
     vim.keymap.set("n", "<leader>mT", M.targets, { desc = "CMake: List targets" })
   end
 end

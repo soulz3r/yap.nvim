@@ -42,7 +42,13 @@ local function validate(config)
       if type(task.command) ~= "string" or vim.trim(task.command) == "" then return false, "each task requires a command" end
       if task.args ~= nil then
         if type(task.args) ~= "table" then return false, "task args must be an array" end
-        for _, arg in ipairs(task.args) do if type(arg) ~= "string" then return false, "task args must be strings" end end
+        local count, maximum = 0, 0
+        for index, arg in pairs(task.args) do
+          if type(index) ~= "number" or index < 1 or index % 1 ~= 0 then return false, "task args must be a dense array" end
+          if type(arg) ~= "string" then return false, "task args must be strings" end
+          count, maximum = count + 1, math.max(maximum, index)
+        end
+        if count ~= maximum then return false, "task args must not contain missing entries" end
       end
       if task.cwd ~= nil and type(task.cwd) ~= "string" then return false, "task cwd must be a string" end
       if task.env ~= nil then

@@ -2,8 +2,8 @@ local M = {}
 local projects = require("yap.projects")
 
 local function targets(root)
-  local path = vim.fs.joinpath(root, "Makefile")
-  if vim.fn.filereadable(path) ~= 1 then return {} end
+  local path = require("yap.makefile").find(root)
+  if not path then return {} end
 
   local found = {}
   for _, line in ipairs(vim.fn.readfile(path)) do
@@ -26,27 +26,30 @@ end
 
 function M.discover(root)
   local found = targets(root)
-  if #found == 0 then return {}, "No test, check, or yap-test target was found in Makefile" end
+  if #found == 0 then return {}, "No test, check, or yap-test target was found in the project Makefile" end
   return found
 end
 
 function M.run(root, selected)
   local make = vim.fn.exepath("make")
+  if make == "" then make = vim.fn.exepath("gmake") end
   if make == "" then
     return vim.notify("make is not installed or available in PATH.", vim.log.levels.ERROR, { title = "YAP Tests" })
   end
 
   local available = targets(root)
-  local target = selected
-  if not target then
-    target = vim.tbl_contains(available, "test") and "test"
-      or vim.tbl_contains(available, "check") and "check"
-      or available[1]
+  if selected then
+    if not vim.tbl_contains(available, selected) then
+      return vim.notify("Selected Make test target is not available: " .. tostring(selected), vim.log.levels.ERROR, { title = "YAP Tests" })
+    end
+    return projects.run_task({ command = make, args = { "-C", root, selected }, label = "Make " .. selected }, root)
   end
-  if not vim.tbl_contains(available, target) then
-    return vim.notify("Selected Make test target is not available: " .. tostring(target), vim.log.levels.ERROR, { title = "YAP Tests" })
+  if #available == 0 then
+    return vim.notify("No Make test targets are available.", vim.log.levels.INFO, { title = "YAP Tests" })
   end
-  return projects.run_task({ command = make, args = { "-C", root, target }, label = "Make " .. target }, root)
+  local args = { "-C", root }
+  vim.list_extend(args, available)
+  return projects.run_task({ command = make, args = args, label = "Make all test targets" }, root)
 end
 
 return M

@@ -3,6 +3,7 @@ local M = {}
 
 local paths = require("yap.config")
 local registry = require("yap.project_registry")
+local makefile = require("yap.makefile")
 
 local root_markers = {
 	".yap",
@@ -15,6 +16,8 @@ local root_markers = {
 	"compile_flags.txt",
 	"CMakeLists.txt",
 	"meson.build",
+	"GNUmakefile",
+	"makefile",
 	"Makefile",
 	"build.ninja",
 }
@@ -737,15 +740,15 @@ local function get_build_command(root, append, selected_script)
 		return { meson, "compile", "-C", build_dir }, "build"
 	end
 
-	if (not preferred or preferred == "make") and vim.fn.filereadable(root .. "/Makefile") == 1 then
+	if (not preferred or preferred == "make") and makefile.find(root) then
 		local make = vim.fn.exepath("make")
 		if make == "" then make = vim.fn.exepath("gmake") end
 		if make == "" then
 			append({ "", "This project has a Makefile, but make is not installed or available in PATH." })
 			return nil
 		end
-		append({ "Action: Compile project", "Build system: Make", "Build file: Makefile" })
-		return { make, "--jobs" }, "build"
+		append({ "Action: Compile project", "Build system: Make", "Build file: " .. vim.fn.fnamemodify(makefile.find(root), ":t") })
+		return { make, "-j" }, "build"
 	end
 
 	local configured_ninja = build_directory(root) .. "/build.ninja"
@@ -773,6 +776,48 @@ local function get_build_command(root, append, selected_script)
 	return nil
 end
 
+local function build_configurations(root)
+  local cache = vim.fs.joinpath(build_directory(root), "CMakeCache.txt")
+  local configurations = {}
+  if vim.fn.filereadable(cache) == 1 then
+    for _, line in ipairs(vim.fn.readfile(cache)) do
+      local values = line:match("^CMAKE_CONFIGURATION_TYPES:[^=]*=(.*)$")
+      local build_type = line:match("^CMAKE_BUILD_TYPE:[^=]*=(.*)$")
+      if values and values ~= "" then
+        for value in values:gmatch("[^;]+") do configurations[#configurations + 1] = value end
+      elseif build_type and build_type ~= "" then
+        configurations[#configurations + 1] = build_type
+      end
+    end
+  end
+  if #configurations == 0 and paths.is_windows then
+    configurations = { "Debug", "Release", "RelWithDebInfo", "MinSizeRel" }
+  end
+  return configurations
+end
+
+local function executable_directories(root)
+  local build = build_directory(root)
+  local directories = { root, root .. "/bin", build .. "/bin", build }
+  for _, configuration in ipairs(build_configurations(root)) do
+    directories[#directories + 1] = build .. "/bin/" .. configuration
+    directories[#directories + 1] = build .. "/" .. configuration .. "/bin"
+    directories[#directories + 1] = build .. "/" .. configuration
+  end
+  return directories
+end
+
+local function binary_directories(root)
+  local build = build_directory(root)
+  local directories = { root .. "/bin", build .. "/bin" }
+  for _, configuration in ipairs(build_configurations(root)) do
+    directories[#directories + 1] = build .. "/bin/" .. configuration
+    directories[#directories + 1] = build .. "/" .. configuration .. "/bin"
+    directories[#directories + 1] = build .. "/" .. configuration
+  end
+  return directories
+end
+
 local function find_project_executable(root)
 	local config = require("yap.project_config").load(root)
 	if config and config.executable and config.executable ~= "" then
@@ -782,27 +827,28 @@ local function find_project_executable(root)
 	local name = vim.fn.fnamemodify(root, ":t")
 	local suffix = paths.is_windows and ".exe" or ""
 	for _, executable_name in ipairs({ name, name .. "_testbed" }) do
-		for _, directory in ipairs({ "", "bin", vim.fs.relpath(root, build_directory(root)) .. "/bin", vim.fs.relpath(root, build_directory(root)) }) do
-			local executable = root .. "/" .. directory .. "/" .. executable_name .. suffix
-			if vim.fn.filereadable(executable) == 1 then
-				return executable
-			end
+		for _, directory in ipairs(executable_directories(root)) do
+			local executable = vim.fs.joinpath(directory, executable_name .. suffix)
+			if vim.fn.filereadable(executable) == 1 then return executable end
 		end
 	end
 end
 
 local function find_bin_executables(root)
-	local found, seen = {}, {}
-	for _, directory in ipairs({ root .. "/bin", build_directory(root) .. "/bin" }) do
-		if vim.fn.isdirectory(directory) == 1 then
-			for _, file in ipairs(vim.fn.glob(directory .. "/*", false, true)) do
-				if vim.fn.isdirectory(file) == 0 then
+	local found, seen, seen_names = {}, {}, {}
+	for _, directory in ipairs(binary_directories(root)) do
+		local ok, iterator, state, control = pcall(vim.fs.dir, directory)
+		if ok and iterator then
+			for name, kind in iterator, state, control do
+				if kind == "file" then
+					local file = vim.fs.joinpath(directory, name)
 					local valid = paths.is_windows
-						and file:lower():match("%.exe$") ~= nil
+						and name:lower():match("%.exe$") ~= nil
 						or (not paths.is_windows and vim.fn.executable(file) == 1)
-					if valid and not seen[file] then
+					local name_key = paths.is_windows and name:lower() or name
+					if valid and not seen[file] and not seen_names[name_key] then
 						found[#found + 1] = file
-						seen[file] = true
+						seen[file], seen_names[name_key] = true, true
 					end
 				end
 			end
@@ -893,7 +939,7 @@ local function clean(root, append, callback)
 			command = { meson, "compile", "-C", build_directory(root), "--clean" }
 			append({ "Action: Remove generated build artifacts", "Build system: Meson" })
 		end
-	elseif (not preferred or preferred == "make") and vim.fn.filereadable(root .. "/Makefile") == 1 then
+	elseif (not preferred or preferred == "make") and makefile.find(root) then
 		local make = vim.fn.exepath("make")
 		if make == "" then make = vim.fn.exepath("gmake") end
 		if make ~= "" then
@@ -946,7 +992,18 @@ function M.run_task(task, path)
 			return vim.notify("Task working directory must resolve inside the project", vim.log.levels.ERROR)
 		end
 	end
-  if task.args ~= nil and type(task.args) ~= "table" then return vim.notify("Task arguments must be an array", vim.log.levels.ERROR) end
+  if task.args ~= nil then
+    if type(task.args) ~= "table" then return vim.notify("Task arguments must be an array", vim.log.levels.ERROR) end
+    local count, maximum = 0, 0
+    for index, arg in pairs(task.args) do
+      if type(index) ~= "number" or index < 1 or index % 1 ~= 0 then
+        return vim.notify("Task arguments must be a dense array", vim.log.levels.ERROR)
+      end
+      if type(arg) ~= "string" then return vim.notify("Task arguments must contain only strings", vim.log.levels.ERROR) end
+      count, maximum = count + 1, math.max(maximum, index)
+    end
+    if count ~= maximum then return vim.notify("Task arguments must not contain missing entries", vim.log.levels.ERROR) end
+  end
   if task.env ~= nil then
     if type(task.env) ~= "table" then return vim.notify("Task environment must be a table", vim.log.levels.ERROR) end
     for key, value in pairs(task.env) do
@@ -1126,7 +1183,7 @@ local function detect_build_system(path)
 		if system == "shell" then return #list_build_scripts(root) > 0 end
 		if system == "cmake" then return vim.fn.filereadable(root .. "/CMakeLists.txt") == 1 end
 		if system == "meson" then return vim.fn.filereadable(root .. "/meson.build") == 1 end
-		if system == "make" then return vim.fn.filereadable(root .. "/Makefile") == 1 end
+		if system == "make" then return makefile.find(root) ~= nil end
 		if system == "ninja" then
 			return vim.fn.filereadable(root .. "/build.ninja") == 1
 				or vim.fn.filereadable(build_directory(root) .. "/build.ninja") == 1

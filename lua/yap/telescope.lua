@@ -332,17 +332,6 @@ function M.setup(opts)
 				{ label = "C · Format includes", run = function() vim.cmd("CIncludeFormat") end },
 			})
 		end
-		if projects.detect_build_system(root) == "cmake" then
-			local cmake = require("yap.cmake")
-			vim.list_extend(items, {
-				{ label = "CMake · Configure", run = cmake.configure },
-				{ label = "CMake · Build", run = cmake.build },
-				{ label = "CMake · Run", run = cmake.run },
-				{ label = "CMake · Clean", run = cmake.clean },
-				{ label = "CMake · Run tests", run = cmake.test },
-				{ label = "CMake · List targets", run = cmake.targets },
-			})
-		end
 		open_action_picker("YAP Actions", items)
 	end
 

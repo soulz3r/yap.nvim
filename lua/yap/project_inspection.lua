@@ -2,18 +2,42 @@ local M = {}
 
 local excluded = {
   [".git"] = true, ["build"] = true, ["node_modules"] = true,
-  ["vendor"] = true, [".venv"] = true,
+  ["vendor"] = true, [".venv"] = true, ["target"] = true,
+  ["dist"] = true, [".cache"] = true, ["__pycache__"] = true,
+  [".pytest_cache"] = true, [".tox"] = true,
 }
 
 local function collect(root, predicate)
-  local found = vim.fs.find(function(name, path)
-    local relative = (vim.fs.relpath(root, path) or ""):gsub("\\", "/")
-    local first = relative:match("^([^/]+)")
-    return not excluded[first] and predicate(name, path)
-  end, { path = root, type = "file", limit = 1000 })
+  local config = require("yap.project_config").load(root) or {}
+  local configured_build = vim.fs.relpath(root, vim.fs.joinpath(root, config.build_directory or "build"))
+  local found, pending = {}, { root }
+  while #pending > 0 and #found < 1000 do
+    local directory = table.remove(pending)
+    local ok, iterator, state, control = pcall(vim.fs.dir, directory)
+    if ok and iterator then
+      local directories, files = {}, {}
+      for name, kind in iterator, state, control do
+        local path = vim.fs.joinpath(directory, name)
+        local relative = vim.fs.relpath(root, path)
+        local in_build = configured_build and relative and (relative == configured_build
+          or relative:sub(1, #configured_build + 1) == configured_build .. "/")
+        if kind == "directory" and not excluded[name] and not in_build then
+          directories[#directories + 1] = path
+        elseif kind == "file" and predicate(name) then
+          files[#files + 1] = path
+        end
+      end
+      table.sort(directories)
+      table.sort(files)
+      for _, path in ipairs(files) do
+        found[#found + 1] = path
+        if #found >= 1000 then break end
+      end
+      for index = #directories, 1, -1 do pending[#pending + 1] = directories[index] end
+    end
+  end
   return found
 end
-
 local function languages(root)
   local result = {}
   local extensions = {
@@ -40,7 +64,7 @@ local function languages(root)
 end
 
 local function tools()
-  local names = { "bash", "bats", "clang", "gcc", "cc", "cmake", "ctest", "meson", "make", "ninja" }
+  local names = { "bash", "bats", "clang", "clangd", "clang-format", "gcc", "cc", "cmake", "ctest", "meson", "make", "gmake", "ninja" }
   local result = {}
   for _, name in ipairs(names) do
     local path = vim.fn.exepath(name)
@@ -52,18 +76,22 @@ end
 function M.inspect(path)
   local projects = require("yap.projects")
   local root = projects.get_root(path)
-  local config = require("yap.project_config").load(root) or {}
+  local config, config_error = require("yap.project_config").load(root)
+  local has_project_config = vim.fn.filereadable(vim.fs.joinpath(root, ".yap", "project.json")) == 1
+  config = config or {}
+  local cmake_build_directory = vim.fs.joinpath(root, config.build_directory or "build")
   local test_systems = require("yap.test_systems")
   local detected = test_systems.available(root)
   local build_systems = {}
   local _, scripts = projects.list_build_scripts(root)
   if #scripts > 0 then build_systems[#build_systems + 1] = "shell" end
+  if require("yap.makefile").find(root) then build_systems[#build_systems + 1] = "make" end
   for _, pair in ipairs({
     { "cmake", "CMakeLists.txt" }, { "meson", "meson.build" },
-    { "make", "Makefile" }, { "ninja", "build.ninja" },
+    { "ninja", "build.ninja" },
   }) do
     local marker = vim.fs.joinpath(root, pair[2])
-    local in_build = pair[1] == "ninja" and vim.fs.joinpath(root, "build", "build.ninja") or nil
+    local in_build = pair[1] == "ninja" and vim.fs.joinpath(root, config.build_directory or "build", "build.ninja") or nil
     if vim.fn.filereadable(marker) == 1 or (in_build and vim.fn.filereadable(in_build) == 1) then
       build_systems[#build_systems + 1] = pair[1]
     end
@@ -71,6 +99,8 @@ function M.inspect(path)
   return {
     root = root,
     name = vim.fn.fnamemodify(root, ":t"),
+    has_project_config = has_project_config,
+    config_error = has_project_config and config_error or nil,
     languages = languages(root),
     build_systems = build_systems,
     build_system = projects.detect_build_system(root),
@@ -79,8 +109,10 @@ function M.inspect(path)
     preferred_test_system = config.test_system,
     tools = tools(),
     has_cmake = vim.fn.filereadable(vim.fs.joinpath(root, "CMakeLists.txt")) == 1,
+    cmake_configured = vim.fn.filereadable(vim.fs.joinpath(cmake_build_directory, "CMakeCache.txt")) == 1,
     has_meson = vim.fn.filereadable(vim.fs.joinpath(root, "meson.build")) == 1,
-    has_makefile = vim.fn.filereadable(vim.fs.joinpath(root, "Makefile")) == 1,
+    has_makefile = require("yap.makefile").find(root) ~= nil,
+    makefile_path = require("yap.makefile").find(root),
   }
 end
 

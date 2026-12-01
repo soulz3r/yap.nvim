@@ -19,7 +19,7 @@ end
 
 function M.discover(root)
   if #files(root) == 0 then return {}, "No C test sources were found under tests/" end
-  return { "All C tests" }
+  return {}
 end
 
 function M.run(root, selected)

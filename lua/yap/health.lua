@@ -19,7 +19,7 @@ end
 function M.check()
   vim.health.start("YAP")
   local version = vim.version()
-  if version.major == 0 and version.minor >= 11 then
+  if version.major > 0 or (version.major == 0 and version.minor >= 11) then
     report("ok", ("Neovim %d.%d.%d"):format(version.major, version.minor, version.patch))
   else
     report("warn", ("Neovim %d.%d.%d detected; YAP is tested with Neovim 0.11+."):format(version.major, version.minor, version.patch))
@@ -31,10 +31,14 @@ function M.check()
 
   executable("git", false)
   executable("clang", false)
+  executable("clangd", false)
+  executable("clang-format", false)
   executable("cc", false)
   executable("bash", false)
   executable("cmake", false)
+  executable("ctest", false)
   executable("make", false)
+  executable("gmake", false)
   executable("ninja", false)
   executable("meson", false)
   executable("lldb-dap", false)
@@ -47,8 +51,10 @@ function M.check()
 
   local registry_ok, registry = pcall(require, "yap.project_registry")
   if registry_ok then
-    local entries = registry.list()
-    report("ok", ("Project registry is readable (%d saved projects)."):format(#entries))
+    local valid, count_or_error = registry.check()
+    report(valid and "ok" or "error", valid
+      and ("Project registry is readable (%d saved projects)."):format(count_or_error)
+      or ("Project registry problem: " .. tostring(count_or_error)))
   else
     report("error", "Could not load the project registry: " .. tostring(registry))
   end

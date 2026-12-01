@@ -30,7 +30,9 @@ end
 
 local configured=false
 local function ancestor(buf,wanted)
- local n=vim.treesitter.get_node({bufnr=buf}); while n do if n:type()==wanted then return n end; n=n:parent() end
+ local ok,n=pcall(vim.treesitter.get_node,{bufnr=buf})
+ if not ok then return nil,"Tree-sitter parser is unavailable for this buffer: "..tostring(n) end
+ while n do if n:type()==wanted then return n end; n=n:parent() end
 end
 local function contains(n,wanted)
  if n:type()==wanted then return true end
@@ -40,7 +42,8 @@ end
 local function struct_initializer()
  local buf=vim.api.nvim_get_current_buf()
  if vim.bo[buf].filetype~="c" then return end
- local node=vim.treesitter.get_node({bufnr=buf})
+ local ok,node=pcall(vim.treesitter.get_node,{bufnr=buf})
+ if not ok then return vim.notify("Tree-sitter parser is unavailable for this buffer: "..tostring(node),vim.log.levels.ERROR) end
  while node and node:type()~="struct_specifier" do node=node:parent() end
  if not node then return vim.notify("Place cursor inside a struct declaration",vim.log.levels.WARN) end
  local field_list
@@ -67,7 +70,8 @@ function M.setup(opts)
  if configured then return M end
  configured=true
  vim.api.nvim_create_user_command("CExtractDefinition",function()
-  local b=vim.api.nvim_get_current_buf(); local n=ancestor(b,"declaration")
+  local b=vim.api.nvim_get_current_buf(); local n,node_err=ancestor(b,"declaration")
+  if node_err then return vim.notify(node_err,vim.log.levels.ERROR) end
   if vim.bo[b].filetype~="c" or not n or not contains(n,"function_declarator") then return vim.notify("Cursor must be on a C function declaration",vim.log.levels.WARN) end
   local decl=vim.treesitter.get_node_text(n,b):gsub("%s*;$","")
   if decl:match("%f[%w_]static%f[^%w_]") or decl:match("%f[%w_]inline%f[^%w_]") then return vim.notify("Static/inline declarations are not extracted",vim.log.levels.WARN) end
