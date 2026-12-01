@@ -1595,7 +1595,8 @@ describe("YAP change-plan path containment", function()
     assert.is_truthy(message:find("symlink outside the project", 1, true))
     vim.fn.delete(root, "rf")
     vim.fn.delete(outside, "rf")
-  
+  end)
+
   it("rejects dangling symlinks before creating their missing external targets", function()
     if vim.fn.has("win32") == 1 then return end
     local root = vim.fn.tempname()
@@ -1608,13 +1609,12 @@ describe("YAP change-plan path containment", function()
       return
     end
     local plan = require("yap.change_plan").new(root, "unsafe dangling link", {
-      { path = "escape/new.c", operation = "create", content = "int main(void) { return 0; }\\n" },
+      { path = "escape/new.c", operation = "create", content = "int main(void) { return 0; }\n" },
     })
     local ok, message = require("yap.change_plan").validate(plan)
     assert.is_false(ok)
     assert.is_truthy(message:find("symlink outside the project", 1, true))
-    assert.is_false(vim.uv.fs_stat(outside) ~= nil)
+    assert.is_nil(vim.uv.fs_stat(outside))
     vim.fn.delete(root, "rf")
   end)
-end)
 end)
