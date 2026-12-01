@@ -801,6 +801,18 @@ describe("YAP project task availability", function()
     assert.is_false(vim.tbl_contains(names, "debug"))
   end)
 
+  it("passes the selected project to the built-in debug task", function()
+    local root = vim.fn.tempname()
+    vim.fn.mkdir(root, "p")
+    local dap = require("yap.dap")
+    local old_launch, launched = dap.launch, nil
+    dap.launch = function(path) launched = path end
+    require("yap.tasks").run("debug", root)
+    dap.launch = old_launch
+    assert.are.equal(vim.fs.normalize(root), vim.fs.normalize(launched))
+    vim.fn.delete(root, "rf")
+  end)
+
   it("keeps custom tasks available in a folder without a build system", function()
     vim.fn.mkdir(root .. "/.yap", "p")
     assert.are.equal(0, vim.fn.writefile({
