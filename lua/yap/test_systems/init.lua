@@ -93,6 +93,27 @@ local function missing_tools(name)
   return missing
 end
 
+local function missing_tools(name)
+  local requirements = {
+    ctest = { "cmake", "ctest" },
+    meson = { "meson" },
+    make = { "make" },
+    bats = { "bats" },
+    bash = { "bash" },
+    script = { "bash" },
+  }
+  local missing = {}
+  for _, tool in ipairs(requirements[name] or {}) do
+    if vim.fn.exepath(tool) == "" and not (tool == "make" and vim.fn.exepath("gmake") ~= "") then
+      missing[#missing + 1] = tool
+    end
+  end
+  if name == "script" and vim.fn.exepath("clang") == "" and vim.fn.exepath("gcc") == "" and vim.fn.exepath("cc") == "" then
+    missing[#missing + 1] = "C compiler (clang, gcc, or cc)"
+  end
+  return missing
+end
+
 local function choose_tests(root, name)
   local missing = missing_tools(name)
   if #missing > 0 then
