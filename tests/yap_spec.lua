@@ -804,6 +804,26 @@ describe("YAP CMake feature switches", function()
   end)
 end)
 
+
+describe("YAP explicit CMake test command", function()
+  it("runs CTest directly instead of the project's preferred test system", function()
+    local ctest = require("yap.test_systems.ctest")
+    local old_detect, old_run = ctest.detect, ctest.run
+    local called
+    ctest.detect = function() return true end
+    ctest.run = function(root) called = root end
+    local root = vim.fn.tempname()
+    vim.fn.mkdir(root, "p")
+    local old_root = require("yap.projects").get_root
+    require("yap.projects").get_root = function() return root end
+    require("yap.cmake").test()
+    require("yap.projects").get_root = old_root
+    ctest.detect, ctest.run = old_detect, old_run
+    assert.are.equal(vim.fs.normalize(root), vim.fs.normalize(called))
+    vim.fn.delete(root, "rf")
+  end)
+end)
+
 describe("YAP project root detection", function()
   it("recognizes a project with only YAP metadata", function()
     local root = vim.fn.tempname()
