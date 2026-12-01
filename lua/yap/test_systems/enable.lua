@@ -275,7 +275,7 @@ function M.plan(root, system)
   local info = inspection.inspect(root)
   local changes = {}
   local is_bash = inspection.has_language(info, "Bash")
-  local is_c = info.has_c_sources == true
+  local is_c = inspection.has_language(info, "C")
   local is_cpp = inspection.has_language(info, "C++")
 
   if system == "bats" then
@@ -355,7 +355,7 @@ end
 function M.choices(build_system, info)
   local choices = {}
   local has_bash = info and inspection.has_language(info, "Bash")
-  local has_c = info and info.has_c_sources == true
+  local has_c = info and inspection.has_language(info, "C")
 
   if has_bash then
     add_choice(choices, info, "bats", "Bats",
@@ -446,7 +446,14 @@ function M.prompt(root)
     local plan, err = M.plan(root, choice.system)
     if not plan then return vim.notify(err, vim.log.levels.ERROR, { title = "YAP Tests" }) end
     change_plan.preview(plan, function()
-      vim.notify("Test setup added. Open the project test action to discover and run it.", vim.log.levels.INFO, { title = "YAP Tests" })
+      vim.notify("Test setup added. Opening the test picker; choose Run all tests to try the example.", vim.log.levels.INFO, { title = "YAP Tests" })
+      vim.schedule(function()
+        local ok, err = pcall(require("yap.tests").open, root)
+        if not ok then
+          vim.notify("Test setup succeeded, but the test picker could not open: " .. tostring(err),
+            vim.log.levels.WARN, { title = "YAP Tests" })
+        end
+      end)
     end)
   end)
 end
