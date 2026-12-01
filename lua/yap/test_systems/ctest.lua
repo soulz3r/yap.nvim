@@ -46,7 +46,7 @@ function M.detect(root, config)
   if yap_example_managed then
     -- Legacy YAP sample registrations only compile tests/yap_example/*.c.
     -- Other test directories must not make those now-empty targets look live.
-    local sample_sources = vim.fs.find("*.c", {
+    local sample_sources = vim.fs.find(function(name) return name:match("%.c$") ~= nil end, {
       path = vim.fs.joinpath(root, "tests", "yap_example"), type = "file",
     })
     return #sample_sources > 0
