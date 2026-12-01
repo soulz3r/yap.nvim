@@ -80,14 +80,42 @@ local function open_directory(root)
   vim.cmd("edit " .. vim.fn.fnameescape(root))
 end
 
+local function confirm_cleanup(root, rebuild)
+  local action = rebuild and "clean and rebuild" or "clean"
+  vim.ui.select({
+    { label = "Cancel", confirm = false },
+    { label = "Continue", confirm = true },
+  }, {
+    prompt = "Run the project's " .. action .. " command?\n"
+      .. root .. "\n"
+      .. "The project's clean script or target may delete generated files.",
+    format_item = function(item) return item.label end,
+  }, function(choice)
+    if not choice or not choice.confirm then return end
+    if rebuild then projects.rebuild(root) else projects.clean(root) end
+  end)
+end
+
+function M.clean(root)
+  confirm_cleanup(projects.get_root(root), false)
+end
+
+function M.rebuild(root)
+  confirm_cleanup(projects.get_root(root), true)
+end
+
 local function project_info(root)
   local metadata = registry.get(root) or {}
-  local build_system = projects.detect_build_system(root)
+  local info = require("yap.project_inspection").inspect(root)
   local lines = {
-    "PROJECT", string.rep("─", 52),
+    "PROJECT INSPECTION", string.rep("─", 52),
     "Name: " .. vim.fn.fnamemodify(root, ":t"),
     "Root: " .. root,
-    "Build system: " .. (build_system or "Not detected"),
+    "Languages: " .. (#info.languages > 0 and table.concat(info.languages, ", ") or "Not detected"),
+    "Primary build system: " .. (info.build_system or "Not detected"),
+    "Build systems found: " .. (#info.build_systems > 0 and table.concat(info.build_systems, ", ") or "None detected"),
+    "Test systems: " .. (#info.test_systems > 0 and table.concat(info.test_systems, ", ") or "None detected"),
+    "Available tools: " .. (#vim.tbl_keys(info.tools) > 0 and table.concat((function() local keys = vim.tbl_keys(info.tools); table.sort(keys); return keys end)(), ", ") or "None detected"),
     "Last opened: " .. (metadata.last_opened and os.date("%Y-%m-%d %H:%M", metadata.last_opened) or "Not recorded"),
     "Last executable: " .. (metadata.last_executable or "Not recorded"),
   }
@@ -97,7 +125,8 @@ end
 function M.project_items(root)
   root = projects.get_root(root)
   local items = {}
-  local build_system = projects.detect_build_system(root)
+  local info = require("yap.project_inspection").inspect(root)
+  local build_system = info.build_system
   local metadata = registry.get(root) or {}
   local config = require("yap.project_config").load(root) or {}
 
@@ -106,8 +135,8 @@ function M.project_items(root)
     vim.list_extend(items, {
       { label = "Build and run", description = "Build the project, then launch its executable", run = function() run(root) end },
       { label = "Build only", description = "Compile without running", run = function() projects.build(root) end },
-      { label = "Clean", description = "Remove generated build artifacts", run = function() projects.clean(root) end },
-      { label = "Clean and rebuild", description = "Clean, then compile from scratch", run = function() projects.rebuild(root) end },
+      { label = "Clean", description = "Confirm, then run the project clean script or target", run = function() confirm_cleanup(root, false) end },
+      { label = "Clean and rebuild", description = "Confirm before cleaning generated files and rebuilding", run = function() confirm_cleanup(root, true) end },
     })
     if #available_executables > 0 then
       items[#items + 1] = { label = "Run executable", description = "Choose an executable from the output directories", run = function() executable(root) end }
@@ -124,19 +153,25 @@ function M.project_items(root)
   -- Test suites can exist independently of a build system (for example,
   -- a Bash-only repository containing Bats tests).
   local test_systems = require("yap.test_systems")
-  local test_system = test_systems.detect(root)
-  if test_system then
+  local available_test_systems = test_systems.available(root)
+  if #available_test_systems > 0 then
+    local labels = vim.tbl_map(function(name) return test_systems.label(name) end, available_test_systems)
     items[#items + 1] = {
       label = "Run tests",
-      description = "Run " .. test_systems.label(test_system) .. " tests",
+      description = #labels == 1 and ("Run " .. labels[1] .. " tests") or ("Choose between " .. table.concat(labels, ", ") .. " test suites"),
       run = function() require("yap.tests").open(root) end,
     }
   end
 
-  if not test_system then
+  local supports_generated_tests = require("yap.project_inspection").has_language(info, "Bash")
+    or require("yap.project_inspection").has_language(info, "C")
+    or require("yap.project_inspection").has_language(info, "C++")
+  if supports_generated_tests then
+    local has_tests = #available_test_systems > 0
     items[#items + 1] = {
-      label = "Enable tests",
-      description = "Add a runnable example test suite for this existing project",
+      label = has_tests and "Add another test suite" or "Enable tests",
+      description = has_tests and "Add a separate test suite without replacing existing test systems"
+        or "Add a runnable example test suite for this existing project",
       run = function() require("yap.test_systems.enable").prompt(root) end,
     }
   end
@@ -145,8 +180,20 @@ function M.project_items(root)
     items[#items + 1] = { label = "Run project tasks", description = "Open tasks defined in .yap/project.json", run = function() require("yap.tasks").open(root) end }
   end
 
+  if build_system == "cmake" then
+    local cmake = require("yap.cmake")
+    vim.list_extend(items, {
+      { label = "CMake · Configure", description = "Configure the existing CMake build directory", run = cmake.configure },
+      { label = "CMake · Build", description = "Build using the existing CMake configuration", run = cmake.build },
+      { label = "CMake · Run", description = "Run the CMake project's executable", run = cmake.run },
+      { label = "CMake · Clean", description = "Clean CMake-generated build artifacts", run = cmake.clean },
+      { label = "CMake · Run tests", description = "Configure, build, and run CTest", run = cmake.test },
+      { label = "CMake · List targets", description = "Inspect targets registered with CMake", run = cmake.targets },
+    })
+  end
+
+  items[#items + 1] = { label = "Inspect project", description = "Review detected languages, build systems, test suites, and available tools", run = function() project_info(root) end }
   items[#items + 1] = { label = "Open project directory", description = "Open the project root in the current window", run = function() open_directory(root) end }
-  items[#items + 1] = { label = "Show project information", description = "View paths, build system, and recent executable", run = function() project_info(root) end }
   if metadata.last_executable and vim.fn.filereadable(metadata.last_executable) == 1 then
     items[#items + 1] = { label = "Rerun last executable", description = "Run the most recently launched binary", run = projects.rerun }
   end
@@ -161,6 +208,8 @@ function M.project_items(root)
   end
   return items
 end
+
+M.inspect = project_info
 
 function M.project_actions(root)
   root = projects.get_root(root)
@@ -271,12 +320,16 @@ function M.setup(opts)
     vim.keymap.set("n", lhs, rhs, { silent = true, desc = "YAP: " .. desc })
   end
   map("<leader>pa", action_palette, "Action palette")
+  map("<leader>pi", function() project_info(projects.get_root()) end, "Inspect current project")
+  map("<leader>pn", function() require("yap.c_project").prompt() end, "Generate project")
+  map("<leader>pg", function() require("yap.git").prompt() end, "Clone GitHub repository")
+  map("<leader>pD", function() vim.cmd("YapProjectsClear") end, "Clear project list")
   map("<leader>pp", project_picker, "Project picker")
   map("<leader>pA", function() add_project(vim.fn.getcwd()) end, "Add current directory to project list")
   map("<leader>pr", run, "Build and run")
   map("<leader>pb", projects.build, "Build")
-  map("<leader>pc", projects.clean, "Clean")
-  map("<leader>pB", projects.rebuild, "Clean and rebuild")
+  map("<leader>pc", function() confirm_cleanup(projects.get_root(), false) end, "Clean (confirm)")
+  map("<leader>pB", function() confirm_cleanup(projects.get_root(), true) end, "Clean and rebuild (confirm)")
   map("<leader>pe", executable, "Select executable")
   map("<leader>pS", build_script, "Choose build script")
   map("<leader>ps", projects.stop, "Stop process")

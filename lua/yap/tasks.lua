@@ -4,8 +4,8 @@ local project_config = require("yap.project_config")
 local builtins = {
   { name = "build", label = "Build", description = "Build the current project" },
   { name = "run", label = "Build and run", description = "Build and execute the project" },
-  { name = "clean", label = "Clean", description = "Remove generated build artifacts" },
-  { name = "rebuild", label = "Rebuild", description = "Clean and build the project" },
+  { name = "clean", label = "Clean", description = "Review and confirm before running the project clean command" },
+  { name = "rebuild", label = "Rebuild", description = "Review and confirm before cleaning and rebuilding" },
   { name = "test", label = "Run tests", description = "Discover and run project tests" },
   { name = "debug", label = "Build and debug", description = "Build the project and launch nvim-dap" },
 }
@@ -51,8 +51,8 @@ function M.run(name, root)
   root = projects.get_root(root)
   if name == "build" then return projects.build(root) end
   if name == "run" then return projects.run(root) end
-  if name == "clean" then return projects.clean(root) end
-  if name == "rebuild" then return projects.rebuild(root) end
+  if name == "clean" then return require("yap.actions").clean(root) end
+  if name == "rebuild" then return require("yap.actions").rebuild(root) end
   if name == "test" then return require("yap.tests").open(root) end
   if name == "debug" then return require("yap.dap").launch() end
   local config, err = project_config.load(root)
@@ -75,6 +75,5 @@ function M.setup(opts)
   if opts.enabled == false then return end
   vim.api.nvim_create_user_command("YapTasks", function() M.open() end, { desc = "Choose a YAP project task" })
   vim.api.nvim_create_user_command("YapTask", function(args) M.run(args.args) end, { nargs = 1, desc = "Run a named YAP project task" })
-  if opts.keymaps ~= false then vim.keymap.set("n", "<leader>pt", M.open, { desc = "YAP: Project tasks" }) end
 end
 return M

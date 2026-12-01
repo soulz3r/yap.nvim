@@ -57,16 +57,12 @@ function M.setup(opts)
     end)
   end, { desc = "Clear saved YAP project entries without deleting folders" })
   vim.api.nvim_create_user_command("YapHealth", M.health.check, { desc = "Check YAP dependencies and project configuration" })
+  vim.api.nvim_create_user_command("YapInspect", function() M.actions.inspect(M.projects.get_root()) end, { desc = "Inspect current project languages, build system, tests, and tools" })
   vim.api.nvim_create_user_command("YapProjectsPrune", function()
     local ok, count = M.project_registry.prune()
     vim.notify(ok and ("Removed " .. count .. " stale YAP project entries.") or "Could not prune YAP project entries.",
       ok and vim.log.levels.INFO or vim.log.levels.ERROR, { title = "YAP" })
   end, { desc = "Remove missing projects from the YAP registry" })
-  if config.keymaps ~= false then
-    vim.keymap.set("n", "<leader>pn", M.c_project.prompt, { desc = "YAP: Generate project" })
-    vim.keymap.set("n", "<leader>pg", M.git.prompt, { desc = "YAP: Clone GitHub repository" })
-    vim.keymap.set("n", "<leader>pD", "<cmd>YapProjectsClear<cr>", { desc = "YAP: Clear project list" })
-  end
   if config.telescope then require("yap.telescope").setup(config) end
   return M
 end

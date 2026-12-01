@@ -7,7 +7,6 @@ local function build_directory(root)
 end
 
 function M.detect(root, config)
-  if config and config.build_system and config.build_system ~= "meson" then return false end
   local files = vim.fs.find("meson.build", { path = root, type = "file" })
   for _, path in ipairs(files) do
     local relative = vim.fs.relpath(root, path) or ""
@@ -48,11 +47,28 @@ end
 function M.run(root, selected)
   local meson = vim.fn.exepath("meson")
   if meson == "" then return vim.notify("meson is not installed or available in PATH", vim.log.levels.ERROR) end
-  projects.build(root, nil, function(ok)
-    if not ok then return end
-    local args = { "test", "-C", build_directory(root), "--print-errorlogs" }
-    if selected and selected ~= "" and selected ~= "All tests" then args[#args + 1] = selected end
-    projects.run_task({ command = meson, args = args, label = "Meson tests" }, root)
+  local directory = build_directory(root)
+  local configured = vim.fn.filereadable(vim.fs.joinpath(directory, "meson-private", "coredata.dat")) == 1
+  local setup = { meson, "setup" }
+  if configured then setup[#setup + 1] = "--reconfigure" end
+  setup[#setup + 1] = directory
+  setup[#setup + 1] = root
+  local function fail(stage, result)
+    local detail = vim.trim((result.stderr or "") .. "\n" .. (result.stdout or ""))
+    vim.notify(stage .. " failed.\n" .. detail, vim.log.levels.ERROR, { title = "YAP Tests" })
+  end
+  vim.system(setup, { cwd = root, text = true }, function(configure)
+    vim.schedule(function()
+      if configure.code ~= 0 then return fail("Meson configuration", configure) end
+      vim.system({ meson, "compile", "-C", directory }, { cwd = root, text = true }, function(build)
+        vim.schedule(function()
+          if build.code ~= 0 then return fail("Meson build", build) end
+          local args = { "test", "-C", directory, "--print-errorlogs" }
+          if selected and selected ~= "" and selected ~= "All tests" then args[#args + 1] = selected end
+          projects.run_task({ command = meson, args = args, label = "Meson tests" }, root)
+        end)
+      end)
+    end)
   end)
 end
 

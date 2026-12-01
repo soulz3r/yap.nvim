@@ -1,0 +1,91 @@
+local M = {}
+
+local excluded = {
+  [".git"] = true, ["build"] = true, ["node_modules"] = true,
+  ["vendor"] = true, [".venv"] = true,
+}
+
+local function collect(root, predicate)
+  local found = vim.fs.find(function(name, path)
+    local relative = (vim.fs.relpath(root, path) or ""):gsub("\\", "/")
+    local first = relative:match("^([^/]+)")
+    return not excluded[first] and predicate(name, path)
+  end, { path = root, type = "file", limit = 1000 })
+  return found
+end
+
+local function languages(root)
+  local result = {}
+  local extensions = {
+    c = "C", h = "C", cc = "C++", cpp = "C++", cxx = "C++",
+    hpp = "C++", hh = "C++", sh = "Bash", bash = "Bash", bats = "Bash",
+    py = "Python", lua = "Lua", rs = "Rust", go = "Go", js = "JavaScript",
+    mjs = "JavaScript", ts = "TypeScript", java = "Java", rb = "Ruby",
+    php = "PHP", cs = "C#", swift = "Swift", kt = "Kotlin",
+  }
+  for _, path in ipairs(collect(root, function() return true end)) do
+    local ext = path:match("%.([%w]+)$")
+    local language = ext and extensions[ext:lower()] or nil
+    if language then
+      result[language] = true
+    elseif not ext then
+      local first = vim.fn.readfile(path, "", 1)[1] or ""
+      if first:match("^#!.*bash") then result.Bash = true end
+    end
+  end
+  local list = {}
+  for name in pairs(result) do list[#list + 1] = name end
+  table.sort(list)
+  return list
+end
+
+local function tools()
+  local names = { "bash", "bats", "clang", "gcc", "cc", "cmake", "ctest", "meson", "make", "ninja" }
+  local result = {}
+  for _, name in ipairs(names) do
+    local path = vim.fn.exepath(name)
+    if path ~= "" then result[name] = path end
+  end
+  return result
+end
+
+function M.inspect(path)
+  local projects = require("yap.projects")
+  local root = projects.get_root(path)
+  local config = require("yap.project_config").load(root) or {}
+  local test_systems = require("yap.test_systems")
+  local detected = test_systems.available(root)
+  local build_systems = {}
+  local _, scripts = projects.list_build_scripts(root)
+  if #scripts > 0 then build_systems[#build_systems + 1] = "shell" end
+  for _, pair in ipairs({
+    { "cmake", "CMakeLists.txt" }, { "meson", "meson.build" },
+    { "make", "Makefile" }, { "ninja", "build.ninja" },
+  }) do
+    local marker = vim.fs.joinpath(root, pair[2])
+    local in_build = pair[1] == "ninja" and vim.fs.joinpath(root, "build", "build.ninja") or nil
+    if vim.fn.filereadable(marker) == 1 or (in_build and vim.fn.filereadable(in_build) == 1) then
+      build_systems[#build_systems + 1] = pair[1]
+    end
+  end
+  return {
+    root = root,
+    name = vim.fn.fnamemodify(root, ":t"),
+    languages = languages(root),
+    build_systems = build_systems,
+    build_system = projects.detect_build_system(root),
+    configured_build_system = config.build_system,
+    test_systems = detected,
+    preferred_test_system = config.test_system,
+    tools = tools(),
+    has_cmake = vim.fn.filereadable(vim.fs.joinpath(root, "CMakeLists.txt")) == 1,
+    has_meson = vim.fn.filereadable(vim.fs.joinpath(root, "meson.build")) == 1,
+    has_makefile = vim.fn.filereadable(vim.fs.joinpath(root, "Makefile")) == 1,
+  }
+end
+
+function M.has_language(info, language)
+  return vim.tbl_contains(info.languages or {}, language)
+end
+
+return M

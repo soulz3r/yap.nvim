@@ -1,4 +1,33 @@
 local M={}
+
+local function create_module(name)
+  if type(name) ~= "string" or not name:match("^[%a_][%w_]*$") then
+    return vim.notify("Module name must be a valid C identifier", vim.log.levels.ERROR)
+  end
+  local root = require("yap.projects").get_root()
+  local config = require("yap.project_config").load(root) or {}
+  local base = config.project_type == "engine_testbed" and "engine/" or ""
+  local include_dir, source_dir = base .. "include", base .. "src"
+  local guard = name:upper() .. "_H"
+  local header, source = include_dir .. "/" .. name .. ".h", source_dir .. "/" .. name .. ".c"
+  local plan = require("yap.change_plan").new(root, "Create C module · " .. name, {
+    {
+      path = header, operation = "create",
+      content = table.concat({ "#ifndef " .. guard, "#define " .. guard, "", "#endif /* " .. guard .. " */", "" }, "\n"),
+      reason = "Create the module's public header.",
+    },
+    {
+      path = source, operation = "create",
+      content = table.concat({ '#include "' .. name .. '.h"', "" }, "\n"),
+      reason = "Create the module implementation.",
+    },
+  }, "YAP will create one header and one source file. Existing files will not be overwritten.")
+  require("yap.change_plan").preview(plan, function()
+    vim.cmd.edit(vim.fn.fnameescape(vim.fs.joinpath(root, source)))
+  end)
+end
+
+
 local configured=false
 local function ancestor(buf,wanted)
  local n=vim.treesitter.get_node({bufnr=buf}); while n do if n:type()==wanted then return n end; n=n:parent() end
@@ -44,29 +73,24 @@ function M.setup(opts)
   if decl:match("%f[%w_]static%f[^%w_]") or decl:match("%f[%w_]inline%f[^%w_]") then return vim.notify("Static/inline declarations are not extracted",vim.log.levels.WARN) end
   local name=require("yap.c_ast").declarator_name(n,b); local header=vim.api.nvim_buf_get_name(b)
   if not name or not header:match("%.[Hh]$") then return vim.notify("Save a .h header and place cursor on a simple function declaration",vim.log.levels.WARN) end
-  local target=header:gsub("%.[Hh]$",".c"); local lines=vim.fn.filereadable(target)==1 and vim.fn.readfile(target) or {'#include "'..vim.fn.fnamemodify(header,":t")..'"',""}
-  if table.concat(lines,"\n"):find(name.."%s*%(") then return vim.notify("Definition may already exist",vim.log.levels.WARN) end
-  vim.list_extend(lines,{decl,"{","\t","}",""})
-  if vim.fn.writefile(lines,target) ~= 0 then return vim.notify("Could not write C definition to "..target,vim.log.levels.ERROR) end
-  vim.cmd.edit(vim.fn.fnameescape(target))
+  local target=header:gsub("%.[Hh]$",".c")
+  local root=require("yap.projects").get_root(header)
+  local relative=vim.fs.relpath(root,target)
+  if not relative then return vim.notify("The generated definition would be outside the project root",vim.log.levels.ERROR) end
+  local exists=vim.fn.filereadable(target)==1
+  local original=exists and (table.concat(vim.fn.readfile(target),"\n").."\n")
+    or ('#include "'..vim.fn.fnamemodify(header,":t")..'"\n\n')
+  if original:find(name.."%s*%(") then return vim.notify("Definition may already exist",vim.log.levels.WARN) end
+  local addition=table.concat({decl,"{","\t","}",""},"\n")
+  local content=original..(original:sub(-1)=="\n" and "" or "\n")..addition
+  local plan=require("yap.change_plan").new(root,"Extract C definition · "..name,{
+    {path=relative,content=content,operation=exists and "replace" or "create",
+      expected_content=exists and original or nil,preview=addition,reason="Append the function definition to the matching source file."},
+  },"Review the generated definition before modifying the source file.")
+  require("yap.change_plan").preview(plan,function() vim.cmd.edit(vim.fn.fnameescape(target)) end)
  end,{desc="Create C definition stub from header"})
  vim.api.nvim_create_user_command("CStructInit",struct_initializer,{desc="Generate designated C struct initializer"})
- vim.api.nvim_create_user_command("CNewModule",function(a)
-  local name=a.args; if not name:match("^[%a_][%w_]*$") then return vim.notify("Module name must be a valid C identifier",vim.log.levels.ERROR) end
-  local root=require("yap.projects").get_root()
-  local config=require("yap.project_config").load(root) or {}
-  local base=config.project_type=="engine_testbed" and "engine" or ""
-  local include_dir=base~="" and (base.."/include") or "include"
-  local source_dir=base~="" and (base.."/src") or "src"
-  local guard=name:upper().."_H"
-  local h=root.."/"..include_dir.."/"..name..".h"; local c=root.."/"..source_dir.."/"..name..".c"
-  if vim.fn.filereadable(h)==1 or vim.fn.filereadable(c)==1 then return vim.notify("Module already exists",vim.log.levels.WARN) end
-  vim.fn.mkdir(root.."/"..include_dir,"p"); vim.fn.mkdir(root.."/"..source_dir,"p")
-  local header_ok=vim.fn.writefile({"#ifndef "..guard,"#define "..guard,"","#endif /* "..guard.." */"},h)==0
-  local source_ok=header_ok and vim.fn.writefile({'#include "'..name..'.h"',""},c)==0
-  if not source_ok then vim.fn.delete(h); vim.fn.delete(c); return vim.notify("Could not write C module files",vim.log.levels.ERROR) end
-  vim.cmd.edit(vim.fn.fnameescape(c))
- end,{nargs=1,desc="Create C header/source module"})
+ vim.api.nvim_create_user_command("CNewModule",function(a) create_module(a.args) end,{nargs=1,desc="Create C header/source module"})
  vim.api.nvim_create_user_command("CFormat",function()
   local exe=vim.fn.exepath("clang-format"); if exe=="" then return vim.notify("clang-format is not installed",vim.log.levels.ERROR) end
   vim.cmd("silent %!"..vim.fn.shellescape(exe))

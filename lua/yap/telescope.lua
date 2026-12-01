@@ -22,6 +22,7 @@ function M.setup(opts)
 	end
 	local projects = require("yap.projects")
 	local registry = require("yap.project_registry")
+	local yap_actions = require("yap.actions")
 
 	local function normalize_path(path)
 		local normalized = vim.fs.normalize(vim.fn.fnamemodify(path, ":p"))
@@ -375,11 +376,11 @@ function M.setup(opts)
 	end
 
 	local function clean_project(prompt_bufnr)
-		with_project(prompt_bufnr, projects.clean)
+		with_project(prompt_bufnr, yap_actions.clean)
 	end
 
 	local function rebuild_project(prompt_bufnr)
-		with_project(prompt_bufnr, projects.rebuild)
+		with_project(prompt_bufnr, yap_actions.rebuild)
 	end
 
 	local function select_build_script(prompt_bufnr)
@@ -515,8 +516,8 @@ function M.setup(opts)
 
 		vim.keymap.set("n", "<leader>pr", open_project_run_picker, map_opts("Build and run project"))
 		vim.keymap.set("n", "<leader>pb", projects.build, map_opts("Build project"))
-		vim.keymap.set("n", "<leader>pc", projects.clean, map_opts("Clean project"))
-		vim.keymap.set("n", "<leader>pB", projects.rebuild, map_opts("Clean and rebuild project"))
+		vim.keymap.set("n", "<leader>pc", yap_actions.clean, map_opts("Clean project (confirm)"))
+		vim.keymap.set("n", "<leader>pB", yap_actions.rebuild, map_opts("Clean and rebuild project (confirm)"))
 		vim.keymap.set("n", "<leader>pS", open_build_script_picker, map_opts("Select shell build script"))
 		vim.keymap.set("n", "<leader>pe", open_executable_picker, map_opts("Select project executable"))
 		vim.keymap.set("n", "<leader>ps", projects.stop, map_opts("Stop project process"))
