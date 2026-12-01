@@ -79,6 +79,23 @@ local function build_directory(root)
 	return vim.fs.normalize(vim.fs.joinpath(root, (config and config.build_directory) or "build"))
 end
 
+local function registered_project_root(path)
+  local path_real = vim.uv.fs_realpath(path) or vim.fs.normalize(path)
+  if paths.is_windows then path_real = path_real:lower() end
+
+  local best
+  for _, entry in ipairs(registry.list()) do
+    local candidate = vim.uv.fs_realpath(entry.root) or entry.root
+    candidate = vim.fs.normalize(candidate)
+    local comparable = paths.is_windows and candidate:lower() or candidate
+    local relative = vim.fs.relpath(comparable, path_real)
+    if relative == "." or (relative and relative ~= ".." and not relative:match("^%.%.[/\\]")) then
+      if not best or #candidate > #best then best = candidate end
+    end
+  end
+  return best
+end
+
 local function project_root(path)
 	if path == nil or path == "" then
 		local buffer_path = vim.api.nvim_buf_get_name(0)
@@ -90,7 +107,7 @@ local function project_root(path)
 		path = vim.fs.dirname(path)
 	end
 
-	local root = vim.fs.root(path, root_markers) or path
+	local root = vim.fs.root(path, root_markers) or registered_project_root(path) or path
 	if vim.fs.basename(root) == ".yap" and vim.fn.filereadable(root .. "/project.json") == 1 then
 		root = vim.fs.dirname(root)
 	end
