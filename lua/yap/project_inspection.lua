@@ -76,7 +76,9 @@ end
 function M.inspect(path)
   local projects = require("yap.projects")
   local root = projects.get_root(path)
-  local config = require("yap.project_config").load(root) or {}
+  local config, config_error = require("yap.project_config").load(root)
+  local has_project_config = vim.fn.filereadable(vim.fs.joinpath(root, ".yap", "project.json")) == 1
+  config = config or {}
   local cmake_build_directory = vim.fs.joinpath(root, config.build_directory or "build")
   local test_systems = require("yap.test_systems")
   local detected = test_systems.available(root)
@@ -97,6 +99,8 @@ function M.inspect(path)
   return {
     root = root,
     name = vim.fn.fnamemodify(root, ":t"),
+    has_project_config = has_project_config,
+    config_error = has_project_config and config_error or nil,
     languages = languages(root),
     build_systems = build_systems,
     build_system = projects.detect_build_system(root),
