@@ -290,7 +290,7 @@ describe("YAP test-system detection", function()
 
     local meson_root = vim.fn.tempname()
     vim.fn.mkdir(meson_root, "p")
-    assert.are.equal(0, vim.fn.writefile({ "project('sample', 'c')" }, meson_root .. "/meson.build"))
+    assert.are.equal(0, vim.fn.writefile({ "project('sample', 'c')", "test('smoke', find_program('true'))" }, meson_root .. "/meson.build"))
     assert.are.equal("meson", systems.detect(meson_root))
     vim.fn.delete(meson_root, "rf")
   end)
@@ -310,7 +310,7 @@ describe("YAP test-system detection", function()
     local root = vim.fn.tempname()
     vim.fn.mkdir(root, "p")
     vim.fn.mkdir(root .. "/.yap", "p")
-    assert.are.equal(0, vim.fn.writefile({ "include(CTest)" }, root .. "/CMakeLists.txt"))
+    assert.are.equal(0, vim.fn.writefile({ "include(CTest)", "add_test(NAME smoke COMMAND cmake -E true)" }, root .. "/CMakeLists.txt"))
     assert.are.equal(0, vim.fn.writefile({
       '{"version":1,"build_system":"cmake","test_system":"none"}',
     }, root .. "/.yap/project.json"))
