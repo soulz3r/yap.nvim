@@ -32,16 +32,8 @@ function M.enable(root)
   end
 
   local lines = vim.fn.readfile(path)
-  local insert_at = 0
-  for index, line in ipairs(lines) do
-    if line:match("^%s*project%s*%(") then
-      insert_at = index
-      break
-    end
-    if line:match("^%s*cmake_minimum_required%s*%(") then insert_at = index end
-  end
-
-  table.insert(lines, insert_at + 1, "include(CTest)")
+  if #lines > 0 and lines[#lines] ~= "" then lines[#lines + 1] = "" end
+  lines[#lines + 1] = "include(CTest)"
   local permissions = vim.fn.getfperm(path)
   local temporary = path .. ".yap-tmp-" .. tostring(vim.fn.getpid())
   if vim.fn.writefile(lines, temporary) ~= 0 then
