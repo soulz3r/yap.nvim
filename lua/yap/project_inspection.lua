@@ -40,7 +40,7 @@ local function collect(root, predicate)
 end
 local function languages(root)
   local result = {}
-  local has_c_sources = false
+  local has_c_sources, has_cpp_sources, has_c_headers = false, false, false
   local extensions = {
     c = "C", h = "C", cc = "C++", cpp = "C++", cxx = "C++",
     hpp = "C++", hh = "C++", hxx = "C++", sh = "Bash", bash = "Bash", bats = "Bash",
@@ -51,13 +51,21 @@ local function languages(root)
   for _, path in ipairs(collect(root, function() return true end)) do
     local ext = path:match("%.([%w]+)$")
     if ext and ext:lower() == "c" then has_c_sources = true end
+    if ext and ext:lower() == "cpp" or ext and ext:lower() == "cc" or ext and ext:lower() == "cxx" then
+      has_cpp_sources = true
+    end
     local language = ext and extensions[ext:lower()] or nil
-    if language then
+    if ext and ext:lower() == "h" then
+      has_c_headers = true
+    elseif language then
       result[language] = true
     elseif not ext then
       local first = vim.fn.readfile(path, "", 1)[1] or ""
       if first:match("^#!.*bash") then result.Bash = true end
     end
+  end
+  if has_c_headers then
+    if has_c_sources or not has_cpp_sources then result.C = true else result["C++"] = true end
   end
   local list = {}
   for name in pairs(result) do list[#list + 1] = name end
