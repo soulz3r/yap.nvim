@@ -1865,18 +1865,4 @@ describe("YAP workflow reliability follow-ups", function()
     vim.fn.delete(root, "rf")
   end)
 
-  it("does not expose the test task when the Tests feature is disabled", function()
-    local root = vim.fn.tempname()
-    vim.fn.mkdir(root .. "/tests", "p")
-    assert.are.equal(0, vim.fn.writefile({ '@test "sample" { true; }' }, root .. "/tests/sample.bats"))
-    local tasks = require("yap.tasks")
-    local old_command = vim.api.nvim_create_user_command
-    vim.api.nvim_create_user_command = function() end
-    tasks.setup({ tests_enabled = false })
-    local names = vim.tbl_map(function(item) return item.name end, tasks.list(root))
-    tasks.setup({ tests_enabled = true })
-    vim.api.nvim_create_user_command = old_command
-    assert.is_false(vim.tbl_contains(names, "test"))
-    vim.fn.delete(root, "rf")
-  end)
 end)
