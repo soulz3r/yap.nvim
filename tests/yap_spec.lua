@@ -852,8 +852,7 @@ describe("YAP project action consistency", function()
     actions.setup({ keymaps = false, features = { tests = true, cmake = true } })
     vim.fn.delete(root, "rf")
   end)
-
-
+end)
 
 describe("YAP CMake feature switches", function()
   it("does not register CTest commands or mappings when tests are disabled", function()
