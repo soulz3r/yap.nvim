@@ -1893,7 +1893,9 @@ describe("YAP CTest lifecycle", function()
     }):wait()
     assert.are.equal(0, reconfigure.code, (reconfigure.stdout or "") .. (reconfigure.stderr or ""))
     assert.is_false(vim.tbl_contains(require("yap.test_systems").available(root), "ctest"))
-    local listing = vim.system({ ctest, "--test-dir", root .. "/build", "--show-only=json-v1" }, {
+    local listing_args = { ctest, "--test-dir", root .. "/build", "--show-only=json-v1" }
+    if vim.fn.has("win32") == 1 then vim.list_extend(listing_args, { "-C", "Debug" }) end
+    local listing = vim.system(listing_args, {
       cwd = root, text = true,
     }):wait()
     assert.are.equal(0, listing.code, (listing.stdout or "") .. (listing.stderr or ""))
