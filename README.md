@@ -52,7 +52,7 @@ YAP keeps the everyday workflow small:
 | `<leader>pt` | Open project tests |
 | `<leader>ps` | Stop the active process |
 
-The action palette contains project generation and cloning, project-list management, configure/build/run/test/clean actions, executable and build-script selection, and project inspection. Project-specific actions are shown after choosing a project. A successful CMake configuration returns you to the project's action picker so you can continue immediately.
+The action palette contains project generation and cloning, project-list management, and current-project actions. Choose a project to open its contextual actions, including configure/build/run/test/clean, executable and build-script selection, project inspection, and forgetting the project without deleting its files. Project pickers use Telescope's standard navigation and selection keys; YAP adds no extra picker-local shortcuts. A successful CMake configuration returns you to the project's action picker so you can continue immediately.
 
 Set `keymaps = false` to disable YAP's mappings while keeping commands available.
 
