@@ -613,11 +613,13 @@ describe("YAP Telescope interface", function()
     modules["telescope.pickers"] = { new = function() return { find = function() end } end }
     modules["telescope.config"] = { values = { generic_sorter = function() return {} end } }
     modules["telescope.themes"] = { get_dropdown = function() return {} end }
+    local module_names = {
+      "telescope", "telescope.actions", "telescope.actions.state", "telescope.finders",
+      "telescope.pickers", "telescope.config", "telescope.themes",
+    }
     local previous = {}
-    for name, module in pairs(modules) do
-      previous[name] = package.loaded[name]
-      package.loaded[name] = module
-    end
+    for _, name in ipairs(module_names) do previous[name] = package.loaded[name] end
+    for name, module in pairs(modules) do package.loaded[name] = module end
     local old_set, old_command = vim.keymap.set, vim.api.nvim_create_user_command
     local maps, commands = {}, {}
     vim.keymap.set = function(mode, lhs, rhs, opts)
@@ -632,7 +634,7 @@ describe("YAP Telescope interface", function()
     end)
 
     vim.keymap.set, vim.api.nvim_create_user_command = old_set, old_command
-    for name, module in pairs(previous) do package.loaded[name] = module end
+    for _, name in ipairs(module_names) do package.loaded[name] = previous[name] end
     assert.is_true(ok, tostring(err))
 
     local expected = { "<leader>pa", "<leader>pp", "<leader>pr", "<leader>pb", "<leader>pt", "<leader>ps" }
@@ -651,11 +653,12 @@ describe("YAP Telescope interface", function()
     local count = 0
     vim.keymap.set = function() count = count + 1 end
     vim.api.nvim_create_user_command = function() end
-    local saved = {}
-    for _, name in ipairs({
+    local module_names = {
       "telescope", "telescope.actions", "telescope.actions.state", "telescope.finders",
       "telescope.pickers", "telescope.config", "telescope.themes",
-    }) do saved[name] = package.loaded[name] end
+    }
+    local saved = {}
+    for _, name in ipairs(module_names) do saved[name] = package.loaded[name] end
     package.loaded.telescope = { setup = function() end, load_extension = function() end }
     package.loaded["telescope.actions"] = { select_default = { replace = function() end }, close = function() end }
     package.loaded["telescope.actions.state"] = { get_selected_entry = function() end, get_current_line = function() return "" end }
@@ -665,7 +668,7 @@ describe("YAP Telescope interface", function()
     package.loaded["telescope.themes"] = { get_dropdown = function() return {} end }
     local ok, err = pcall(function() telescope.setup({ projects_dir = "/tmp", keymaps = false }) end)
     vim.keymap.set, vim.api.nvim_create_user_command = old_set, old_command
-    for name, module in pairs(saved) do package.loaded[name] = module end
+    for _, name in ipairs(module_names) do package.loaded[name] = saved[name] end
     assert.is_true(ok, tostring(err))
     assert.are.equal(0, count)
   end)
