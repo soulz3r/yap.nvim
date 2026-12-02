@@ -455,15 +455,9 @@ function M.setup(opts)
 	if opts.keymaps ~= false then
 		vim.keymap.set("n", "<leader>pa", open_yap_actions, map_opts("YAP actions"))
 		vim.keymap.set("n", "<leader>pp", open_project_picker, map_opts("Projects"))
-
 		vim.keymap.set("n", "<leader>pr", open_project_run_picker, map_opts("Build and run project"))
 		vim.keymap.set("n", "<leader>pb", projects.build, map_opts("Build project"))
-		vim.keymap.set("n", "<leader>pc", yap_actions.clean, map_opts("Clean project (confirm)"))
-		vim.keymap.set("n", "<leader>pB", yap_actions.rebuild, map_opts("Clean and rebuild project (confirm)"))
-		vim.keymap.set("n", "<leader>pS", open_build_script_picker, map_opts("Select shell build script"))
-		vim.keymap.set("n", "<leader>pe", open_executable_picker, map_opts("Select project executable"))
 		vim.keymap.set("n", "<leader>ps", projects.stop, map_opts("Stop project process"))
-		vim.keymap.set("n", "<leader>pR", projects.rerun, map_opts("Rerun last executable"))
 	end
 end
 

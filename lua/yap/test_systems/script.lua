@@ -19,10 +19,15 @@ end
 
 function M.discover(root)
   if #files(root) == 0 then return {}, "No C test sources were found under tests/" end
+  -- The generated runner is one suite; individual C tests are registered by its entry point.
   return {}
 end
 
 function M.run(root, selected)
+  if selected and selected ~= "" and selected ~= "All tests" then
+    return vim.notify("The generated C runner executes its complete test suite. Run :YapTest without a filter.",
+      vim.log.levels.INFO, { title = "YAP Tests" })
+  end
   local bash = vim.fn.exepath("bash")
   if bash == "" then
     return vim.notify("bash is required to run this project's C tests.", vim.log.levels.ERROR, { title = "YAP Tests" })

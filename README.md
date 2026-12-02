@@ -81,10 +81,10 @@ YAP reads optional project metadata from `.yap/project.json`. The C23 generator 
 
 The build system and build directory guide project detection; missing metadata falls back to automatic detection. Custom tasks use an executable plus an argument array, never shell-evaluated command strings. Task working directories must stay inside the project.
 
-- `:YapTasks` or `<leader>pt`: open only the built-in tasks supported by the current project, followed by project-defined tasks.
-- `:YapClone` or `<leader>pg`: clone a GitHub repository into a selected directory.
-- `:YapProjectsAdd [path]` or `<leader>pA`: add the current directory or a supplied directory to the project list. Any directory can be registered, including notes/workspace folders without build files.
-- `:YapProjectsClear` or `<leader>pD`: clear the YAP project list; project folders remain untouched.
+- `:YapTasks`: open only the built-in tasks supported by the current project, followed by project-defined tasks. The action palette also exposes project tasks.
+- `:YapClone`: clone a GitHub repository into a selected directory; also available from the action palette.
+- `:YapProjectsAdd [path]`: add the current directory or a supplied directory to the project list. Any directory can be registered, including notes/workspace folders without build files.
+- `:YapProjectsClear`: clear the YAP project list; project folders remain untouched.
 - `:YapProjectsPrune`: remove registry entries for folders that no longer exist.
 - `:YapHealth`: inspect available build tools, optional integrations, the project registry, and current-project detection.
 - In `<leader>pp`, press `gF` (or `<C-f>` in insert mode) to forget the selected project from YAP without deleting it.
@@ -92,8 +92,8 @@ The build system and build directory guide project detection; missing metadata f
 - `:YapTask format`: run a named custom task.
 - `:YapTests`: choose a detected test system, then run all tests or select an individual CTest, Meson, Make, Bats, or Bash test.
 - `:YapTest [filter]`: run the complete detected suite when no filter is supplied, or filter by CTest regular expression / Meson test name / Make target, or run one Bats or Bash test file.
-- Existing projects are inspected for languages, build-system markers, test suites, and available tools. CTest is detected from registered CMake tests, Meson from `test()` declarations, Make from `test`, `check`, or `yap-test` targets, Bats from recursively discovered `*.bats` files, the Bash runner from `tests/bash/run.sh` plus `*.test.sh` files, and the generated C runner from `tests/run.sh`. Projects without a detected suite expose `Enable tests`. Bash projects can add Bats tests, a dependency-free Bash runner, integrate with an existing Meson or Make build, or explicitly introduce CMake/CTest. C projects retain CTest/Meson/Make integration and a standalone C runner. C++-only projects are not incorrectly offered a C compiler runner. YAP shows a change plan with file paths and a preview of the additions, then asks before applying it. Existing files are never overwritten, configuration edits are checked against their preview snapshot, and build targets are checked for collisions. CTest/Meson test execution configures and builds through the selected build system rather than accidentally invoking an unrelated shell build script.
-- `:YapSymbols` or `<leader>cS`: browse document symbols using LSP, with Tree-sitter fallback.
+- Existing projects are inspected for languages, build-system markers, test suites, and available tools. CTest is detected from registered CMake tests, Meson from `test()` declarations, Make from `test`, `check`, or `yap-test` targets, Bats from recursively discovered `*.bats` files, the Bash runner from `tests/bash/run.sh` plus `*.test.sh` files, and the generated C runner from `tests/run.sh`. Projects without a detected suite expose `Enable tests`. When an existing CMake project has C test files but no registered CTest suite, YAP detects test directories with one `main()` entry point and registers each directory as a separate executable instead of linking unrelated suites together. Put shared C test helpers in `tests/support/`. New C projects include a runnable sample suite by default; existing projects with discovered C suites do not get an extra sample runner just to enable testing. Bash projects can add Bats tests, a dependency-free Bash runner, integrate with an existing Meson or Make build, or explicitly introduce CMake/CTest. C projects retain CTest/Meson/Make integration and a standalone C runner. C++-only projects are not incorrectly offered a C compiler runner. YAP shows a change plan with file paths and a preview of the additions, then asks before applying it. Existing files are never overwritten, configuration edits are checked against their preview snapshot, and build targets are checked for collisions. CTest/Meson test execution configures and builds through the selected build system rather than accidentally invoking an unrelated shell build script.
+- `:YapSymbols`: browse document symbols using LSP, with Tree-sitter fallback. Also available from the C/C++ action palette.
 
 nvim-dap is optional. If it is not installed, YAP's project and build features continue to work. Disable the debugger integration with `dap = { enabled = false }`.
 
@@ -115,104 +115,33 @@ The float uses the plugin-owned `YapFloatNormal`, `YapFloatBorder`, and `YapFloa
 
 ## Keymaps
 
-YAP's core project workflow does not require Telescope. Built-in pickers use Neovim's `vim.ui.select()` and `vim.ui.input()`, so they work with the default UI or a UI plugin such as dressing.nvim.
-
-### Core project workflow
+YAP keeps its direct mappings intentionally small. Use the action palette for everything you do not need every day.
 
 | Keymap | Action |
 |---|---|
-| `<leader>pa` | Open the YAP action palette |
-| `<leader>pi` | Inspect current project languages, build system, tests, and tools |
-| `<leader>pp` | Open the project picker |
-| `<leader>pA` | Add the current directory to the project list |
-| `<leader>pn` | Generate a project |
-| `<leader>pg` | Clone a GitHub repository |
-| `<leader>pr` | Build and run, with an argument prompt |
-| `<leader>pb` | Build the current project |
-| `<leader>pc` | Confirm, then run the project clean command |
-| `<leader>pB` | Confirm, then clean and rebuild |
-| `<leader>pe` | Choose an existing executable and run it |
-| `<leader>pS` | Choose a shell build script |
+| `<leader>pa` | Open the contextual YAP action palette |
+| `<leader>pp` | Browse projects |
+| `<leader>pr` | Build and run the current project |
+| `<leader>pb` | Build without running |
+| `<leader>pt` | Discover and run project tests |
+| `<leader>pd` | Build and debug with nvim-dap |
 | `<leader>ps` | Stop the active project process |
-| `<leader>pR` | Rerun the last executable |
-| `<leader>pt` | Open only the project tasks that are currently available |
-| `<leader>pT` | Choose a test system, then run all tests or one selected test |
-| `<leader>pd` | Build and debug the current project |
-| `<leader>pD` | Clear the saved project list (with confirmation) |
 
-In a YAP project output buffer, `<C-c>` stops the active process, `<leader>pq` opens parsed diagnostics, and `q` or `<Esc>` closes the output window. Project shortcuts resolve the root from the current file first, then fall back to the working directory for unnamed or special buffers. Actions opened from a project picker stay bound to the selected project even if the current buffer belongs to another project. The project picker lists registered projects and project folders found directly inside `projects_dir`, including hidden directories. Entries show their detected build system and last-opened date. Use `+ Add directory...` to register any folder manually, even when it has no Git/build markers. Selecting a project changes Neovim's working directory and opens its project action picker. Folders without a detected build system show folder, metadata, and custom-task actions instead of misleading build commands. Native and Telescope project pickers use the same discovery and project-action logic; listing a folder does not modify the registry. The action palette exposes project management, context-relevant C/C++ operations, and only the additional CMake operations that are not already covered by the shared build/run/test actions. The `YapActions`, `YapProjects`, `YapProjectsAdd`, and `YapHealth` commands work without Telescope. Enabling Telescope changes the project and action picker UI, while both pickers use the same project discovery and action definitions. If the optional Telescope extension is missing or fails to load, YAP reports the issue and keeps its native pickers available.
+The action palette is the central command surface. It groups actions by context and only shows what is relevant to the current project or buffer. It includes project generation and cloning, project-list management, clean/rebuild, executable and build-script selection, tasks, test setup, CMake operations, project inspection, C/C++ helpers, and extended LSP actions. In a project picker, selecting a project opens that project's own action list. The `:YapActions` and `:YapProjects` commands work without Telescope.
 
-### Telescope integration
+In C and C++ buffers, the palette exposes source/header switching, include insertion, path and working-directory helpers, formatting, module generation, definition extraction, struct initializers, and symbol browsing. When a language server is attached, it also exposes navigation, references, code actions, rename, formatting, symbols, and diagnostics.
 
-When `telescope = true`, YAP adds the Telescope Projects extension. YAP's own project picker still uses the shared registry and directory discovery, including manually registered projects outside `projects_dir`. Inside Telescope Projects: `<C-g>`/`gR` builds and runs, `<C-y>`/`gB` builds, `<C-e>`/`gE` selects an executable, `<C-a>`/`gA` opens project actions, `gC` cleans, `gX` cleans and rebuilds, and `gS` chooses a build script.
+YAP leaves Neovim's familiar LSP mappings in place: `gd`, `gD`, `gr`, `gi`, and `K`. No second set of leader-prefixed LSP aliases is added.
 
-### Dressing integration
+In a YAP output buffer, `<C-c>` stops the active process, `<leader>pq` opens parsed diagnostics, and `q` or `<Esc>` closes the output window. Project actions opened from a project picker remain bound to the selected project even when the current buffer belongs to another project.
 
-YAP's built-in pickers use `vim.ui.select()` and `vim.ui.input()`. If you use Dressing with Telescope, configure Dressing's select backend to use the same Telescope dropdown geometry as YAP's Telescope pickers. Keep this in your UI plugin configuration, after both plugins are available:
-
-```lua
-require("dressing").setup({
-  select = {
-    backend = { "telescope", "builtin" },
-    telescope = require("telescope.themes").get_dropdown({
-      width = 0.68,
-      height = 0.72,
-      previewer = false,
-    }),
-  },
-  input = {
-    relative = "editor",
-    border = "rounded",
-    width = 0.68,
-    min_width = { 40, 0.68 },
-    max_width = { 140, 0.68 },
-  },
-})
-```
-
-This makes YAP's `vim.ui.select()` menus use Telescope's dropdown UI and keeps Dressing input prompts at the same 68% editor width. YAP does not require Dressing or Telescope for its core UI.
-
-### C and C++ helpers
-
-`<leader>ce` (extract definition) and `<leader>cs` (struct initializer) are C-only Tree-sitter actions. Other C helper mappings are buffer-local in C/C++ source and header buffers, including buffers that were already open when YAP loaded.
-
-| Keymap | Action |
-|---|---|
-| `<leader>cd` | Change working directory to current file's directory |
-| `<leader>cr` | Change working directory to Git root |
-| `<leader>cf` | Copy current file path |
-| `<leader>ch` | Switch source/header |
-| `<leader>ci` | Insert include directive |
-| `<leader>cp` | Show C project metadata |
-| `<leader>ce` | Extract function definition |
-| `<leader>cs` | Generate designated struct initializer |
-| `<leader>cn` | Create C header/source module |
-| `<leader>cF` | Format buffer with clang-format |
-| `<leader>cI` | Deduplicate and group includes |
-| `<leader>cS` | Browse document symbols |
-
-### LSP
-
-When clangd attaches, YAP provides `gd` definition, `gD` declaration, `gr` references, `gi` implementation, `K` hover, plus the `<leader>l...` group for navigation, code actions, rename, formatting, symbols, and diagnostics.
-
-### CMake
-
-| Keymap | Action |
-|---|---|
-| `<leader>mc` | Configure |
-| `<leader>mb` | Build |
-| `<leader>mr` | Run |
-| `<leader>mC` | Clean |
-| `<leader>mt` | Run CTest |
-| `<leader>mT` | List targets |
-
-Set `keymaps = false` to disable YAP's mappings while keeping its commands available. Disabling `tests`, `tasks`, `cmake`, or `dap` also removes that feature's project actions and keymaps instead of leaving menu entries that lead to disabled functionality.
+Set `keymaps = false` to disable YAP's mappings while keeping its commands available. Disabling `tests`, `tasks`, `cmake`, or `dap` also removes the corresponding actions from the palette.
 
 ## Build conventions
 
 YAP runs commands from the project root. Explicit shell build scripts take priority (Windows: `build_all.bat`, then `build.bat`; Unix: `build_all.sh`, then `build.sh`). Without a script, YAP detects `CMakeLists.txt` (configuring `build/` on first build), `meson.build` (configuring `build/` on first build), a root `GNUmakefile`, `makefile`, or `Makefile`, or a standalone `build.ninja` (at the project root or in `build/`). Clean uses the matching clean script, CMake clean target, Meson clean operation, Make clean target, or Ninja clean tool. Make builds use `-j` for portable parallel execution across GNU Make and BSD make.
 
-Test execution is dispatched through independent test-system modules under `lua/yap/test_systems/`. CTest is used for registered CMake tests, Meson for registered Meson tests, Bats for projects containing `*.bats` files, and the generated C runner for projects with `tests/run.sh`. Generated build and test scripts select Clang, GCC, or `cc` instead of assuming Clang is installed. New C projects include a runnable sample suite by default. Existing projects can use `Enable tests` or `Add another test suite` to add a separate example suite under `tests/yap_example/`; CMake and Meson projects get native test registration, Make projects get a `test` target, while existing Make test targets are detected and run directly. The test picker refreshes CTest and Meson discovery asynchronously so project configuration and introspection do not freeze the editor, and always offers `Run all tests` alongside individual tests; when no Make target is selected, all detected `test`, `check`, and `yap-test` targets run in one Make invocation. Other projects can run `bash tests/run.sh`. The sample runner compiles the C files in `tests/yap_example/` and executes the test entry point. Extend that entry point as you add tests. Existing files are never overwritten. Bats must be installed separately and is never installed automatically.
+Test execution is dispatched through independent test-system modules under `lua/yap/test_systems/`. CTest is used for registered CMake tests, Meson for registered Meson tests, Bats for projects containing `*.bats` files, and the generated C runner for projects with `tests/run.sh`. Generated build and test scripts select Clang, GCC, or `cc` instead of assuming Clang is installed. New C projects include a runnable sample suite under `tests/yap_example/`. CTest builds that sample separately from user suites; each direct child directory under `tests/` with exactly one `main()` is its own executable, and `tests/support/` contains shared helper sources. The standalone C runner follows the same one-entry-point-per-directory rule, so separate suites never get linked into one binary. Existing CMake projects with unregistered C suites can enable tests without generating a duplicate sample suite. CMake and Meson projects get native test registration, Make projects get a `test` target, while existing Make test targets are detected and run directly. The test picker refreshes CTest and Meson discovery asynchronously so project configuration and introspection do not freeze the editor, and always offers `Run all tests` alongside individual tests; when no Make target is selected, all detected `test`, `check`, and `yap-test` targets run in one Make invocation. Other projects can run `bash tests/run.sh`. Existing files are never overwritten. Bats must be installed separately and is never installed automatically.
 
 YAP searches for executables in `bin/`, `build/bin/`, configuration-specific CMake output directories such as `build/bin/Debug/`, and the CMake build root. It prefers the project-named executable, then the generated `<project>_testbed` executable, and lets you choose when multiple executables are available.
 

@@ -1,6 +1,7 @@
 local M = {}
 local projects = require("yap.projects")
 local project_config = require("yap.project_config")
+local tests_enabled = true
 local builtins = {
   { name = "build", label = "Build", description = "Build the current project" },
   { name = "run", label = "Build and run", description = "Build and execute the project" },
@@ -36,9 +37,10 @@ local function valid_task(task)
 end
 M.validate_task = valid_task
 
-local function has_clean_action(root)
+local function has_clean_action(root, forced_system)
   local config = project_config.load(root) or {}
-  local systems = config.build_system and { config.build_system }
+  local systems = forced_system and { forced_system }
+    or config.build_system and { config.build_system }
     or { "shell", "cmake", "meson", "make", "ninja" }
   for _, build_system in ipairs(systems) do
     if build_system == "shell" then
@@ -50,7 +52,8 @@ local function has_clean_action(root)
       end
     elseif build_system == "cmake" then
       local directory = vim.fs.joinpath(root, config.build_directory or "build")
-      if vim.fn.filereadable(vim.fs.joinpath(directory, "CMakeCache.txt")) == 1 then return true end
+      if vim.fn.filereadable(vim.fs.joinpath(root, "CMakeLists.txt")) == 1
+        and vim.fn.filereadable(vim.fs.joinpath(directory, "CMakeCache.txt")) == 1 then return true end
     elseif build_system == "meson" then
       local directory = vim.fs.joinpath(root, config.build_directory or "build")
       if vim.fn.filereadable(vim.fs.joinpath(directory, "meson-private", "coredata.dat")) == 1 then return true end
@@ -80,7 +83,7 @@ function M.list(root)
       items[#items + 1] = vim.deepcopy(item)
     elseif (item.name == "clean" or item.name == "rebuild") and has_clean_action(root) then
       items[#items + 1] = vim.deepcopy(item)
-    elseif item.name == "test" and #require("yap.test_systems").available(root) > 0 then
+    elseif item.name == "test" and tests_enabled and #require("yap.test_systems").available(root) > 0 then
       items[#items + 1] = vim.deepcopy(item)
     elseif item.name == "debug" then
       local ok, dap = pcall(require, "yap.dap")
@@ -107,7 +110,10 @@ function M.run(name, root)
   if name == "run" then return projects.run(root) end
   if name == "clean" then return require("yap.actions").clean(root) end
   if name == "rebuild" then return require("yap.actions").rebuild(root) end
-  if name == "test" then return require("yap.tests").open(root) end
+  if name == "test" then
+    if not tests_enabled then return vim.notify("YAP tests are disabled in the plugin configuration.", vim.log.levels.INFO, { title = "YAP Tasks" }) end
+    return require("yap.tests").open(root)
+  end
   if name == "debug" then return require("yap.dap").launch(root) end
   local config, err = project_config.load(root)
   if not config then return vim.notify(err or "No YAP project configuration found", vim.log.levels.WARN) end
@@ -132,6 +138,7 @@ end
 
 function M.setup(opts)
   opts = opts or {}
+  tests_enabled = opts.tests_enabled ~= false
   if opts.enabled == false then return end
   vim.api.nvim_create_user_command("YapTasks", function() M.open() end, { desc = "Choose a YAP project task" })
   vim.api.nvim_create_user_command("YapTask", function(args) M.run(args.args) end, { nargs = 1, desc = "Run a named YAP project task" })

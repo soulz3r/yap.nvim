@@ -21,6 +21,13 @@ local function build_configuration(directory)
   return vim.fn.has("win32") == 1 and "Debug" or nil
 end
 
+local function discovery_command(ctest, directory)
+  local args = { ctest, "--test-dir", directory, "--show-only=json-v1" }
+  local configuration = build_configuration(directory)
+  if configuration then vim.list_extend(args, { "-C", configuration }) end
+  return args
+end
+
 local ignored_cmake_directories = {
   [".git"] = true, ["build"] = true, ["node_modules"] = true, ["vendor"] = true,
   [".venv"] = true, ["target"] = true, ["dist"] = true, [".cache"] = true,
@@ -41,6 +48,39 @@ local function has_c_test_source(directory)
           pending[#pending + 1] = vim.fs.joinpath(current, name)
         end
       end
+    end
+  end
+  return false
+end
+
+local function has_c_test_suite(directory)
+  if vim.fn.isdirectory(directory) ~= 1 then return false end
+
+  local function has_one_entry_point(sources)
+    local main_count = 0
+    for _, path in ipairs(sources) do
+      for _, line in ipairs(vim.fn.readfile(path)) do
+        if line:match("%f[%w_]main%s*%(") then
+          main_count = main_count + 1
+          break
+        end
+      end
+    end
+    return main_count == 1
+  end
+
+  local root_sources = vim.fn.globpath(directory, "*.c", false, true)
+  if has_one_entry_point(root_sources) then return true end
+
+  local ok, iterator, state, control = pcall(vim.fs.dir, directory)
+  if not ok or not iterator then return false end
+  for name, kind in iterator, state, control do
+    if kind == "directory" then
+      local suite = vim.fs.joinpath(directory, name)
+      local sources = vim.fs.find(function(file) return file:match("%.c$") ~= nil end, {
+        path = suite, type = "file",
+      })
+      if has_one_entry_point(sources) then return true end
     end
   end
   return false
@@ -76,11 +116,12 @@ function M.detect(root, config)
   local configured_build = vim.fs.relpath(root, build_directory(root))
   local cmake_lists = find_cmake_lists(root, configured_build)
   local ignored = ignored_cmake_directories
-  local testing_enabled, test_registered, non_yap_test_registered, yap_managed, yap_example_managed, yap_bash_managed =
-    false, false, false, false, false, false
+  local testing_enabled, test_registered, non_yap_test_registered, yap_managed, yap_example_managed, yap_bash_managed, yap_dynamic_suites =
+    false, false, false, false, false, false, false
   local function has_non_yap_registration(content)
     local lines, index = vim.split(content, "\n", { plain = true }), 1
     while index <= #lines do
+      local starts_yap_function = lines[index]:match("^%s*function%s*%(%s*yap_register_.*c_test_suite")
       local starts_yap_block = lines[index]:match("^%s*if%s*%(%s*build_testing%s*%)")
         and lines[index + 1]
         and (lines[index + 1]:find("yap_example_test_sources", 1, true)
@@ -88,7 +129,11 @@ function M.detect(root, config)
       local starts_yap_source_guard = lines[index]:match("^%s*if%s*%(%s*yap_example_test_sources%s*%)")
         or lines[index]:match("^%s*if%s*%(%s*project_test_sources%s*%)")
         or lines[index]:match("^%s*if%s*%(%s*yap_test_sources%s*%)")
-      if starts_yap_block or starts_yap_source_guard then
+      if starts_yap_function then
+        index = index + 1
+        while index <= #lines and not lines[index]:match("^%s*endfunction%s*%(") do index = index + 1 end
+        index = index + 1
+      elseif starts_yap_block or starts_yap_source_guard then
         local depth = 1
         index = index + 1
         while index <= #lines and depth > 0 do
@@ -112,6 +157,9 @@ function M.detect(root, config)
     if not in_build and not ignored[first] then
       local content = table.concat(vim.fn.readfile(path), "\n"):lower()
       if content:find("yap_example_test_sources", 1, true) then yap_example_managed = true end
+      if content:find("yap_test_suite_dirs", 1, true) then
+        yap_dynamic_suites, yap_managed = true, true
+      end
       if content:find("yap_bash_example", 1, true) then yap_bash_managed = true end
       if content:find("project_test_sources", 1, true)
         or (relative == "tests/CMakeLists.txt" and content:find("test_sources", 1, true)) then
@@ -133,16 +181,25 @@ function M.detect(root, config)
   if yap_example_managed or yap_managed or yap_bash_managed then
     local live_yap_suite = false
     if yap_example_managed then
-      -- Legacy YAP sample registrations compile only tests/yap_example/*.c.
-      live_yap_suite = live_yap_suite
-        or has_c_test_source(vim.fs.joinpath(root, "tests", "yap_example"))
+      -- New generated projects register each test directory independently.
+      -- Legacy projects still register only tests/yap_example/*.c.
+      if yap_dynamic_suites then
+        live_yap_suite = live_yap_suite or has_c_test_suite(vim.fs.joinpath(root, "tests"))
+      else
+        live_yap_suite = live_yap_suite
+          or has_c_test_source(vim.fs.joinpath(root, "tests", "yap_example"))
+      end
     end
     if yap_managed then
-      -- Generated CMake templates discover C sources recursively below tests/.
-      for _, directory in ipairs({ "tests", "test" }) do
-        if has_c_test_source(vim.fs.joinpath(root, directory)) then
-          live_yap_suite = true
-          break
+      if yap_dynamic_suites then
+        live_yap_suite = live_yap_suite or has_c_test_suite(vim.fs.joinpath(root, "tests"))
+      else
+        -- Legacy generated CMake templates globbed sources below tests/.
+        for _, directory in ipairs({ "tests", "test" }) do
+          if has_c_test_source(vim.fs.joinpath(root, directory)) then
+            live_yap_suite = true
+            break
+          end
         end
       end
     end
@@ -167,7 +224,20 @@ function M.enable(root)
   return require("yap.test_systems.enable").enable(root, "cmake")
 end
 
-local function parse_discovered_names(stdout)
+local function has_duplicate_yap_sample_targets(root)
+  local path = vim.fs.joinpath(root, "CMakeLists.txt")
+  if vim.fn.filereadable(path) ~= 1 then return false end
+  local content = table.concat(vim.fn.readfile(path), "\n"):lower()
+  if not content:find("yap_example_test_sources", 1, true) then return false end
+
+  local registrations = 0
+  for name in content:gmatch("add_test%s*%(%s*name%s+([%w_]+)") do
+    if name:match("^yap_example_tests") then registrations = registrations + 1 end
+  end
+  return registrations > 1
+end
+
+local function parse_discovered_names(stdout, root)
   local ok, data = pcall(vim.json.decode, stdout or "")
   if not ok or type(data) ~= "table" or type(data.tests) ~= "table" then
     return {}, "CTest returned invalid test discovery data"
@@ -178,32 +248,38 @@ local function parse_discovered_names(stdout)
   end
   table.sort(names)
 
-  -- Older YAP versions appended the same sample suite under numbered target
-  -- names. Present one live representative, preferring the original name.
-  local has_yap_base, smallest_yap_suffix = false, nil
-  local filtered = {}
-  for _, name in ipairs(names) do
-    if name == "yap_example_tests" then
-      has_yap_base = true
-      filtered[#filtered + 1] = name
-    else
-      local suffix = name:match("^yap_example_tests_(%d+)$")
-      if suffix then
-        local number = tonumber(suffix)
-        if not smallest_yap_suffix or number < smallest_yap_suffix.number then
-          smallest_yap_suffix = { name = name, number = number }
-        end
-      else
+  -- Only collapse numbered YAP entries when the source CMake file proves
+  -- that an older YAP version appended duplicate sample registrations.
+  -- User-authored tests with similar names must remain independently visible.
+  if root and has_duplicate_yap_sample_targets(root) then
+    local has_yap_base, smallest_yap_suffix = false, nil
+    local filtered = {}
+    for _, name in ipairs(names) do
+      if name == "yap_example_tests" then
+        has_yap_base = true
         filtered[#filtered + 1] = name
+      else
+        local suffix = name:match("^yap_example_tests_(%d+)$")
+        if suffix then
+          local number = tonumber(suffix)
+          if not smallest_yap_suffix or number < smallest_yap_suffix.number then
+            smallest_yap_suffix = { name = name, number = number }
+          end
+        else
+          filtered[#filtered + 1] = name
+        end
       end
     end
+    if not has_yap_base and smallest_yap_suffix then filtered[#filtered + 1] = smallest_yap_suffix.name end
+    names = filtered
+    table.sort(names)
   end
-  if not has_yap_base and smallest_yap_suffix then filtered[#filtered + 1] = smallest_yap_suffix.name end
-  table.sort(filtered)
-  if #filtered == 0 then return {}, "No CTest tests are currently registered in this project" end
-  return filtered
+
+  if #names == 0 then return {}, "No CTest tests are currently registered in this project" end
+  return names
 end
 
+M._parse_discovered_names = parse_discovered_names
 local function ctest_tools()
   local cmake, ctest = vim.fn.exepath("cmake"), vim.fn.exepath("ctest")
   if cmake == "" then return nil, nil, "cmake is not installed or available in PATH" end
@@ -219,11 +295,11 @@ function M.discover(root)
   if configure.code ~= 0 then
     return {}, vim.trim((configure.stderr or "") .. "\n" .. (configure.stdout or ""))
   end
-  local result = vim.system({ ctest, "--test-dir", directory, "--show-only=json-v1" }, {
+  local result = vim.system(discovery_command(ctest, directory), {
     cwd = root, text = true,
   }):wait()
   if result.code ~= 0 then return {}, vim.trim(result.stderr or "CTest test discovery failed") end
-  return parse_discovered_names(result.stdout)
+  return parse_discovered_names(result.stdout, root)
 end
 
 function M.discover_async(root, callback)
@@ -235,10 +311,10 @@ function M.discover_async(root, callback)
       if configure.code ~= 0 then
         return callback({}, vim.trim((configure.stderr or "") .. "\n" .. (configure.stdout or "")))
       end
-      vim.system({ ctest, "--test-dir", directory, "--show-only=json-v1" }, { cwd = root, text = true }, function(result)
+      vim.system(discovery_command(ctest, directory), { cwd = root, text = true }, function(result)
         vim.schedule(function()
           if result.code ~= 0 then return callback({}, vim.trim(result.stderr or "CTest test discovery failed")) end
-          local names, err = parse_discovered_names(result.stdout)
+          local names, err = parse_discovered_names(result.stdout, root)
           callback(names, err)
         end)
       end)
