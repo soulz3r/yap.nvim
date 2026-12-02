@@ -935,21 +935,21 @@ describe("YAP project root detection", function()
     assert.are.equal(vim.fs.normalize(root), vim.fs.normalize(require("yap.projects").get_root(nested)))
     vim.fn.delete(root, "rf")
   end)
-  it("ignores a bare .yap directory when resolving a Git project", function()
+  it("resolves a project from its build-system marker", function()
     local root = vim.fn.tempname()
-    vim.fn.mkdir(root .. "/.git", "p")
-    vim.fn.mkdir(root .. "/.yap", "p")
-    local file = root .. "/.yap/settings.json"
-    assert.are.equal(0, vim.fn.writefile({ "{}" }, file))
+    assert.are.equal(0, vim.fn.writefile({ "cmake_minimum_required(VERSION 3.21)", "project(sample C)" }, root .. "/CMakeLists.txt"))
+    vim.fn.mkdir(root .. "/src", "p")
+    local file = root .. "/src/main.c"
+    assert.are.equal(0, vim.fn.writefile({ "int main(void) { return 0; }" }, file))
     local resolved = require("yap.projects").get_root(file)
     assert.are.equal(vim.fs.normalize(root), vim.fs.normalize(resolved))
     vim.fn.delete(root, "rf")
   end)
 
-  it("prefers a manually registered folder inside a larger Git project", function()
+  it("prefers a manually registered folder inside a larger project", function()
     local outer = vim.fn.tempname()
     local root = outer .. "/workspace"
-    vim.fn.mkdir(outer .. "/.git", "p")
+    assert.are.equal(0, vim.fn.writefile({ "cmake_minimum_required(VERSION 3.21)", "project(outer C)" }, outer .. "/CMakeLists.txt"))
     vim.fn.mkdir(root .. "/src", "p")
     local registry = require("yap.project_registry")
     local ok = registry.add(root)
@@ -964,7 +964,7 @@ describe("YAP project root detection", function()
 
   it("uses the current file's project before an unrelated working directory", function()
     local root, other = vim.fn.tempname(), vim.fn.tempname()
-    vim.fn.mkdir(root .. "/.git", "p")
+    assert.are.equal(0, vim.fn.writefile({ "cmake_minimum_required(VERSION 3.21)", "project(sample C)" }, root .. "/CMakeLists.txt"))
     vim.fn.mkdir(root .. "/src", "p")
     vim.fn.mkdir(other, "p")
     assert.are.equal(0, vim.fn.writefile({ "int main(void) { return 0; }" }, root .. "/src/main.c"))
@@ -1146,15 +1146,15 @@ describe("YAP cleanup confirmation", function()
   end)
 end)
 
-describe("YAP GitHub clone URL parsing", function()
-  local git
+describe("YAP repository clone URL parsing", function()
+  local clone
   before_each(function()
-    package.loaded["yap.git"] = nil
-    git = require("yap.git")
+    package.loaded["yap.clone"] = nil
+    clone = require("yap.clone")
   end)
 
   it("accepts owner/repo shorthand and canonical HTTPS and SSH URLs", function()
-    local url, name = git.parse_github_url("neovim/neovim")
+    local url, name = clone.parse_github_url("neovim/neovim")
     assert.are.equal("https://github.com/neovim/neovim.git", url)
     assert.are.equal("neovim", name)
     url, name = git.parse_github_url("https://github.com/neovim/neovim.git")
