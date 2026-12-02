@@ -83,29 +83,33 @@ describe("YAP project templates", function()
     local shell = assert(generator.render("sample", "shell", "application"))
     assert.is_truthy(shell["build.sh"]:find("src/*.c", 1, true))
     local cmake = assert(generator.render("sample", "cmake", "application"))
-    assert.is_truthy(cmake["CMakeLists.txt"]:find("GLOB_RECURSE PROJECT_LIBRARY_SOURCES CONFIGURE_DEPENDS", 1, true))
+    assert.is_truthy(cmake["CMakeLists.txt"]:find("file(GLOB_RECURSE PROJECT_LIBRARY_SOURCES CONFIGURE_DEPENDS", 1, true))
   end)
 
   it("discovers engine and testbed sources", function()
     local make = assert(generator.render("sample", "make", "engine_testbed"))
     assert.is_truthy(make.Makefile:find("$(wildcard engine/src/*.c)", 1, true))
     local cmake = assert(generator.render("sample", "cmake", "engine_testbed"))
-    assert.is_truthy(cmake["engine/CMakeLists.txt"]:find("GLOB_RECURSE ENGINE_SOURCES CONFIGURE_DEPENDS src/*.c", 1, true))
+    assert.is_truthy(cmake["engine/CMakeLists.txt"]:find("file(GLOB_RECURSE ENGINE_SOURCES CONFIGURE_DEPENDS", 1, true))
   end)
 
   it("generates isolated CTest suites only for CMake", function()
     local app = assert(generator.render("sample", "cmake", "application", "ctest"))
     assert.is_truthy(app["CMakeLists.txt"]:find("include(CTest)", 1, true))
     assert.is_truthy(app["CMakeLists.txt"]:find("add_subdirectory(tests)", 1, true))
-    assert.is_truthy(app["tests/CMakeLists.txt"]:find("YAP_TEST_SUITE_DIRS", 1, true))
+    assert.is_truthy(app["tests/CMakeLists.txt"]:find("YAP_EXAMPLE_TEST_SOURCES", 1, true))
+    assert.is_truthy(app["tests/CMakeLists.txt"]:find("yap_example/nested/extra_test.c", 1, true))
+    assert.is_nil(app["tests/CMakeLists.txt"]:find("GLOB_RECURSE", 1, true))
     assert.is_truthy(app["tests/yap_example/test_main.c"])
     assert.is_nil(generator.render("sample", "make", "application", "ctest"))
 
     local engine = assert(generator.render("sample", "cmake", "engine_testbed", "ctest"))
     assert.is_truthy(engine["CMakeLists.txt"]:find("include(CTest)", 1, true))
-    assert.is_truthy(engine["tests/CMakeLists.txt"]:find("YAP_TEST_SUITE_DIRS", 1, true))
+    assert.is_truthy(engine["tests/CMakeLists.txt"]:find("YAP_EXAMPLE_TEST_SOURCES", 1, true))
+    assert.is_truthy(engine["tests/CMakeLists.txt"]:find("yap_example/nested/extra_test.c", 1, true))
+    assert.is_nil(engine["tests/CMakeLists.txt"]:find("GLOB_RECURSE", 1, true))
     assert.is_truthy(engine["tests/yap_example/test_main.c"])
-    assert.is_truthy(engine["engine/CMakeLists.txt"]:find("GLOB_RECURSE ENGINE_SOURCES CONFIGURE_DEPENDS src/*.c", 1, true))
+    assert.is_truthy(engine["engine/CMakeLists.txt"]:find("file(GLOB_RECURSE ENGINE_SOURCES CONFIGURE_DEPENDS", 1, true))
     local make = assert(generator.render("sample", "make", "application"))
     assert.is_truthy(make["tests/run.sh"])
     assert.is_truthy(make.Makefile:find("bash tests/run.sh", 1, true))
@@ -1398,9 +1402,26 @@ describe("YAP C test-system choices", function()
     end
     assert.is_false(has_sample)
     assert.is_truthy(cmake_change)
-    assert.is_truthy(cmake_change:find("YAP_TEST_SUITE_DIRS", 1, true))
+    assert.is_truthy(cmake_change:find('"${YAP_TEST_ROOT}/terminal/test_main.c"', 1, true))
+    assert.is_nil(cmake_change:find("GLOB_RECURSE", 1, true))
     assert.is_true(require("yap.change_plan").apply(plan))
     assert.is_true(vim.tbl_contains(require("yap.test_systems").available(root), "ctest"))
+
+    -- Adding another suite and choosing the YAP action refreshes the explicit
+    -- CMake source list without reintroducing recursive CMake globs.
+    vim.fn.mkdir(root .. "/tests/keyboard", "p")
+    assert.are.equal(0, vim.fn.writefile({
+      "int main(void)", "{", "  return 0;", "}",
+    }, root .. "/tests/keyboard/test_main.c"))
+    local refresh_plan = assert(require("yap.test_systems.enable").plan(root, "cmake"))
+    local refreshed
+    for _, change in ipairs(refresh_plan.changes) do
+      if change.path == "CMakeLists.txt" then refreshed = change.content end
+    end
+    assert.is_truthy(refreshed)
+    assert.is_truthy(refreshed:find('"${YAP_TEST_ROOT}/keyboard/test_main.c"', 1, true))
+    assert.is_nil(refreshed:find("GLOB_RECURSE", 1, true))
+    assert.is_true(require("yap.change_plan").apply(refresh_plan))
 
     local cmake, ctest = vim.fn.exepath("cmake"), vim.fn.exepath("ctest")
     local compiler = vim.fn.exepath("clang") ~= "" or vim.fn.exepath("gcc") ~= "" or vim.fn.exepath("cc") ~= ""
@@ -1420,6 +1441,7 @@ describe("YAP C test-system choices", function()
       assert.is_truthy((run.stdout or ""):find("100% tests passed", 1, true))
     end
     vim.fn.delete(root .. "/tests/terminal/test_main.c")
+    vim.fn.delete(root .. "/tests/keyboard/test_main.c")
     assert.is_false(vim.tbl_contains(require("yap.test_systems").available(root), "ctest"))
     vim.fn.delete(root, "rf")
   end)
@@ -1450,7 +1472,8 @@ describe("YAP C test-system choices", function()
     for _, change in ipairs(plan.changes) do replacements[change.path] = change.content end
     assert.is_truthy(replacements["tests/CMakeLists.txt"])
     assert.is_truthy(replacements["CMakeLists.txt"])
-    assert.is_truthy(replacements["tests/CMakeLists.txt"]:find("YAP_TEST_SUITE_DIRS", 1, true))
+    assert.is_truthy(replacements["tests/CMakeLists.txt"]:find('"${YAP_TEST_ROOT}/terminal/test_main.c"', 1, true))
+    assert.is_nil(replacements["tests/CMakeLists.txt"]:find("GLOB_RECURSE", 1, true))
     assert.is_nil(replacements["tests/CMakeLists.txt"]:find("GLOB_RECURSE YAP_TEST_SOURCES", 1, true))
     assert.is_truthy(replacements["CMakeLists.txt"]:find("include(CTest)", 1, true))
     assert.is_true(require("yap.change_plan").apply(plan))
@@ -1574,6 +1597,15 @@ describe("YAP CTest lifecycle", function()
     local available = require("yap.test_systems").available(root)
     assert.is_true(vim.tbl_contains(available, "ctest"))
 
+    local refresh = assert(require("yap.test_systems.enable").plan(root, "cmake"))
+    local refreshed_tests
+    for _, change in ipairs(refresh.changes) do
+      if change.path == "tests/CMakeLists.txt" then refreshed_tests = change.content end
+    end
+    assert.is_truthy(refreshed_tests)
+    assert.is_truthy(refreshed_tests:find('"${YAP_TEST_ROOT}/unit/test_main.c"', 1, true))
+    assert.is_true(require("yap.change_plan").apply(refresh))
+
     local cmake, ctest = vim.fn.exepath("cmake"), vim.fn.exepath("ctest")
     local compiler = vim.fn.exepath("clang") ~= "" or vim.fn.exepath("gcc") ~= "" or vim.fn.exepath("cc") ~= ""
     if cmake == "" or ctest == "" or not compiler then return end
@@ -1600,6 +1632,8 @@ describe("YAP CTest lifecycle", function()
     -- report the old registration or a stale test executable.
     vim.fn.delete(root .. "/tests/unit", "rf")
     vim.fn.delete(root .. "/tests/support", "rf")
+    local cleanup = assert(require("yap.test_systems.enable").plan(root, "cmake"))
+    assert.is_true(require("yap.change_plan").apply(cleanup))
     local reconfigure = vim.system({ cmake, "-S", root, "-B", root .. "/build" }, {
       cwd = root, text = true,
     }):wait()
@@ -1630,6 +1664,9 @@ describe("YAP CTest lifecycle", function()
       "int test_example(void)", "{", "  return 0;", "}",
     }, root .. "/tests/terminal/test_example.c"))
 
+    -- Explicit source lists are refreshed through YAP after adding a suite.
+    local plan = assert(require("yap.test_systems.enable").plan(root, "cmake"))
+    assert.is_true(require("yap.change_plan").apply(plan))
     assert.is_true(vim.tbl_contains(require("yap.test_systems").available(root), "ctest"))
     local cmake, ctest = vim.fn.exepath("cmake"), vim.fn.exepath("ctest")
     local compiler = vim.fn.exepath("clang") ~= "" or vim.fn.exepath("gcc") ~= "" or vim.fn.exepath("cc") ~= ""

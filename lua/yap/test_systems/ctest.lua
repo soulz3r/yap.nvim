@@ -129,7 +129,13 @@ function M.detect(root, config)
       local starts_yap_source_guard = lines[index]:match("^%s*if%s*%(%s*yap_example_test_sources%s*%)")
         or lines[index]:match("^%s*if%s*%(%s*project_test_sources%s*%)")
         or lines[index]:match("^%s*if%s*%(%s*yap_test_sources%s*%)")
-      if starts_yap_function then
+      if lines[index]:match("^%s*#%s*yap:%s*begin ctest sources") then
+        index = index + 1
+        while index <= #lines and not lines[index]:match("^%s*#%s*yap:%s*end ctest sources") do
+          index = index + 1
+        end
+        index = index + 1
+      elseif starts_yap_function then
         index = index + 1
         while index <= #lines and not lines[index]:match("^%s*endfunction%s*%(") do index = index + 1 end
         index = index + 1
@@ -157,6 +163,9 @@ function M.detect(root, config)
     if not in_build and not ignored[first] then
       local content = table.concat(vim.fn.readfile(path), "\n"):lower()
       if content:find("yap_example_test_sources", 1, true) then yap_example_managed = true end
+      if content:find("# yap: begin ctest sources", 1, true) then
+        yap_managed, yap_dynamic_suites = true, true
+      end
       if content:find("yap_test_suite_dirs", 1, true) then
         yap_dynamic_suites, yap_managed = true, true
       end

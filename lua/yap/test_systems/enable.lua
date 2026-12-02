@@ -41,6 +41,28 @@ local function c_sample_files()
   }
 end
 
+local function c_sources(directory, recursive)
+  local found, pending = {}, { directory }
+  while #pending > 0 do
+    local current = table.remove(pending)
+    local ok, iterator, state, control = pcall(vim.fs.dir, current)
+    if ok and iterator then
+      for name, kind in iterator, state, control do
+        local path = vim.fs.joinpath(current, name)
+        if kind == "file" and name:match("%.c$") then
+          found[#found + 1] = path
+        elseif recursive and kind == "directory" and name ~= ".git"
+          and name ~= "build" and name ~= "vendor" and name ~= "node_modules"
+        then
+          pending[#pending + 1] = path
+        end
+      end
+    end
+  end
+  table.sort(found)
+  return found
+end
+
 local function existing_c_test_suites(root)
   local directory = vim.fs.joinpath(root, "tests")
   if vim.fn.isdirectory(directory) ~= 1 then return {} end
@@ -59,16 +81,14 @@ local function existing_c_test_suites(root)
   end
 
   local suites = {}
-  local root_sources = vim.fn.globpath(directory, "*.c", false, true)
+  local root_sources = c_sources(directory, false)
   if has_one_main(root_sources) then suites[#suites + 1] = "root" end
 
   local ok, iterator, state, control = pcall(vim.fs.dir, directory)
   if not ok or not iterator then return suites end
   for name, kind in iterator, state, control do
     if kind == "directory" and name ~= "support" then
-      local sources = vim.fs.find(function(file) return file:match("%.c$") ~= nil end, {
-        path = vim.fs.joinpath(directory, name), type = "file",
-      })
+      local sources = c_sources(vim.fs.joinpath(directory, name), true)
       if has_one_main(sources) then suites[#suites + 1] = name end
     end
   end
@@ -76,53 +96,72 @@ local function existing_c_test_suites(root)
   return suites
 end
 
-local function existing_cmake_registration(test_root)
-  return join({
-    "# Register each C test directory as an independent executable.",
+local function existing_cmake_registration(test_root, root, suites, exclude_example)
+  local test_directory = vim.fs.joinpath(root, "tests")
+  local support = c_sources(vim.fs.joinpath(test_directory, "support"), true)
+
+  local function relative_sources(paths)
+    local result = {}
+    for _, path in ipairs(paths) do
+      local relative = vim.fs.relpath(test_directory, path)
+      if relative then result[#result + 1] = relative:gsub("\\", "/") end
+    end
+    table.sort(result)
+    return result
+  end
+
+  local lines = {
+    "# YAP: BEGIN CTEST SOURCES",
+    "# YAP-managed CTest registration. Source files are explicit so CMake",
+    "# does not need recursive filesystem globs. Re-run YAP test setup after",
+    "# adding or removing C test files to refresh this list.",
+    "include(CTest)",
     "set(YAP_TEST_ROOT " .. test_root .. ")",
-    "function(yap_register_existing_c_test_suite suite_name suite_dir)",
-    '  file(GLOB_RECURSE YAP_SUITE_SOURCES CONFIGURE_DEPENDS "${suite_dir}/*.c")',
-    "  set(main_count 0)",
-    "  foreach(source IN LISTS YAP_SUITE_SOURCES)",
-    '    file(STRINGS "${source}" main_match REGEX "main[ \\t]*[(]")',
-    "    if(main_match)",
-    '      math(EXPR main_count "${main_count} + 1")',
-    "    endif()",
-    "  endforeach()",
-    "  if(main_count EQUAL 1)",
-    '    file(GLOB_RECURSE YAP_SHARED_TEST_SUPPORT CONFIGURE_DEPENDS "${YAP_TEST_ROOT}/support/*.c")',
-    "    list(APPEND YAP_SUITE_SOURCES ${YAP_SHARED_TEST_SUPPORT})",
-    '    string(REGEX REPLACE "[^A-Za-z0-9_]" "_" target_suffix "${suite_name}")',
-    '    set(test_target "yap_${target_suffix}_tests")',
-    "    add_executable(${test_target} ${YAP_SUITE_SOURCES})",
-    '    target_include_directories(${test_target} PRIVATE "${PROJECT_SOURCE_DIR}/include" "${PROJECT_SOURCE_DIR}/engine/include")',
-    "    if(TARGET ${PROJECT_NAME}_core)",
-    "      target_link_libraries(${test_target} PRIVATE ${PROJECT_NAME}_core)",
-    "    elseif(TARGET ${PROJECT_NAME}_engine)",
-    "      target_link_libraries(${test_target} PRIVATE ${PROJECT_NAME}_engine)",
-    "    endif()",
-    '    if(CMAKE_C_COMPILER_ID MATCHES "Clang|GNU")',
-    "      target_compile_options(${test_target} PRIVATE -Wall -Wextra -Wpedantic)",
-    "    endif()",
-    "    add_test(NAME ${test_target} COMMAND ${test_target})",
-    "  elseif(main_count GREATER 1)",
-    '    message(WARNING "Skipping C test suite ${suite_name}: found ${main_count} main() functions; use one test directory per runner.")',
-    "  endif()",
-    "endfunction()",
-    'file(GLOB YAP_TEST_SUITE_DIRS LIST_DIRECTORIES true CONFIGURE_DEPENDS "${YAP_TEST_ROOT}/*")',
-    "foreach(YAP_TEST_SUITE_DIR IN LISTS YAP_TEST_SUITE_DIRS)",
-    '  if(IS_DIRECTORY "${YAP_TEST_SUITE_DIR}")',
-    '    get_filename_component(YAP_TEST_SUITE_NAME "${YAP_TEST_SUITE_DIR}" NAME)',
-    '    if(NOT YAP_TEST_SUITE_NAME STREQUAL "support")',
-    '      yap_register_existing_c_test_suite("${YAP_TEST_SUITE_NAME}" "${YAP_TEST_SUITE_DIR}")',
-    "    endif()",
-    "  endif()",
-    "endforeach()",
-    'file(GLOB YAP_ROOT_TEST_SOURCES CONFIGURE_DEPENDS "${YAP_TEST_ROOT}/*.c")',
-    'if(YAP_ROOT_TEST_SOURCES)',
-    '  yap_register_existing_c_test_suite("root" "${YAP_TEST_ROOT}")',
-    "endif()",
-  })
+    "set(YAP_SHARED_TEST_SUPPORT",
+  }
+  for _, path in ipairs(relative_sources(support)) do
+    lines[#lines + 1] = '  "${YAP_TEST_ROOT}/' .. path .. '"'
+  end
+  lines[#lines + 1] = ")"
+
+  for _, suite in ipairs(suites) do
+    if not (exclude_example and suite == "yap_example") then
+    local suite_directory = suite == "root" and test_directory or vim.fs.joinpath(test_directory, suite)
+    local sources
+    if suite == "root" then
+      sources = c_sources(suite_directory, false)
+    else
+      sources = c_sources(suite_directory, true)
+    end
+    local relative = relative_sources(sources)
+    if #relative > 0 then
+      local suffix = suite:gsub("[^A-Za-z0-9_]", "_")
+      local variable = "YAP_" .. suffix:upper() .. "_TEST_SOURCES"
+      local target = "yap_" .. suffix .. "_tests"
+      lines[#lines + 1] = ""
+      lines[#lines + 1] = "set(" .. variable
+      for _, path in ipairs(relative) do
+        lines[#lines + 1] = '  "${YAP_TEST_ROOT}/' .. path .. '"'
+      end
+      lines[#lines + 1] = ")"
+      lines[#lines + 1] = "list(APPEND " .. variable .. " ${YAP_SHARED_TEST_SUPPORT})"
+      lines[#lines + 1] = "add_executable(" .. target .. " ${" .. variable .. "})"
+      lines[#lines + 1] = 'target_include_directories(' .. target .. ' PRIVATE "${PROJECT_SOURCE_DIR}/include" "${PROJECT_SOURCE_DIR}/engine/include")'
+      lines[#lines + 1] = "if(TARGET ${PROJECT_NAME}_core)"
+      lines[#lines + 1] = "  target_link_libraries(" .. target .. " PRIVATE ${PROJECT_NAME}_core)"
+      lines[#lines + 1] = "elseif(TARGET ${PROJECT_NAME}_engine)"
+      lines[#lines + 1] = "  target_link_libraries(" .. target .. " PRIVATE ${PROJECT_NAME}_engine)"
+      lines[#lines + 1] = "endif()"
+      lines[#lines + 1] = 'if(CMAKE_C_COMPILER_ID MATCHES "Clang|GNU")'
+      lines[#lines + 1] = "  target_compile_options(" .. target .. " PRIVATE -Wall -Wextra -Wpedantic)"
+      lines[#lines + 1] = "endif()"
+      lines[#lines + 1] = "add_test(NAME " .. target .. " COMMAND " .. target .. ")"
+    end
+    end
+  end
+
+  lines[#lines + 1] = "# YAP: END CTEST SOURCES"
+  return join(lines)
 end
 
 local function add_existing_cmake_suites(info, changes)
@@ -131,15 +170,37 @@ local function add_existing_cmake_suites(info, changes)
   local tests_path = vim.fs.joinpath(info.root, "tests", "CMakeLists.txt")
   local tests_old = read(tests_path)
 
-  if tests_old and tests_old:find("YAP_TEST_SOURCES", 1, true) then
+  local suites = existing_c_test_suites(info.root)
+  local has_user_suites = false
+  for _, suite in ipairs(suites) do
+    if suite ~= "yap_example" then has_user_suites = true end
+  end
+
+  if tests_old and (tests_old:find("YAP_TEST_SOURCES", 1, true)
+    or tests_old:find("YAP_EXAMPLE_TEST_SOURCES", 1, true)
+    or tests_old:find("yap_register_c_test_suite", 1, true)
+    or tests_old:find("YAP-managed CTest registration", 1, true)) then
+    -- The generated project template already registers its sample suite.
+    -- Keep it untouched until a user adds another suite; then replace the
+    -- managed file with one explicit target per discovered suite.
+    if not has_user_suites
+      and tests_old:find("YAP_EXAMPLE_TEST_SOURCES", 1, true)
+      and root_old:lower():match("include%s*%(%s*ctest%s*%)")
+      and root_old:match("add_subdirectory%s*%(%s*tests%s*%)")
+    then
+      return true
+    end
+    local registration = existing_cmake_registration("${CMAKE_CURRENT_SOURCE_DIR}", info.root, suites)
+    if tests_old ~= registration then
     changes[#changes + 1] = {
       path = "tests/CMakeLists.txt",
-      content = existing_cmake_registration("${CMAKE_CURRENT_SOURCE_DIR}"),
+      content = registration,
       operation = "replace",
       reason = "Replace YAP's old all-sources test target with one target per independent suite.",
-      preview = existing_cmake_registration("${CMAKE_CURRENT_SOURCE_DIR}"),
+      preview = registration,
       expected_content = tests_old,
     }
+    end
     local updated = root_old
     local subdir = updated:find("add_subdirectory%s*%(%s*tests%s*%)")
     local include_pos = updated:lower():find("include%s*%(%s*ctest%s*%)")
@@ -161,8 +222,67 @@ local function add_existing_cmake_suites(info, changes)
     return true
   end
 
-  if root_old:lower():find("yap_test_suite_dirs", 1, true) then return true end
-  local addition = existing_cmake_registration("${CMAKE_CURRENT_SOURCE_DIR}/tests")
+  -- A minimal existing-project registration lives in the root CMake file.
+  -- It already owns the generated example; only append newly discovered
+  -- user suites, and do nothing on repeated setup when none were added.
+  if root_old:find("YAP_EXAMPLE_TEST_SOURCES", 1, true)
+    and root_old:find("GLOB_RECURSE", 1, true) == nil
+  then
+    if not has_user_suites then return true end
+    local addition = existing_cmake_registration(
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests", info.root, suites, true
+    )
+    if not root_old:find("# YAP: BEGIN CTEST SOURCES", 1, true) then
+      changes[#changes + 1] = {
+        path = "CMakeLists.txt",
+        content = root_old:gsub("%s*$", "") .. "\n\n" .. addition,
+        operation = "replace",
+        reason = "Register newly added C test suites without duplicating YAP's existing sample suite.",
+        preview = addition,
+        expected_content = root_old,
+      }
+      return true
+    end
+  end
+
+  local explicit_start = root_old:find("# YAP: BEGIN CTEST SOURCES", 1, true)
+  if explicit_start then
+    local marker = "# YAP: END CTEST SOURCES"
+    local explicit_end = root_old:find(marker, explicit_start, true)
+    if explicit_end then
+      local addition = existing_cmake_registration(
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests", info.root, existing_c_test_suites(info.root),
+        root_old:find("YAP_EXAMPLE_TEST_SOURCES", 1, true) ~= nil
+      )
+      local updated = root_old:sub(1, explicit_start - 1) .. addition .. root_old:sub(explicit_end + #marker)
+      if updated ~= root_old then
+        changes[#changes + 1] = {
+          path = "CMakeLists.txt", content = updated, operation = "replace",
+          reason = "Refresh YAP's explicit CTest source lists after test files changed.",
+          preview = addition, expected_content = root_old,
+        }
+      end
+      return true
+    end
+  end
+
+  local dynamic_start = root_old:find("# Register each C test directory as an independent executable.", 1, true)
+  if dynamic_start then
+    local root_sources = root_old:find("file(GLOB YAP_ROOT_TEST_SOURCES", dynamic_start, true)
+    local dynamic_end = root_sources and root_old:find("\nendif()", root_sources, true)
+    if dynamic_end then
+      local updated = root_old:sub(1, dynamic_start - 1) .. root_old:sub(dynamic_end + 7)
+      local addition = existing_cmake_registration("${CMAKE_CURRENT_SOURCE_DIR}/tests", info.root, existing_c_test_suites(info.root))
+      updated = updated:gsub("%s*$", "") .. "\n\n" .. addition
+      changes[#changes + 1] = {
+        path = "CMakeLists.txt", content = updated, operation = "replace",
+        reason = "Replace YAP's recursive CTest discovery with explicit source lists.",
+        preview = addition, expected_content = root_old,
+      }
+      return true
+    end
+  end
+  local addition = existing_cmake_registration("${CMAKE_CURRENT_SOURCE_DIR}/tests", info.root, existing_c_test_suites(info.root))
   if not root_old:lower():match("include%s*%(%s*ctest%s*%)") then
     addition = "include(CTest)\n\n" .. addition
   end
@@ -333,14 +453,26 @@ local function add_c_native_registration(info, system, changes)
     local lines = vim.split(old, "\n", { plain = true })
     local cleaned, removed, index = {}, false, 1
     while index <= #lines do
-      -- Remove registrations emitted by older YAP versions. They shared one
-      -- glob variable but created a new executable target on every enable.
-      if lines[index]:match("^%s*if%s*%(%s*BUILD_TESTING%s*%)%s*$")
-        and lines[index + 1] and lines[index + 1]:match("file%s*%(%s*GLOB_RECURSE%s+YAP_EXAMPLE_TEST_SOURCES")
-        and lines[index + 2] and lines[index + 2]:match("add_executable%s*%(")
-        and lines[index + 3] and lines[index + 3]:match("add_test%s*%(")
-        and lines[index + 4] and lines[index + 4]:match("^%s*endif%s*%(%s*%)%s*$") then
-        index, removed = index + 5, true
+      -- Remove complete legacy YAP blocks, including harmless formatting or
+      -- nested condition changes introduced by older releases.
+      if lines[index]:match("^%s*if%s*%(%s*BUILD_TESTING%s*%)%s*$") then
+        local depth, finish = 0, nil
+        for cursor = index, #lines do
+          if lines[cursor]:match("^%s*if%s*%(") then depth = depth + 1 end
+          if lines[cursor]:match("^%s*endif%s*%(") then
+            depth = depth - 1
+            if depth == 0 then finish = cursor; break end
+          end
+        end
+        local block = finish and table.concat(lines, "\n", index, finish) or ""
+        if finish and block:find("YAP_EXAMPLE_TEST_SOURCES", 1, true)
+          and block:find("add_executable", 1, true) and block:find("add_test", 1, true)
+        then
+          index, removed = finish + 1, true
+        else
+          cleaned[#cleaned + 1] = lines[index]
+          index = index + 1
+        end
       else
         cleaned[#cleaned + 1] = lines[index]
         index = index + 1
@@ -354,7 +486,7 @@ local function add_c_native_registration(info, system, changes)
     end
     vim.list_extend(registration_lines, {
       "if(BUILD_TESTING)",
-      '  file(GLOB_RECURSE YAP_EXAMPLE_TEST_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/tests/yap_example/*.c")',
+      '  set(YAP_EXAMPLE_TEST_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/tests/yap_example/test_main.c" "${CMAKE_CURRENT_SOURCE_DIR}/tests/yap_example/example_test.c")',
       "  if(YAP_EXAMPLE_TEST_SOURCES)",
       "    add_executable(" .. target .. " ${YAP_EXAMPLE_TEST_SOURCES})",
       "    add_test(NAME " .. target .. " COMMAND " .. target .. ")",
@@ -496,7 +628,19 @@ function M.plan(root, system)
         or "The C test runner requires C source files. Choose Bats or the Bash test runner for shell projects."
     end
     local existing_suites = existing_c_test_suites(root)
-    local register_existing = not vim.tbl_contains(info.test_systems, system) and #existing_suites > 0
+    local tests_cmake = read(vim.fs.joinpath(root, "tests", "CMakeLists.txt")) or ""
+    local root_cmake = read(vim.fs.joinpath(root, "CMakeLists.txt")) or ""
+    local managed_cmake = system == "cmake" and (
+      (root_cmake:find("YAP_EXAMPLE_TEST_SOURCES", 1, true) ~= nil
+        and root_cmake:find("GLOB_RECURSE", 1, true) == nil)
+      or tests_cmake:find("YAP_EXAMPLE_TEST_SOURCES", 1, true) ~= nil
+      or tests_cmake:find("yap_register_c_test_suite", 1, true) ~= nil
+      or tests_cmake:find("YAP_TEST_SOURCES", 1, true) ~= nil
+      or tests_cmake:find("YAP-managed CTest registration", 1, true) ~= nil
+      or root_cmake:find("# YAP: BEGIN CTEST SOURCES", 1, true) ~= nil
+    )
+    local register_existing = managed_cmake
+      or (#existing_suites > 0 and not vim.tbl_contains(info.test_systems, system))
     if not register_existing then
       add_missing_samples(root, changes, c_sample_files(), "Add a runnable C example test suite.")
     end
