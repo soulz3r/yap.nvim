@@ -11,7 +11,6 @@ M.health = require("yap.health")
 
 local setup_done = false
 local defaults = {
-  telescope = false,
   keymaps = true,
   projects_dir = M.config.projects_dir,
   highlights = {},
@@ -21,8 +20,13 @@ local defaults = {
 
 function M.setup(opts)
   if setup_done then return M end
+
+  -- Telescope and the project extension are required parts of YAP's picker UI.
+  -- Fail before registering commands or mappings if either dependency is missing.
+  require("telescope")
+  require("telescope._extensions.project")
+  local telescope = require("yap.telescope")
   local config = vim.tbl_deep_extend("force", defaults, opts or {})
-  setup_done = true
   M.options = config
 
   M.c_project.projects_dir = config.projects_dir
@@ -72,19 +76,8 @@ function M.setup(opts)
       ok and vim.log.levels.INFO or vim.log.levels.ERROR, { title = "YAP" })
   end, { desc = "Remove missing projects from the YAP registry" })
 
-  if config.telescope then
-    local ok, telescope = pcall(require, "yap.telescope")
-    if ok then
-      local configured, err = pcall(telescope.setup, config)
-      if not configured then
-        vim.notify("YAP: Telescope integration could not be loaded; native pickers remain available.\n" .. tostring(err),
-          vim.log.levels.WARN, { title = "YAP" })
-      end
-    else
-      vim.notify("YAP: Telescope integration could not be loaded; native pickers remain available.\n" .. tostring(telescope),
-        vim.log.levels.WARN, { title = "YAP" })
-    end
-  end
+  telescope.setup(config)
+  setup_done = true
   return M
 end
 
