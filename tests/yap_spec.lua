@@ -999,7 +999,13 @@ describe("YAP project action consistency", function()
     end
     cmake.configure, cmake.targets = old_configure, old_targets
     dap.available, dap.launch = old_available, old_launch
-    vim.api.nvim_set_current_buf(original_buf)
+    local original_name = vim.api.nvim_buf_get_name(original_buf)
+    local original_exists = original_name == "" or vim.fn.filereadable(original_name) == 1
+    if original_exists then
+      vim.api.nvim_set_current_buf(original_buf)
+    else
+      vim.api.nvim_set_current_buf(vim.api.nvim_create_buf(false, true))
+    end
     vim.api.nvim_set_current_dir(original_cwd)
     vim.api.nvim_buf_delete(buf, { force = true })
     assert.are.equal(vim.fs.normalize(root), vim.fs.normalize(configured))
