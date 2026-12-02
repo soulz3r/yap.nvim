@@ -96,7 +96,7 @@ local function existing_c_test_suites(root)
   return suites
 end
 
-local function existing_cmake_registration(test_root, root, suites)
+local function existing_cmake_registration(test_root, root, suites, exclude_example)
   local test_directory = vim.fs.joinpath(root, "tests")
   local support = c_sources(vim.fs.joinpath(test_directory, "support"), true)
 
@@ -125,6 +125,7 @@ local function existing_cmake_registration(test_root, root, suites)
   lines[#lines + 1] = ")"
 
   for _, suite in ipairs(suites) do
+    if not (exclude_example and suite == "yap_example") then
     local suite_directory = suite == "root" and test_directory or vim.fs.joinpath(test_directory, suite)
     local sources
     if suite == "root" then
@@ -156,6 +157,7 @@ local function existing_cmake_registration(test_root, root, suites)
       lines[#lines + 1] = "endif()"
       lines[#lines + 1] = "add_test(NAME " .. target .. " COMMAND " .. target .. ")"
     end
+    end
   end
 
   lines[#lines + 1] = "# YAP: END CTEST SOURCES"
@@ -168,18 +170,33 @@ local function add_existing_cmake_suites(info, changes)
   local tests_path = vim.fs.joinpath(info.root, "tests", "CMakeLists.txt")
   local tests_old = read(tests_path)
 
+  local suites = existing_c_test_suites(info.root)
+  local has_user_suites = false
+  for _, suite in ipairs(suites) do
+    if suite ~= "yap_example" then has_user_suites = true end
+  end
+
   if tests_old and (tests_old:find("YAP_TEST_SOURCES", 1, true)
     or tests_old:find("YAP_EXAMPLE_TEST_SOURCES", 1, true)
     or tests_old:find("yap_register_c_test_suite", 1, true)
     or tests_old:find("YAP-managed CTest registration", 1, true)) then
+    -- The generated project template already registers its sample suite.
+    -- Keep it untouched until a user adds another suite; then replace the
+    -- managed file with one explicit target per discovered suite.
+    if not has_user_suites and tests_old:find("YAP_EXAMPLE_TEST_SOURCES", 1, true) then
+      return true
+    end
+    local registration = existing_cmake_registration("${CMAKE_CURRENT_SOURCE_DIR}", info.root, suites)
+    if tests_old ~= registration then
     changes[#changes + 1] = {
       path = "tests/CMakeLists.txt",
-      content = existing_cmake_registration("${CMAKE_CURRENT_SOURCE_DIR}", info.root, existing_c_test_suites(info.root)),
+      content = registration,
       operation = "replace",
       reason = "Replace YAP's old all-sources test target with one target per independent suite.",
-      preview = existing_cmake_registration("${CMAKE_CURRENT_SOURCE_DIR}", info.root, existing_c_test_suites(info.root)),
+      preview = registration,
       expected_content = tests_old,
     }
+    end
     local updated = root_old
     local subdir = updated:find("add_subdirectory%s*%(%s*tests%s*%)")
     local include_pos = updated:lower():find("include%s*%(%s*ctest%s*%)")
@@ -199,6 +216,27 @@ local function add_existing_cmake_suites(info, changes)
       }
     end
     return true
+  end
+
+  -- A minimal existing-project registration lives in the root CMake file.
+  -- It already owns the generated example; only append newly discovered
+  -- user suites, and do nothing on repeated setup when none were added.
+  if root_old:find("YAP_EXAMPLE_TEST_SOURCES", 1, true) then
+    if not has_user_suites then return true end
+    local addition = existing_cmake_registration(
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests", info.root, suites, true
+    )
+    if not root_old:find("# YAP: BEGIN CTEST SOURCES", 1, true) then
+      changes[#changes + 1] = {
+        path = "CMakeLists.txt",
+        content = root_old:gsub("%s*$", "") .. "\n\n" .. addition,
+        operation = "replace",
+        reason = "Register newly added C test suites without duplicating YAP's existing sample suite.",
+        preview = addition,
+        expected_content = root_old,
+      }
+      return true
+    end
   end
 
   local explicit_start = root_old:find("# YAP: BEGIN CTEST SOURCES", 1, true)
@@ -570,7 +608,8 @@ function M.plan(root, system)
     local tests_cmake = read(vim.fs.joinpath(root, "tests", "CMakeLists.txt")) or ""
     local root_cmake = read(vim.fs.joinpath(root, "CMakeLists.txt")) or ""
     local managed_cmake = system == "cmake" and (
-      tests_cmake:find("YAP_EXAMPLE_TEST_SOURCES", 1, true) ~= nil
+      root_cmake:find("YAP_EXAMPLE_TEST_SOURCES", 1, true) ~= nil
+      or tests_cmake:find("YAP_EXAMPLE_TEST_SOURCES", 1, true) ~= nil
       or tests_cmake:find("yap_register_c_test_suite", 1, true) ~= nil
       or tests_cmake:find("YAP_TEST_SOURCES", 1, true) ~= nil
       or tests_cmake:find("YAP-managed CTest registration", 1, true) ~= nil
