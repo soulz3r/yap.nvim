@@ -2120,3 +2120,97 @@ describe("YAP change-plan path containment", function()
     vim.fn.delete(outside, "rf")
   end)
 end)
+
+
+describe("YAP workflow reliability follow-ups", function()
+  it("does not guess whether header-only projects use C or C++", function()
+    local root = vim.fn.tempname()
+    vim.fn.mkdir(root .. "/include", "p")
+    assert.are.equal(0, vim.fn.writefile({ "#pragma once", "struct Widget;" }, root .. "/include/widget.h"))
+    local info = require("yap.project_inspection").inspect(root)
+    assert.is_false(info.has_c_sources)
+    assert.is_true(vim.tbl_contains(info.languages, "C/C++ headers"))
+    assert.is_false(vim.tbl_contains(info.languages, "C"))
+    assert.are.same({}, require("yap.test_systems.enable").choices(info.build_system, info))
+    vim.fn.delete(root, "rf")
+  end)
+
+  it("keeps explicit CMake actions available when shell is the preferred build system", function()
+    local root = vim.fn.tempname()
+    vim.fn.mkdir(root .. "/.yap", "p")
+    vim.fn.mkdir(root .. "/build", "p")
+    assert.are.equal(0, vim.fn.writefile({
+      "cmake_minimum_required(VERSION 3.21)", "project(sample C)",
+    }, root .. "/CMakeLists.txt"))
+    assert.are.equal(0, vim.fn.writefile({ "#!/usr/bin/env bash", "exit 0" }, root .. "/build.sh"))
+    assert.are.equal(0, vim.fn.writefile({ "CMAKE_BUILD_TYPE:STRING=Debug" }, root .. "/build/CMakeCache.txt"))
+    assert.are.equal(0, vim.fn.writefile({ '{"version":1,"build_system":"shell"}' }, root .. "/.yap/project.json"))
+    local items = require("yap.actions").project_items(root)
+    local labels = vim.tbl_map(function(item) return item.label end, items)
+    assert.is_true(vim.tbl_contains(labels, "Build and run"))
+    assert.is_true(vim.tbl_contains(labels, "CMake · Build"))
+    assert.is_true(vim.tbl_contains(labels, "CMake · Run"))
+    assert.is_true(vim.tbl_contains(labels, "CMake · Clean"))
+    vim.fn.delete(root, "rf")
+  end)
+
+  it("preserves similarly named user CTest targets unless legacy YAP duplicates are proven", function()
+    local root = vim.fn.tempname()
+    vim.fn.mkdir(root, "p")
+    local ctest = require("yap.test_systems.ctest")
+    local json = vim.json.encode({ tests = {
+      { name = "yap_example_tests" }, { name = "yap_example_tests_2" }, { name = "other_tests" },
+    } })
+    assert.are.same({ "other_tests", "yap_example_tests", "yap_example_tests_2" },
+      ctest._parse_discovered_names(json, root))
+    assert.are.equal(0, vim.fn.writefile({
+      "include(CTest)",
+      "file(GLOB_RECURSE YAP_EXAMPLE_TEST_SOURCES tests/yap_example/*.c)",
+      "add_test(NAME yap_example_tests COMMAND yap_example_tests)",
+      "add_test(NAME yap_example_tests_2 COMMAND yap_example_tests_2)",
+      "add_test(NAME yap_example_tests_3 COMMAND yap_example_tests_3)",
+    }, root .. "/CMakeLists.txt"))
+    local legacy = vim.json.encode({ tests = {
+      { name = "yap_example_tests" }, { name = "yap_example_tests_2" },
+      { name = "yap_example_tests_3" }, { name = "other_tests" },
+    } })
+    assert.are.same({ "other_tests", "yap_example_tests" }, ctest._parse_discovered_names(legacy, root))
+    vim.fn.delete(root, "rf")
+  end)
+
+  it("rejects dangling symlinks before creating their missing external targets", function()
+    if vim.fn.has("win32") == 1 then return end
+    local root = vim.fn.tempname()
+    local outside = root .. "-missing"
+    vim.fn.mkdir(root, "p")
+    local linked, err = vim.uv.fs_symlink(outside, root .. "/escape")
+    if not linked then
+      vim.fn.delete(root, "rf")
+      pending("could not create a dangling symlink for the containment test: " .. tostring(err))
+      return
+    end
+    local plan = require("yap.change_plan").new(root, "unsafe dangling link", {
+      { path = "escape/new.c", operation = "create", content = "int main(void) { return 0; }\\n" },
+    })
+    local ok, message = require("yap.change_plan").validate(plan)
+    assert.is_false(ok)
+    assert.is_truthy(message:find("symlink outside the project", 1, true))
+    assert.is_nil(vim.uv.fs_stat(outside))
+    vim.fn.delete(root, "rf")
+  end)
+
+  it("does not expose the test task when the Tests feature is disabled", function()
+    local root = vim.fn.tempname()
+    vim.fn.mkdir(root .. "/tests", "p")
+    assert.are.equal(0, vim.fn.writefile({ '@test "sample" { true; }' }, root .. "/tests/sample.bats"))
+    local tasks = require("yap.tasks")
+    local old_command = vim.api.nvim_create_user_command
+    vim.api.nvim_create_user_command = function() end
+    tasks.setup({ tests_enabled = false })
+    local names = vim.tbl_map(function(item) return item.name end, tasks.list(root))
+    tasks.setup({ tests_enabled = true })
+    vim.api.nvim_create_user_command = old_command
+    assert.is_false(vim.tbl_contains(names, "test"))
+    vim.fn.delete(root, "rf")
+  end)
+end)
