@@ -206,6 +206,66 @@ local function add_build_files(files, name, build_system, engine)
 	end
 end
 
+local function ctest_registration(name, engine)
+	local library = engine and (name .. "_engine") or (name .. "_core")
+	return join({
+		"# Each test directory is compiled as an independent executable.",
+		"# A suite is registered only when it contains exactly one main() function.",
+		"function(yap_register_c_test_suite suite_name suite_sources)",
+		"\tset(main_count 0)",
+		"\tforeach(source IN LISTS suite_sources)",
+		'\t\tfile(STRINGS "${source}" main_match REGEX "main[ \\t]*[(]")',
+		"\t\tif(main_match)",
+		'\t\t\tmath(EXPR main_count "${main_count} + 1")',
+		"\t\tendif()",
+		"\tendforeach()",
+		"\tif(main_count EQUAL 1)",
+		'\t\tstring(REGEX REPLACE "[^A-Za-z0-9_]" "_" target_suffix "${suite_name}")',
+		'\t\tset(test_target "yap_${target_suffix}_tests")',
+		"\t\tadd_executable(${test_target} ${suite_sources})",
+		"\t\ttarget_link_libraries(${test_target} PRIVATE " .. library .. ")",
+		'\t\tif(CMAKE_C_COMPILER_ID MATCHES "Clang|GNU")',
+		"\t\t\ttarget_compile_options(${test_target} PRIVATE -Wall -Wextra -Wpedantic)",
+		"\t\tendif()",
+		"\t\tadd_test(NAME ${test_target} COMMAND ${test_target})",
+		"\telseif(main_count GREATER 1)",
+		'\t\tmessage(WARNING "Skipping C test suite ${suite_name}: found ${main_count} main() functions; use one test directory per runner.")',
+		"\tendif()",
+		"endfunction()",
+		"",
+		"# Keep YAP's sample suite separate from user-owned test directories.",
+		'file(GLOB_RECURSE YAP_EXAMPLE_TEST_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/yap_example/*.c")',
+		"if(YAP_EXAMPLE_TEST_SOURCES)",
+		"\tadd_executable(" .. name .. "_tests ${YAP_EXAMPLE_TEST_SOURCES})",
+		"\ttarget_link_libraries(" .. name .. "_tests PRIVATE " .. library .. ")",
+		'\tif(CMAKE_C_COMPILER_ID MATCHES "Clang|GNU")',
+		"\t\ttarget_compile_options(" .. name .. "_tests PRIVATE -Wall -Wextra -Wpedantic)",
+		"\tendif()",
+		"\tadd_test(NAME " .. name .. "_tests COMMAND " .. name .. "_tests)",
+		"endif()",
+		"",
+		"# Each direct child directory is an independent user test suite.",
+		'file(GLOB YAP_TEST_SUITE_DIRS LIST_DIRECTORIES true CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/*")',
+		"foreach(YAP_TEST_SUITE_DIR IN LISTS YAP_TEST_SUITE_DIRS)",
+		'\tif(IS_DIRECTORY "${YAP_TEST_SUITE_DIR}")',
+		'\t\tget_filename_component(YAP_TEST_SUITE_NAME "${YAP_TEST_SUITE_DIR}" NAME)',
+		'\t\tif(NOT YAP_TEST_SUITE_NAME STREQUAL "yap_example")',
+		'\t\t\tfile(GLOB_RECURSE YAP_TEST_SUITE_SOURCES CONFIGURE_DEPENDS "${YAP_TEST_SUITE_DIR}/*.c")',
+		"\t\t\tif(YAP_TEST_SUITE_SOURCES)",
+		'\t\t\t\tyap_register_c_test_suite("${YAP_TEST_SUITE_NAME}" "${YAP_TEST_SUITE_SOURCES}")',
+		"\t\t\tendif()",
+		"\t\tendif()",
+		"\tendif()",
+		"endforeach()",
+		"",
+		"# C files placed directly in tests/ form their own suite.",
+		'file(GLOB YAP_ROOT_TEST_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/*.c")',
+		'if(YAP_ROOT_TEST_SOURCES)',
+		'\tyap_register_c_test_suite("root" "${YAP_ROOT_TEST_SOURCES}")',
+		"endif()",
+	})
+end
+
 local function test_files(name, engine)
 	local symbol = name:gsub("[^%w_]", "_")
 	local files = { ["tests/test_main.c"] = join({
@@ -218,30 +278,9 @@ local function test_files(name, engine)
 		"int generated_extra_test(void)", "{", "\treturn 1;", "}",
 	}) }
 	if engine then
-		files["tests/CMakeLists.txt"] = join({
-			"file(GLOB_RECURSE YAP_TEST_SOURCES CONFIGURE_DEPENDS \"${CMAKE_CURRENT_SOURCE_DIR}/*.c\")",
-			"if(YAP_TEST_SOURCES)",
-			"	add_executable(" .. name .. "_tests ${YAP_TEST_SOURCES})",
-			"	target_link_libraries(" .. name .. "_tests PRIVATE " .. name .. "_engine)",
-			"	if(CMAKE_C_COMPILER_ID MATCHES \"Clang|GNU\")",
-			"		target_compile_options(" .. name .. "_tests PRIVATE -Wall -Wextra -Wpedantic)",
-			"	endif()",
-			"	add_test(NAME " .. name .. "_tests COMMAND " .. name .. "_tests)",
-			"endif()",
-		})
+		files["tests/CMakeLists.txt"] = ctest_registration(name, true)
 	else
-		files["tests/CMakeLists.txt"] = join({
-			"# Test sources are discovered recursively so nested suites work without editing this file.",
-			"file(GLOB_RECURSE YAP_TEST_SOURCES CONFIGURE_DEPENDS \"${CMAKE_CURRENT_SOURCE_DIR}/*.c\")",
-			"if(YAP_TEST_SOURCES)",
-			"	add_executable(" .. name .. "_tests ${YAP_TEST_SOURCES})",
-			"	target_link_libraries(" .. name .. "_tests PRIVATE " .. name .. "_core)",
-			"	if(CMAKE_C_COMPILER_ID MATCHES \"Clang|GNU\")",
-			"		target_compile_options(" .. name .. "_tests PRIVATE -Wall -Wextra -Wpedantic)",
-			"	endif()",
-			"	add_test(NAME " .. name .. "_tests COMMAND " .. name .. "_tests)",
-			"endif()",
-		})
+		files["tests/CMakeLists.txt"] = ctest_registration(name, false)
 	end
 	return files
 end
@@ -323,7 +362,7 @@ local function make_files(name, build_system, project_type, test_system)
 	if test_system == "ctest" then
 		vim.list_extend(readme, {
 			"## Tests", "",
-			"Tests live under tests/. CMake discovers every .c file recursively, including nested folders. Keep exactly one main() in the test sources: extend the generated test_main.c with your test functions, or replace it with your own test runner.",
+			"Tests live under tests/. Each direct child directory with C sources and exactly one main() becomes its own CTest executable. The generated example lives in tests/yap_example/ and is built separately from user suites. Add another suite by creating a directory such as tests/terminal/ with its own test entry point; helper .c files inside that directory are compiled with that suite.",
 			"",
 			"    cmake -S . -B build",
 			"    cmake --build build",
