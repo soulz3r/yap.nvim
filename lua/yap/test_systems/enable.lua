@@ -41,6 +41,28 @@ local function c_sample_files()
   }
 end
 
+local function c_sources(directory, recursive)
+  local found, pending = {}, { directory }
+  while #pending > 0 do
+    local current = table.remove(pending)
+    local ok, iterator, state, control = pcall(vim.fs.dir, current)
+    if ok and iterator then
+      for name, kind in iterator, state, control do
+        local path = vim.fs.joinpath(current, name)
+        if kind == "file" and name:match("%.c$") then
+          found[#found + 1] = path
+        elseif recursive and kind == "directory" and name ~= ".git"
+          and name ~= "build" and name ~= "vendor" and name ~= "node_modules"
+        then
+          pending[#pending + 1] = path
+        end
+      end
+    end
+  end
+  table.sort(found)
+  return found
+end
+
 local function existing_c_test_suites(root)
   local directory = vim.fs.joinpath(root, "tests")
   if vim.fn.isdirectory(directory) ~= 1 then return {} end
@@ -59,16 +81,14 @@ local function existing_c_test_suites(root)
   end
 
   local suites = {}
-  local root_sources = vim.fn.globpath(directory, "*.c", false, true)
+  local root_sources = c_sources(directory, false)
   if has_one_main(root_sources) then suites[#suites + 1] = "root" end
 
   local ok, iterator, state, control = pcall(vim.fs.dir, directory)
   if not ok or not iterator then return suites end
   for name, kind in iterator, state, control do
     if kind == "directory" and name ~= "support" then
-      local sources = vim.fs.find(function(file) return file:match("%.c$") ~= nil end, {
-        path = vim.fs.joinpath(directory, name), type = "file",
-      })
+      local sources = c_sources(vim.fs.joinpath(directory, name), true)
       if has_one_main(sources) then suites[#suites + 1] = name end
     end
   end
@@ -78,10 +98,7 @@ end
 
 local function existing_cmake_registration(test_root, root, suites)
   local test_directory = vim.fs.joinpath(root, "tests")
-  local support = vim.fs.find(function(path) return path:match("%.c$") ~= nil end, {
-    path = vim.fs.joinpath(test_directory, "support"), type = "file",
-  })
-  table.sort(support)
+  local support = c_sources(vim.fs.joinpath(test_directory, "support"), true)
 
   local function relative_sources(paths)
     local result = {}
@@ -111,11 +128,9 @@ local function existing_cmake_registration(test_root, root, suites)
     local suite_directory = suite == "root" and test_directory or vim.fs.joinpath(test_directory, suite)
     local sources
     if suite == "root" then
-      sources = vim.fn.globpath(suite_directory, "*.c", false, true)
+      sources = c_sources(suite_directory, false)
     else
-      sources = vim.fs.find(function(path) return path:match("%.c$") ~= nil end, {
-        path = suite_directory, type = "file",
-      })
+      sources = c_sources(suite_directory, true)
     end
     local relative = relative_sources(sources)
     if #relative > 0 then
@@ -561,8 +576,8 @@ function M.plan(root, system)
       or tests_cmake:find("YAP-managed CTest registration", 1, true) ~= nil
       or root_cmake:find("# YAP: BEGIN CTEST SOURCES", 1, true) ~= nil
     )
-    local register_existing = #existing_suites > 0
-      and (not vim.tbl_contains(info.test_systems, system) or managed_cmake)
+    local register_existing = managed_cmake
+      or (#existing_suites > 0 and not vim.tbl_contains(info.test_systems, system))
     if not register_existing then
       add_missing_samples(root, changes, c_sample_files(), "Add a runnable C example test suite.")
     end
