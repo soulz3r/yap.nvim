@@ -48,6 +48,7 @@ function M.setup(opts)
       tasks = config.tasks.enabled ~= false,
       cmake = config.cmake.enabled ~= false,
       dap = config.dap.enabled ~= false,
+      symbols = config.symbols.enabled ~= false,
     },
   })
   M.tasks.setup(vim.tbl_extend("force", config.tasks, { keymaps = config.keymaps }))
