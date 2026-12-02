@@ -305,7 +305,6 @@ function M.palette_items(opts)
       { label = "C · Project information", description = "Inspect compile metadata and attached language servers", run = function() vim.cmd("CProjectInfo") end },
       { label = "C · Format buffer", description = "Format the current buffer with clang-format", run = function() vim.cmd("CFormat") end },
       { label = "C · Format includes", description = "Deduplicate and group the include block", run = function() vim.cmd("CIncludeFormat") end },
-      { label = "C · Format buffer", description = "Format with clang-format", run = function() vim.cmd("CFormat") end },
       { label = "C · Browse symbols", description = "Browse document symbols", run = function() vim.cmd("YapSymbols") end },
     }
     if ft == "c" then
