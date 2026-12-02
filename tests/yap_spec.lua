@@ -1604,7 +1604,7 @@ describe("YAP CTest lifecycle", function()
       if change.path == "tests/CMakeLists.txt" then refreshed_tests = change.content end
     end
     assert.is_truthy(refreshed_tests)
-    assert.is_truthy(refreshed_tests:find('"\${YAP_TEST_ROOT}/unit/test_main.c"', 1, true))
+    assert.is_truthy(refreshed_tests:find('"${YAP_TEST_ROOT}/unit/test_main.c"', 1, true))
     assert.is_true(require("yap.change_plan").apply(refresh))
 
     local cmake, ctest = vim.fn.exepath("cmake"), vim.fn.exepath("ctest")
