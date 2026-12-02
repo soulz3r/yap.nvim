@@ -89,11 +89,5 @@ function M.prune()
   if type(d._ignored)=="table" then for root in pairs(d._ignored) do if vim.fn.isdirectory(root)~=1 then d._ignored[root]=nil end end end
   return write(d),n
 end
-function M.status(root)
-  root=root or vim.api.nvim_buf_get_name(0); if root=="" then root=vim.fn.getcwd() end
-  local markers={".yap/project.json",".git","compile_commands.json","compile_flags.txt","CMakeLists.txt","meson.build","GNUmakefile","makefile","Makefile","build.sh","build.bat","build_all.sh","build_all.bat","build.ninja"}
-  local dir=vim.fn.isdirectory(root)==1 and root or vim.fs.dirname(root); local project=vim.fs.root(dir,markers)
-  return project and ("󰉋 "..vim.fn.fnamemodify(project,":t")) or ""
-end
 function M.touch(root) return M.update(root,{last_opened=os.time()}) end
 return M
