@@ -344,7 +344,7 @@ local function make_files(name, build_system, project_type, test_system)
 	if test_system == "ctest" then
 		vim.list_extend(readme, {
 			"## Tests", "",
-			"Tests live under tests/. Each direct child directory with C sources and exactly one main() becomes its own CTest executable. The generated example lives in tests/yap_example/ and is built separately from user suites. Add another suite by creating a directory such as tests/terminal/ with its own test entry point; helper .c files inside that directory are compiled with that suite.",
+			"Tests live under tests/. Each direct child directory with C sources and exactly one main() becomes its own CTest executable. The generated example lives in tests/yap_example/ and is built separately from user suites. Add another suite by creating a directory such as tests/terminal/ with its own test entry point, then choose **Add another test suite** in YAP to refresh the explicit CMake source list. Helper .c files inside that directory are compiled with that suite.",
 			"",
 			"    cmake -S . -B build",
 			"    cmake --build build",
