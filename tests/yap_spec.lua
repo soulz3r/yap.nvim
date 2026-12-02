@@ -197,6 +197,15 @@ describe("YAP project templates", function()
     local readme = table.concat(vim.fn.readfile(vim.fs.joinpath(project, "README.md")), "\\n")
     assert.is_truthy(readme:find("bash build.sh", 1, true))
     assert.is_truthy(readme:find("bash clean.sh", 1, true))
+
+    -- Project generation opens src/main.c. Close that buffer before deleting
+    -- its backing project directory so later tests cannot restore a stale path.
+    local generated_buf = vim.api.nvim_get_current_buf()
+    local scratch = vim.api.nvim_create_buf(false, true)
+    vim.api.nvim_set_current_buf(scratch)
+    if vim.api.nvim_buf_is_valid(generated_buf) then
+      vim.api.nvim_buf_delete(generated_buf, { force = true })
+    end
     vim.fn.delete(parent, "rf")
   end)
 end)
