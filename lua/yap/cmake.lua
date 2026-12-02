@@ -1,10 +1,28 @@
 local M = {}
 local projects = require("yap.projects")
--- Compatibility facade: all operations share YAP's project process engine and output UI.
+
+-- CMake operations share YAP's project process engine and output UI.
 function M.configure(path) return projects.configure(path) end
-function M.build(path) return projects.build(path) end
-function M.clean(path) return require("yap.actions").clean(projects.get_root(path)) end
-function M.run(path, args) return projects.run(path, args) end
+function M.build(path) return projects.build_cmake(path) end
+
+function M.clean(path)
+  local root = projects.get_root(path)
+  if vim.fn.exepath("cmake") == "" then
+    return vim.notify("cmake is not installed or available in PATH.", vim.log.levels.ERROR, { title = "YAP CMake" })
+  end
+  if not require("yap.tasks").can_clean(root, "cmake") then
+    return vim.notify("Configure this CMake project before cleaning its build directory.", vim.log.levels.INFO, { title = "YAP CMake" })
+  end
+  vim.ui.select({ { label = "Cancel", confirm = false }, { label = "Clean CMake build", confirm = true } }, {
+    prompt = "Clean the CMake build directory?\n" .. root .. "\nGenerated binaries and object files will be removed; the CMake cache and project sources are kept.",
+    format_item = function(item) return item.label end,
+  }, function(choice)
+    if choice and choice.confirm then projects.clean_cmake(root) end
+  end)
+end
+
+function M.run(path) return projects.run_cmake(path) end
+
 function M.test(path)
   local root = projects.get_root(path)
   local ctest = require("yap.test_systems.ctest")
@@ -13,6 +31,7 @@ function M.test(path)
   end
   return ctest.run(root)
 end
+
 function M.targets(path)
   local root = projects.get_root(path)
   local config = require("yap.project_config").load(root)
@@ -24,6 +43,7 @@ function M.targets(path)
   if cmake == "" then return vim.notify("cmake is not installed or available in PATH", vim.log.levels.ERROR) end
   return projects.run_task({ command = cmake, args = { "--build", directory, "--target", "help" } }, root)
 end
+
 function M.setup(opts)
   opts = opts or {}
   if opts.enabled == false then return end
@@ -32,6 +52,9 @@ function M.setup(opts)
     YapCMakeClean = M.clean, YapCMakeTargets = M.targets,
   }
   if opts.tests_enabled ~= false then commands.YapCMakeTest = M.test end
-  for name, callback in pairs(commands) do vim.api.nvim_create_user_command(name, callback, { desc = name:gsub("YapCMake", "CMake ") }) end
+  for name, callback in pairs(commands) do
+    vim.api.nvim_create_user_command(name, callback, { desc = name:gsub("YapCMake", "CMake ") })
+  end
 end
+
 return M
