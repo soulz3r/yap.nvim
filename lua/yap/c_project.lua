@@ -220,6 +220,8 @@ local function ctest_registration(name, engine)
 		"\t\tendif()",
 		"\tendforeach()",
 		"\tif(main_count EQUAL 1)",
+		'\t\tfile(GLOB_RECURSE YAP_SHARED_TEST_SUPPORT CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/support/*.c")',
+		"\t\tlist(APPEND suite_sources ${YAP_SHARED_TEST_SUPPORT})",
 		'\t\tstring(REGEX REPLACE "[^A-Za-z0-9_]" "_" target_suffix "${suite_name}")',
 		'\t\tset(test_target "yap_${target_suffix}_tests")',
 		"\t\tadd_executable(${test_target} ${suite_sources})",
