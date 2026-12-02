@@ -43,8 +43,15 @@ function M.check()
   executable("ninja", false)
   executable("meson", false)
 
-  local ok_telescope = pcall(require, "telescope")
-  report(ok_telescope and "ok" or "info", ok_telescope and "Telescope is available." or "Telescope is not installed; native pickers remain available.")
+  local telescope_ok, telescope = pcall(require, "telescope")
+  local project_ok, project = pcall(require, "telescope._extensions.project")
+  if telescope_ok and project_ok then
+    report("ok", "Telescope and telescope-project are available.")
+  else
+    report("error", "Telescope and telescope-project are required. Install nvim-telescope/telescope.nvim and nvim-telescope/telescope-project.nvim.")
+    if not telescope_ok then report("error", "Could not load Telescope: " .. tostring(telescope)) end
+    if not project_ok then report("error", "Could not load telescope-project: " .. tostring(project)) end
+  end
 
   local registry_ok, registry = pcall(require, "yap.project_registry")
   if registry_ok then
