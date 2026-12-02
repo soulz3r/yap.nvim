@@ -76,8 +76,8 @@ function M.detect(root, config)
   local configured_build = vim.fs.relpath(root, build_directory(root))
   local cmake_lists = find_cmake_lists(root, configured_build)
   local ignored = ignored_cmake_directories
-  local testing_enabled, test_registered, non_yap_test_registered, yap_managed, yap_example_managed, yap_bash_managed =
-    false, false, false, false, false, false
+  local testing_enabled, test_registered, non_yap_test_registered, yap_managed, yap_example_managed, yap_bash_managed, yap_dynamic_suites =
+    false, false, false, false, false, false, false
   local function has_non_yap_registration(content)
     local lines, index = vim.split(content, "\n", { plain = true }), 1
     while index <= #lines do
@@ -112,6 +112,7 @@ function M.detect(root, config)
     if not in_build and not ignored[first] then
       local content = table.concat(vim.fn.readfile(path), "\n"):lower()
       if content:find("yap_example_test_sources", 1, true) then yap_example_managed = true end
+      if content:find("yap_test_suite_dirs", 1, true) then yap_dynamic_suites = true end
       if content:find("yap_bash_example", 1, true) then yap_bash_managed = true end
       if content:find("project_test_sources", 1, true)
         or (relative == "tests/CMakeLists.txt" and content:find("test_sources", 1, true)) then
@@ -133,9 +134,11 @@ function M.detect(root, config)
   if yap_example_managed or yap_managed or yap_bash_managed then
     local live_yap_suite = false
     if yap_example_managed then
-      -- Legacy YAP sample registrations compile only tests/yap_example/*.c.
-      live_yap_suite = live_yap_suite
-        or has_c_test_source(vim.fs.joinpath(root, "tests", "yap_example"))
+      -- New generated projects register each test directory independently.
+      -- Legacy projects still register only tests/yap_example/*.c.
+      local directory = yap_dynamic_suites and vim.fs.joinpath(root, "tests")
+        or vim.fs.joinpath(root, "tests", "yap_example")
+      live_yap_suite = live_yap_suite or has_c_test_source(directory)
     end
     if yap_managed then
       -- Generated CMake templates discover C sources recursively below tests/.
