@@ -296,23 +296,10 @@ function M.setup(opts)
   opts = opts or {}
   projects_dir = opts.projects_dir or require("yap.config").projects_dir
   features = vim.tbl_deep_extend("force", { tests = true, cmake = true }, opts.features or {})
-  vim.api.nvim_create_user_command("YapActions", action_palette, { desc = "Browse YAP actions" })
-  vim.api.nvim_create_user_command("YapProjects", project_picker, { desc = "Choose a YAP project" })
   vim.api.nvim_create_user_command("YapProjectsAdd", function(args)
     add_project(args.args ~= "" and args.args or vim.fn.getcwd())
   end, { nargs = "?", complete = "dir", desc = "Add a directory to the YAP project list" })
-  if opts.keymaps == false then return end
-  local map = function(lhs, rhs, desc)
-    vim.keymap.set("n", lhs, rhs, { silent = true, desc = "YAP: " .. desc })
-  end
-  -- Keep only the actions used constantly on direct mappings. Everything
-  -- else is available from the contextual action palette.
-  map("<leader>pa", action_palette, "Action palette")
-  map("<leader>pp", project_picker, "Project picker")
-  map("<leader>pr", run, "Build and run")
-  map("<leader>pb", projects.build, "Build")
-  map("<leader>ps", projects.stop, "Stop process")
-  if features.tests then map("<leader>pt", function() require("yap.tests").open() end, "Project tests") end
+
 end
 
 M.open = action_palette
