@@ -21,13 +21,14 @@ A focused Neovim project workflow for building, running, and testing C/C++ proje
 
 ## Installation
 
+YAP requires Neovim 0.11 or newer.
+
 With lazy.nvim:
 
 ```lua
 {
   "soulz3r/yap.nvim",
   dependencies = {
-    "nvim-lua/plenary.nvim",
     "nvim-telescope/telescope.nvim",
     "nvim-telescope/telescope-project.nvim",
   },
