@@ -26,7 +26,10 @@ local function safe_destination(root, relative)
   local current = root
   for part in relative:gmatch("[^/]+") do
     current = vim.fs.joinpath(current, part)
+    local stat = vim.uv.fs_lstat(current)
     local real = vim.uv.fs_realpath(current)
+    -- Reject dangling links too: a later write could create their external target.
+    if stat and stat.type == "link" and not real then return false end
     if real and not within(root_real, real) then return false end
   end
   return true
@@ -57,7 +60,7 @@ function M.validate(plan)
     if type(change.content) ~= "string" then return false, "Missing content for " .. relative end
     local path = vim.fs.joinpath(plan.root, relative)
     if not safe_destination(plan.root, relative) then
-      return false, "Refusing to write through a symlink outside the project: " .. relative
+      return false, "Refusing to write through a symlink outside the project or with an unresolved target: " .. relative
     end
     if change.operation == "create" and exists(path) then
       return false, "Refusing to overwrite existing path: " .. relative
