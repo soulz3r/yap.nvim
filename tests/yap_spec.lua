@@ -157,18 +157,18 @@ describe("YAP project templates", function()
     assert.is_truthy(cmake["engine/CMakeLists.txt"]:find("GLOB_RECURSE ENGINE_SOURCES CONFIGURE_DEPENDS src/*.c", 1, true))
   end)
 
-  it("generates optional recursive CTest templates only for CMake", function()
+  it("generates isolated CTest suites only for CMake", function()
     local app = assert(generator.render("sample", "cmake", "application", "ctest"))
     assert.is_truthy(app["CMakeLists.txt"]:find("include(CTest)", 1, true))
     assert.is_truthy(app["CMakeLists.txt"]:find("add_subdirectory(tests)", 1, true))
-    assert.is_truthy(app["tests/CMakeLists.txt"]:find("GLOB_RECURSE YAP_TEST_SOURCES CONFIGURE_DEPENDS", 1, true))
-    assert.is_truthy(app["tests/test_main.c"])
+    assert.is_truthy(app["tests/CMakeLists.txt"]:find("YAP_TEST_SUITE_DIRS", 1, true))
+    assert.is_truthy(app["tests/yap_example/test_main.c"])
     assert.is_nil(generator.render("sample", "make", "application", "ctest"))
 
     local engine = assert(generator.render("sample", "cmake", "engine_testbed", "ctest"))
     assert.is_truthy(engine["CMakeLists.txt"]:find("include(CTest)", 1, true))
     assert.is_truthy(engine["tests/CMakeLists.txt"]:find("GLOB_RECURSE YAP_TEST_SOURCES CONFIGURE_DEPENDS", 1, true))
-    assert.is_truthy(engine["tests/test_main.c"])
+    assert.is_truthy(engine["tests/yap_example/test_main.c"])
     assert.is_truthy(engine["engine/CMakeLists.txt"]:find("GLOB_RECURSE ENGINE_SOURCES CONFIGURE_DEPENDS src/*.c", 1, true))
     local make = assert(generator.render("sample", "make", "application"))
     assert.is_truthy(make["tests/run.sh"])
@@ -1735,8 +1735,8 @@ describe("YAP CTest lifecycle", function()
     end
 
     -- Replace YAP's example runner with a user-owned runner and nested helper.
-    vim.fn.delete(root .. "/tests/test_main.c")
-    vim.fn.delete(root .. "/tests/nested/extra_test.c")
+    vim.fn.delete(root .. "/tests/yap_example/test_main.c")
+    vim.fn.delete(root .. "/tests/yap_example/nested/extra_test.c")
     vim.fn.mkdir(root .. "/tests/unit", "p")
     vim.fn.mkdir(root .. "/tests/support", "p")
     assert.are.equal(0, vim.fn.writefile({
