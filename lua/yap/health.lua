@@ -31,8 +31,6 @@ function M.check()
 
   executable("git", false)
   executable("clang", false)
-  executable("clangd", false)
-  executable("clang-format", false)
   executable("cc", false)
   executable("bash", false)
   executable("cmake", false)
@@ -41,13 +39,9 @@ function M.check()
   executable("gmake", false)
   executable("ninja", false)
   executable("meson", false)
-  executable("lldb-dap", false)
-  executable("codelldb", false)
 
   local ok_telescope = pcall(require, "telescope")
   report(ok_telescope and "ok" or "info", ok_telescope and "Telescope is available." or "Telescope is not installed; native pickers remain available.")
-  local ok_dap = pcall(require, "dap")
-  report(ok_dap and "ok" or "info", ok_dap and "nvim-dap is available." or "nvim-dap is not installed; debugging actions are disabled.")
 
   local registry_ok, registry = pcall(require, "yap.project_registry")
   if registry_ok then

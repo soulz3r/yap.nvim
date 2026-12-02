@@ -4,7 +4,7 @@ local registry = require("yap.project_registry")
 local discovery = require("yap.project_discovery")
 
 local projects_dir
-local features = { tests = true, tasks = true, cmake = true, dap = true, symbols = true }
+local features = { tests = true, cmake = true }
 
 local function notify_error(message)
   vim.notify(message, vim.log.levels.ERROR, { title = "YAP" })
@@ -82,7 +82,7 @@ local function open_directory(root)
 end
 
 local function confirm_cleanup(root, rebuild)
-  if not require("yap.tasks").can_clean(root, projects.detect_build_system(root)) then
+  if not require("yap.clean").can_clean(root, projects.detect_build_system(root)) then
     return vim.notify("This project has no detected clean script or build-system clean target.", vim.log.levels.INFO, { title = "YAP" })
   end
   local action = rebuild and "clean and rebuild" or "clean"
@@ -134,7 +134,6 @@ function M.project_items(root)
   local info = require("yap.project_inspection").inspect(root)
   local build_system = info.build_system
   local metadata = registry.get(root) or {}
-  local config = require("yap.project_config").load(root) or {}
 
   if build_system then
     local _, available_executables = projects.list_executables(root)
@@ -142,7 +141,7 @@ function M.project_items(root)
       { label = "Build and run", description = "Build the project, then launch its executable", run = function() run(root) end },
       { label = "Build only", description = "Compile without running", run = function() projects.build(root) end },
     })
-    if require("yap.tasks").can_clean(root) then
+    if require("yap.clean").can_clean(root) then
       vim.list_extend(items, {
         { label = "Clean", description = "Confirm, then run the project clean script or target", run = function() confirm_cleanup(root, false) end },
         { label = "Clean and rebuild", description = "Confirm before cleaning generated files and rebuilding", run = function() confirm_cleanup(root, true) end },
@@ -153,10 +152,6 @@ function M.project_items(root)
     end
     if build_system == "shell" then
       items[#items + 1] = { label = "Choose build script", description = "Select a project shell build script", run = function() build_script(root) end }
-    end
-    local dap_ok, dap = pcall(require, "yap.dap")
-    if features.dap and dap_ok and dap.available and dap.available() then
-      items[#items + 1] = { label = "Build and debug", description = "Build the project and launch nvim-dap", run = function() dap.launch(root) end }
     end
   end
 
@@ -185,17 +180,13 @@ function M.project_items(root)
     }
   end
 
-  if features.tasks and config and type(config.tasks) == "table" and next(config.tasks) then
-    items[#items + 1] = { label = "Run project tasks", description = "Open tasks defined in .yap/project.json", run = function() require("yap.tasks").open(root) end }
-  end
-
   if features.cmake and info.has_cmake then
     local cmake = require("yap.cmake")
     items[#items + 1] = { label = "CMake · Configure", description = "Configure the existing CMake build directory", run = function() cmake.configure(root) end }
     if build_system ~= "cmake" then
       items[#items + 1] = { label = "CMake · Build", description = "Build with CMake, even when another build system is preferred", run = function() cmake.build(root) end }
       items[#items + 1] = { label = "CMake · Run", description = "Build with CMake, then run its executable", run = function() cmake.run(root) end }
-      if require("yap.tasks").can_clean(root, "cmake") then
+      if require("yap.clean").can_clean(root, "cmake") then
         items[#items + 1] = { label = "CMake · Clean", description = "Confirm, then clean the CMake build directory", run = function() cmake.clean(root) end }
       end
     end
@@ -294,51 +285,6 @@ function M.palette_items(opts)
     end
   end
 
-  local ft = vim.bo.filetype
-  if vim.tbl_contains({ "c", "cpp", "h", "hpp", "hh", "hxx" }, ft) then
-    local c_items = {
-      { label = "C · Change directory to file", description = "Set the working directory to the current file's folder", run = function() vim.cmd("YapCwdFile") end },
-      { label = "C · Change directory to Git root", description = "Set the working directory to the nearest Git root", run = function() vim.cmd("YapCwdGit") end },
-      { label = "C · Copy file path", description = "Copy the current file's absolute path", run = function() vim.cmd("YapCopyPath") end },
-      { label = "C · Switch source/header", description = "Open the matching implementation or header", run = function() vim.cmd("CSwitchHeader") end },
-      { label = "C · Insert include", description = "Insert an include directive at the cursor", run = function() vim.cmd("YapInsertInclude") end },
-      { label = "C · Project information", description = "Inspect compile metadata and attached language servers", run = function() vim.cmd("CProjectInfo") end },
-      { label = "C · Format buffer", description = "Format the current buffer with clang-format", run = function() vim.cmd("CFormat") end },
-      { label = "C · Format includes", description = "Deduplicate and group the include block", run = function() vim.cmd("CIncludeFormat") end },
-    }
-    if features.symbols then
-      c_items[#c_items + 1] = { label = "C · Browse symbols", description = "Browse document symbols", run = function() vim.cmd("YapSymbols") end }
-    end
-    if ft == "c" then
-      vim.list_extend(c_items, {
-        { label = "C · Create module", description = "Preview and create a matching header/source pair", run = function()
-          vim.ui.input({ prompt = "New C module name: " }, function(name)
-            if name and vim.trim(name) ~= "" then vim.cmd("CNewModule " .. vim.fn.fnameescape(vim.trim(name))) end
-          end)
-        end },
-        { label = "C · Extract definition", description = "Create a function definition stub from a header declaration", run = function() vim.cmd("CExtractDefinition") end },
-        { label = "C · Struct initializer", description = "Generate designated fields for the struct under the cursor", run = function() vim.cmd("CStructInit") end },
-      })
-    end
-    vim.list_extend(items, c_items)
-  end
-  if #vim.lsp.get_clients({ bufnr = 0 }) > 0 then
-    vim.list_extend(items, {
-      { label = "LSP · Go to definition", description = "Jump to the symbol definition", run = vim.lsp.buf.definition },
-      { label = "LSP · Go to declaration", description = "Jump to the symbol declaration", run = vim.lsp.buf.declaration },
-      { label = "LSP · Find references", description = "List all references to the symbol", run = vim.lsp.buf.references },
-      { label = "LSP · Go to implementation", description = "Jump to an implementation", run = vim.lsp.buf.implementation },
-      { label = "LSP · Hover documentation", description = "Show documentation for the symbol under the cursor", run = vim.lsp.buf.hover },
-      { label = "LSP · Signature help", description = "Show the current function signature", run = vim.lsp.buf.signature_help },
-      { label = "LSP · Type definition", description = "Jump to the symbol's type definition", run = vim.lsp.buf.type_definition },
-      { label = "LSP · Code action", description = "Show available code actions", run = vim.lsp.buf.code_action },
-      { label = "LSP · Rename symbol", description = "Rename the symbol across the project", run = vim.lsp.buf.rename },
-      { label = "LSP · Format buffer", description = "Format the current buffer with the language server", run = function() vim.lsp.buf.format({ async = true }) end },
-      { label = "LSP · Workspace symbols", description = "Search symbols across the workspace", run = vim.lsp.buf.workspace_symbol },
-      { label = "LSP · Document symbols", description = "Browse symbols in the current document", run = vim.lsp.buf.document_symbol },
-      { label = "LSP · Show diagnostics", description = "Show diagnostics at the cursor", run = vim.diagnostic.open_float },
-    })
-  end
   return items
 end
 
@@ -351,7 +297,7 @@ end
 function M.setup(opts)
   opts = opts or {}
   projects_dir = opts.projects_dir or require("yap.config").projects_dir
-  features = vim.tbl_deep_extend("force", { tests = true, tasks = true, cmake = true, dap = true, symbols = true }, opts.features or {})
+  features = vim.tbl_deep_extend("force", { tests = true, cmake = true }, opts.features or {})
   vim.api.nvim_create_user_command("YapActions", action_palette, { desc = "Browse YAP actions" })
   vim.api.nvim_create_user_command("YapProjects", project_picker, { desc = "Choose a YAP project" })
   vim.api.nvim_create_user_command("YapProjectsAdd", function(args)
@@ -369,7 +315,6 @@ function M.setup(opts)
   map("<leader>pb", projects.build, "Build")
   map("<leader>ps", projects.stop, "Stop process")
   if features.tests then map("<leader>pt", function() require("yap.tests").open() end, "Project tests") end
-  if features.dap then map("<leader>pd", function() require("yap.dap").launch() end, "Build and debug") end
 end
 
 M.open = action_palette
