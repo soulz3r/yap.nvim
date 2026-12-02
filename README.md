@@ -14,8 +14,8 @@ A focused Neovim project workflow for building, running, and testing C/C++ proje
 - Manage project folders, clone GitHub repositories, and inspect detected build/test configuration.
 - No Git workflow integration: YAP does not expose status, staging, commits, branches, diffs, or other Git operations. Git is used only by the clone action.
 - Display process output in a floating window and stop running processes.
+- Telescope-backed action and project pickers are a required part of the interface.
 - Optional native CMake configure/build/run/clean/CTest actions.
-- Optional Telescope project picker. The core works without Telescope.
 
 ## Installation
 
@@ -24,18 +24,20 @@ With lazy.nvim:
 ```lua
 {
   "soulz3r/yap.nvim",
+  dependencies = {
+    "nvim-lua/plenary.nvim",
+    "nvim-telescope/telescope.nvim",
+    "nvim-telescope/telescope-project.nvim",
+  },
   config = function()
     require("yap").setup({
       projects_dir = vim.fn.expand("~/projects"),
-      telescope = false,
     })
   end,
 }
 ```
 
-Set `projects_dir` to your preferred project directory. If omitted, YAP uses `PROJECTS_DIR`, `D:/config/projects` on Windows, or `~/projects` elsewhere.
-
-Telescope integration is disabled by default. To enable it, set `telescope = true` and install `nvim-telescope/telescope.nvim` and `nvim-telescope/telescope-project.nvim`.
+Telescope and `telescope-project.nvim` are required. YAP uses them for its action palette and project pickers; there is no native-picker fallback or `telescope` toggle. Set `projects_dir` to your preferred project directory. If omitted, YAP uses `PROJECTS_DIR`, `D:/config/projects` on Windows, or `~/projects` elsewhere.
 
 ## Keymaps
 
@@ -44,13 +46,13 @@ YAP keeps the everyday workflow small:
 | Keymap | Action |
 |---|---|
 | `<leader>pa` | Open the YAP action palette |
-| `<leader>pp` | Pick a project and switch to it (most recently opened first) |
+| `<leader>pp` | Open the YAP project picker |
 | `<leader>pr` | Build and run |
 | `<leader>pb` | Build only |
 | `<leader>pt` | Open project tests |
 | `<leader>ps` | Stop the active process |
 
-`<leader>pp` is deliberately just a project switcher: it lists the most recently opened or picked project first, and choosing one changes the working directory without opening another menu. If there is no recent project, YAP falls back to the discovered projects in the configured projects directory. The action palette contains project generation and cloning, project-list management, configure/build/run/test/clean actions, executable and build-script selection, and project inspection. A successful CMake configuration returns you to the project's action picker so you can continue immediately.
+The action palette contains project generation and cloning, project-list management, configure/build/run/test/clean actions, executable and build-script selection, and project inspection. Project-specific actions are shown after choosing a project. A successful CMake configuration returns you to the project's action picker so you can continue immediately.
 
 Set `keymaps = false` to disable YAP's mappings while keeping commands available.
 
@@ -65,7 +67,7 @@ Set `keymaps = false` to disable YAP's mappings while keeping commands available
 - `:YapTest [filter]`: run all tests or filter the selected test system.
 - `:YapCMakeConfigure`, `:YapCMakeBuild`, `:YapCMakeRun`, `:YapCMakeClean`, `:YapCMakeTest`: explicit CMake workflow commands.
 - `:YapInspect`: inspect detected build systems, test systems, and available tools.
-- `:YapHealth`: check required and optional build/test tools.
+- `:YapHealth`: check required picker dependencies and optional build/test tools.
 - `:YapProjectsClear`: clear saved project entries without deleting project folders.
 - `:YapProjectsPrune`: remove entries for missing project folders.
 
