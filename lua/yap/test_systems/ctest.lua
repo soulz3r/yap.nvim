@@ -311,7 +311,7 @@ function M.discover_async(root, callback)
       if configure.code ~= 0 then
         return callback({}, vim.trim((configure.stderr or "") .. "\n" .. (configure.stdout or "")))
       end
-      vim.system({ ctest, "--test-dir", directory, "--show-only=json-v1" }, { cwd = root, text = true }, function(result)
+      vim.system(discovery_command(ctest, directory), { cwd = root, text = true }, function(result)
         vim.schedule(function()
           if result.code ~= 0 then return callback({}, vim.trim(result.stderr or "CTest test discovery failed")) end
           local names, err = parse_discovered_names(result.stdout, root)
