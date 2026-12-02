@@ -613,14 +613,6 @@ describe("YAP Telescope interface", function()
     modules["telescope.pickers"] = { new = function() return { find = function() end } end }
     modules["telescope.config"] = { values = { generic_sorter = function() return {} end } }
     modules["telescope.themes"] = { get_dropdown = function() return {} end }
-    --
-      ["telescope.actions"] = { select_default = { replace = function() end }, close = function() end },
-      ["telescope.actions.state"] = { get_selected_entry = function() end, get_current_line = function() return "" end },
-      ["telescope.finders"] = { new_table = function(opts) return opts end },
-      ["telescope.pickers"] = { new = function() return { find = function() end } end },
-      ["telescope.config"] = { values = { generic_sorter = function() return {} end } },
-      ["telescope.themes"] = { get_dropdown = function() return {} end },
-    }
     local previous = {}
     for name, module in pairs(modules) do
       previous[name] = package.loaded[name]
