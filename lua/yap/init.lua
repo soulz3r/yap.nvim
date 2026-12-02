@@ -37,7 +37,6 @@ function M.setup(opts)
     tests_enabled = config.tests.enabled ~= false,
   }))
   M.actions.setup({
-    keymaps = config.keymaps,
     projects_dir = config.projects_dir,
     features = {
       tests = config.tests.enabled ~= false,
@@ -76,7 +75,7 @@ function M.setup(opts)
       ok and vim.log.levels.INFO or vim.log.levels.ERROR, { title = "YAP" })
   end, { desc = "Remove missing projects from the YAP registry" })
 
-  telescope.setup(config)
+  telescope.setup(vim.tbl_extend("force", config, { tests_enabled = config.tests.enabled ~= false }))
   setup_done = true
   return M
 end
