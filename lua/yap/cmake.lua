@@ -33,15 +33,6 @@ function M.setup(opts)
   }
   if opts.tests_enabled ~= false then commands.YapCMakeTest = M.test end
   for name, callback in pairs(commands) do vim.api.nvim_create_user_command(name, callback, { desc = name:gsub("YapCMake", "CMake ") }) end
-  if opts.keymaps ~= false then
-    vim.keymap.set("n", "<leader>mc", M.configure, { desc = "CMake: Configure project" })
-    vim.keymap.set("n", "<leader>mb", M.build, { desc = "CMake: Build project" })
-    vim.keymap.set("n", "<leader>mr", M.run, { desc = "CMake: Run project" })
-    vim.keymap.set("n", "<leader>mC", M.clean, { desc = "CMake: Clean project" })
-    if opts.tests_enabled ~= false then
-      vim.keymap.set("n", "<leader>mt", M.test, { desc = "CMake: Run tests" })
-    end
-    vim.keymap.set("n", "<leader>mT", M.targets, { desc = "CMake: List targets" })
-  end
+d
 end
 return M
