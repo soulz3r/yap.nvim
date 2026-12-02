@@ -92,6 +92,5 @@ function M.setup(opts)
   opts = opts or {}
   if opts.enabled == false then return end
   vim.api.nvim_create_user_command("YapSymbols", function() M.open() end, { desc = "Browse current C/C++ document symbols" })
-d
 end
 return M
