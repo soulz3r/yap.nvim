@@ -129,7 +129,13 @@ function M.detect(root, config)
       local starts_yap_source_guard = lines[index]:match("^%s*if%s*%(%s*yap_example_test_sources%s*%)")
         or lines[index]:match("^%s*if%s*%(%s*project_test_sources%s*%)")
         or lines[index]:match("^%s*if%s*%(%s*yap_test_sources%s*%)")
-      if starts_yap_function then
+      if lines[index]:match("^%s*#%s*yap:%s*begin ctest sources") then
+        index = index + 1
+        while index <= #lines and not lines[index]:match("^%s*#%s*yap:%s*end ctest sources") do
+          index = index + 1
+        end
+        index = index + 1
+      elseif starts_yap_function then
         index = index + 1
         while index <= #lines and not lines[index]:match("^%s*endfunction%s*%(") do index = index + 1 end
         index = index + 1
