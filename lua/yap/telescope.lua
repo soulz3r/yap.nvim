@@ -252,6 +252,22 @@ function M.setup(opts)
 		}):find()
 	end
 
+	local function use_telescope_project_actions(path, items)
+		for _, item in ipairs(items) do
+			local label = item.label:gsub("^Project · ", "")
+			local run = item.run
+			if label:match("^Build and run") then
+				run = function() open_project_run_picker(path) end
+			elseif label:match("^Run executable") then
+				run = function() open_executable_picker(path) end
+			elseif label:match("^Choose build script") then
+				run = function() open_build_script_picker(path) end
+			end
+			item.run = run
+		end
+		return items
+	end
+
 	local function open_action_picker(title, items)
 		pickers.new(dropdown_theme(), {
 			prompt_title = title,
@@ -281,7 +297,9 @@ function M.setup(opts)
 	end
 
 	local function open_yap_actions()
-		open_action_picker("YAP Actions", require("yap.actions").palette_items({ open_projects = open_project_picker }))
+		local items = require("yap.actions").palette_items({ open_projects = open_project_picker })
+		items = use_telescope_project_actions(projects.get_root(), items)
+		open_action_picker("YAP Actions", items)
 	end
 
 	local function with_project(prompt_bufnr, callback)
@@ -345,19 +363,12 @@ function M.setup(opts)
 			or "No executable recorded yet"
 		local items = {}
 		for _, item in ipairs(require("yap.actions").project_items(path)) do
-			local run = item.run
-			if item.label == "Build and run" then
-				run = function() open_project_run_picker(path) end
-			elseif item.label == "Run executable" then
-				run = function() open_executable_picker(path) end
-			elseif item.label == "Choose build script" then
-				run = function() open_build_script_picker(path) end
-			end
 			items[#items + 1] = {
 				label = item.label .. (item.description and "  ·  " .. item.description or ""),
-				run = run,
+				run = item.run,
 			}
 		end
+		items = use_telescope_project_actions(path, items)
 		open_action_picker("Project actions · " .. vim.fn.fnamemodify(path, ":t") .. " · " .. summary, items)
 	end
 
