@@ -1809,6 +1809,7 @@ describe("YAP CTest lifecycle", function()
       "int test_example(void)", "{", "  return 0;", "}",
     }, root .. "/tests/terminal/test_example.c"))
 
+    assert.is_true(vim.tbl_contains(require("yap.test_systems").available(root), "ctest"))
     local cmake, ctest = vim.fn.exepath("cmake"), vim.fn.exepath("ctest")
     local compiler = vim.fn.exepath("clang") ~= "" or vim.fn.exepath("gcc") ~= "" or vim.fn.exepath("cc") ~= ""
     if cmake == "" or ctest == "" or not compiler then return end
@@ -1828,9 +1829,9 @@ describe("YAP CTest lifecycle", function()
     assert.are.equal(0, listing.code, (listing.stdout or "") .. (listing.stderr or ""))
     assert.are.equal(2, #vim.json.decode(listing.stdout).tests)
 
-    local run = vim.system({ ctest, "--test-dir", root .. "/build", "--output-on-failure" }, {
-      cwd = root, text = true,
-    }):wait()
+    local run_args = { ctest, "--test-dir", root .. "/build", "--output-on-failure" }
+    if vim.fn.has("win32") == 1 then vim.list_extend(run_args, { "-C", "Debug" }) end
+    local run = vim.system(run_args, { cwd = root, text = true }):wait()
     assert.are.equal(0, run.code, (run.stdout or "") .. (run.stderr or ""))
     assert.is_truthy((run.stdout or ""):find("100% tests passed", 1, true))
   end)
