@@ -664,15 +664,18 @@ describe("YAP core keymaps", function()
     vim.api.nvim_create_user_command = function(name, callback, opts) commands[name] = { callback = callback, opts = opts } end
     actions.setup({ keymaps = true })
     vim.keymap.set, vim.api.nvim_create_user_command = old_set, old_command
-    for _, lhs in ipairs({ "<leader>pa", "<leader>pi", "<leader>pp", "<leader>pA", "<leader>pn", "<leader>pg", "<leader>pD",
-      "<leader>pr", "<leader>pb", "<leader>pc", "<leader>pB", "<leader>pe", "<leader>pt", "<leader>pT", "<leader>pd" }) do
+    for _, lhs in ipairs({ "<leader>pa", "<leader>pp", "<leader>pr", "<leader>pb", "<leader>ps", "<leader>pt", "<leader>pd" }) do
       assert.is_truthy(maps[lhs], "missing mapping: " .. lhs)
+    end
+    for _, lhs in ipairs({ "<leader>pi", "<leader>pA", "<leader>pn", "<leader>pg", "<leader>pD",
+      "<leader>pc", "<leader>pB", "<leader>pe", "<leader>pT" }) do
+      assert.is_nil(maps[lhs], "unexpected direct mapping: " .. lhs)
     end
     assert.is_truthy(commands.YapActions)
     assert.is_truthy(commands.YapProjects)
   end)
 
-  it("registers the project-add command and keymap", function()
+  it("keeps project management available without another direct mapping", function()
     local actions = require("yap.actions")
     local old_set, old_command = vim.keymap.set, vim.api.nvim_create_user_command
     local maps, commands = {}, {}
@@ -680,7 +683,7 @@ describe("YAP core keymaps", function()
     vim.api.nvim_create_user_command = function(name, callback, opts) commands[name] = { callback = callback, opts = opts } end
     actions.setup({ keymaps = true, projects_dir = "/tmp" })
     vim.keymap.set, vim.api.nvim_create_user_command = old_set, old_command
-    assert.is_truthy(maps["<leader>pA"])
+    assert.is_nil(maps["<leader>pA"])
     assert.is_truthy(commands.YapProjectsAdd)
     assert.are.equal("?", commands.YapProjectsAdd.opts.nargs)
     assert.are.equal("dir", commands.YapProjectsAdd.opts.complete)
@@ -1125,39 +1128,26 @@ describe("YAP C helper regressions", function()
   end)
 
 
-  it("registers C-only helper mappings only in C buffers", function()
+  it("does not scatter C helper mappings across buffers", function()
     local old_module = package.loaded["yap.c_extra"]
     package.loaded["yap.c_extra"] = nil
     local old_command, old_augroup, old_autocmd, old_set = vim.api.nvim_create_user_command,
       vim.api.nvim_create_augroup, vim.api.nvim_create_autocmd, vim.keymap.set
-    local autocmd, maps = nil, {}
-    vim.api.nvim_create_user_command = function() end
+    local map_count, autocmd_count, commands = 0, 0, {}
+    vim.api.nvim_create_user_command = function(name) commands[name] = true end
     vim.api.nvim_create_augroup = function() return 1 end
-    vim.api.nvim_create_autocmd = function(_, opts) autocmd = opts end
-    vim.keymap.set = function(_, lhs, _, opts)
-      maps[opts.buffer] = maps[opts.buffer] or {}
-      maps[opts.buffer][lhs] = true
-    end
-    local cbuf, cppbuf = vim.api.nvim_create_buf(true, false), vim.api.nvim_create_buf(true, false)
-    vim.bo[cbuf].filetype, vim.bo[cppbuf].filetype = "c", "cpp"
+    vim.api.nvim_create_autocmd = function() autocmd_count = autocmd_count + 1 end
+    vim.keymap.set = function() map_count = map_count + 1 end
     require("yap.c_extra").setup({ keymaps = true })
-    assert.is_truthy(autocmd)
-    assert.is_true(maps[cbuf]["<leader>cn"])
-    assert.is_true(maps[cbuf]["<leader>ce"])
-    assert.is_nil(maps[cppbuf]["<leader>cn"])
-    assert.is_nil(maps[cppbuf]["<leader>ce"])
-    autocmd.callback({ buf = cbuf })
-    autocmd.callback({ buf = cppbuf })
-    assert.is_true(maps[cbuf]["<leader>ce"])
-    assert.is_true(maps[cbuf]["<leader>cs"])
-    assert.is_nil(maps[cppbuf]["<leader>ce"])
-    assert.is_nil(maps[cppbuf]["<leader>cs"])
-    assert.is_true(maps[cppbuf]["<leader>cF"])
+    assert.are.equal(0, map_count)
+    assert.are.equal(0, autocmd_count)
+    assert.is_true(commands.CNewModule)
+    assert.is_true(commands.CExtractDefinition)
+    assert.is_true(commands.CStructInit)
+    assert.is_true(commands.CFormat)
     vim.api.nvim_create_user_command, vim.api.nvim_create_augroup = old_command, old_augroup
     vim.api.nvim_create_autocmd, vim.keymap.set = old_autocmd, old_set
     package.loaded["yap.c_extra"] = old_module
-    vim.api.nvim_buf_delete(cbuf, { force = true })
-    vim.api.nvim_buf_delete(cppbuf, { force = true })
   end)
 
   it("extracts declarations from include/ into the matching src/ file", function()
