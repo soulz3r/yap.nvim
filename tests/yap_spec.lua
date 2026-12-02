@@ -1657,6 +1657,53 @@ describe("YAP C test-system choices", function()
     vim.fn.delete(root, "rf")
   end)
 
+  it("registers existing C test directories without generating a sample suite", function()
+    local root = vim.fn.tempname()
+    vim.fn.mkdir(root .. "/src", "p")
+    vim.fn.mkdir(root .. "/tests/terminal", "p")
+    assert.are.equal(0, vim.fn.writefile({
+      "cmake_minimum_required(VERSION 3.21)", "project(sample C)",
+      "add_library(sample_core STATIC src/sample.c)",
+    }, root .. "/CMakeLists.txt"))
+    assert.are.equal(0, vim.fn.writefile({
+      "int sample_value(void)", "{", "  return 1;", "}",
+    }, root .. "/src/sample.c"))
+    assert.are.equal(0, vim.fn.writefile({
+      "int sample_value(void);", "int main(void)", "{", "  return sample_value() == 1 ? 0 : 1;", "}",
+    }, root .. "/tests/terminal/test_main.c"))
+
+    local plan = assert(require("yap.test_systems.enable").plan(root, "cmake"))
+    local has_sample, cmake_change = false, nil
+    for _, change in ipairs(plan.changes) do
+      if change.path == "tests/yap_example/test_main.c" then has_sample = true end
+      if change.path == "CMakeLists.txt" then cmake_change = change.content end
+    end
+    assert.is_false(has_sample)
+    assert.is_truthy(cmake_change)
+    assert.is_truthy(cmake_change:find("YAP_TEST_SUITE_DIRS", 1, true))
+    assert.is_true(require("yap.change_plan").apply(plan))
+    assert.is_true(vim.tbl_contains(require("yap.test_systems").available(root), "ctest"))
+
+    local cmake, ctest = vim.fn.exepath("cmake"), vim.fn.exepath("ctest")
+    local compiler = vim.fn.exepath("clang") ~= "" or vim.fn.exepath("gcc") ~= "" or vim.fn.exepath("cc") ~= ""
+    if cmake ~= "" and ctest ~= "" and compiler then
+      local configure = vim.system({ cmake, "-S", root, "-B", root .. "/build" }, {
+        cwd = root, text = true,
+      }):wait()
+      assert.are.equal(0, configure.code, (configure.stdout or "") .. (configure.stderr or ""))
+      local build = vim.system({ cmake, "--build", root .. "/build" }, {
+        cwd = root, text = true,
+      }):wait()
+      assert.are.equal(0, build.code, (build.stdout or "") .. (build.stderr or ""))
+      local args = { ctest, "--test-dir", root .. "/build", "--output-on-failure" }
+      if vim.fn.has("win32") == 1 then vim.list_extend(args, { "-C", "Debug" }) end
+      local run = vim.system(args, { cwd = root, text = true }):wait()
+      assert.are.equal(0, run.code, (run.stdout or "") .. (run.stderr or ""))
+      assert.is_truthy((run.stdout or ""):find("100% tests passed", 1, true))
+    end
+    vim.fn.delete(root, "rf")
+  end)
+
   it("does not offer the C runner to a C++-only project", function()
     local root = vim.fn.tempname()
     vim.fn.mkdir(root, "p")
