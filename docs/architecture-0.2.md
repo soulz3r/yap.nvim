@@ -1,83 +1,85 @@
-# YAP 0.2 Architecture and Implementation Plan
+# YAP architecture
 
-## Goals
+## Product boundary
 
-YAP remains a focused C/C++ project toolkit for Neovim. The 0.2 work improves reliability and project awareness without becoming a general-purpose IDE framework. The work is additive: preserve existing commands, keymaps, registry data, generated-project conventions, and the floating output UI wherever practical.
+YAP is a focused Neovim project workflow. Its responsibilities are:
 
-## Constraints
+- Discover and manage project directories.
+- Detect supported build systems and run build commands.
+- Select and launch project executables.
+- Discover and run existing test systems.
+- Generate C projects and add test scaffolding safely.
+- Configure, build, run, clean, and test CMake projects.
+- Clone repositories.
+- Display and manage project process output.
 
-- Neovim 0.11+ is the baseline; CI also exercises Neovim nightly.
-- Core setup must work without Telescope, nvim-dap, cmp-nvim-lsp, clangd, CMake, Meson, Make, Ninja, or a Tree-sitter parser installed.
-- Build and task commands use argv arrays. User-provided arguments are never concatenated into shell commands.
-- Keep state under Neovim state/data directories or inside the project.
-- Keep Windows and Unix path/command behavior explicit.
-- Preserve existing public modules and commands.
+YAP does not implement LSP, completion, document symbols, formatting, debugging, or Git workflow management. Git is used only by the clone operation.
 
-## Target module boundaries
+## Runtime flow
 
 ```text
-lua/yap/
-  init.lua                 public API and feature initialization
-  config.lua               defaults and option normalization
-  project_config.lua       validated .yap/project.json persistence
-  project_registry.lua     cross-session recent-project metadata
-  projects.lua             project discovery and build/run/clean orchestration
-  tasks.lua                built-in and project-defined task selection
-  tests.lua                test discovery and execution adapters
-  symbols.lua              document-symbol navigation (LSP, Tree-sitter fallback)
-  builders/                build command adapters, migrated incrementally
-  c/                       existing C/C++ helpers, migrated incrementally
-  dap.lua                  optional nvim-dap integration
-  cmake.lua                compatibility command facade
-  ui.lua                   floating output and display primitives
+init.lua
+  ├── config.lua
+  ├── actions.lua
+  │    ├── project_discovery.lua
+  │    ├── project_inspection.lua
+  │    ├── project_registry.lua
+  │    └── projects.lua
+  ├── tests.lua
+  │    └── test_systems/
+  ├── c_project.lua
+  │    └── change_plan.lua
+  ├── cmake.lua
+  ├── clone.lua
+  ├── health.lua
+  └── ui.lua
+
+Optional presentation:
+  telescope.lua ──> actions.lua / projects.lua
 ```
 
-This is a target boundary, not a mandate to move every existing file in one release. `projects.lua` remains the orchestrator until adapters have parity and tests.
+## Module ownership
 
-## Project configuration
+| Module | Responsibility |
+|---|---|
+| `init.lua` | Public API, configuration, command and feature initialization |
+| `config.lua` | Default project directory and configuration values |
+| `actions.lua` | Action palette, project actions, and native picker workflow |
+| `telescope.lua` | Optional Telescope presentation and key mappings |
+| `projects.lua` | Project root resolution, build/run orchestration, process lifecycle, and executable discovery |
+| `project_discovery.lua` | Find project directories in the configured projects folder |
+| `project_inspection.lua` | Read-only summary of languages, build systems, test systems, and required tools |
+| `project_registry.lua` | Persistent recent-project metadata |
+| `project_config.lua` | Validated per-project `.yap/project.json` configuration |
+| `makefile.lua` | Locate conventional Makefile names |
+| `clean.lua` | Determine whether a project has a supported clean operation |
+| `cmake.lua` | Explicit CMake command facade |
+| `tests.lua` | Public test command interface |
+| `test_systems/` | Detection, discovery, and execution adapters for supported test systems |
+| `c_project.lua` | C project templates and generation workflow |
+| `change_plan.lua` | Validate, preview, and safely apply project file changes |
+| `clone.lua` | Git-based repository cloning |
+| `ui.lua` | Shared floating output and text UI |
+| `health.lua` | Dependency and configuration checks |
 
-A project may opt into a checked-in `.yap/project.json`:
+## Design rules
 
-```json
-{
-  "version": 1,
-  "name": "example",
-  "language": "c",
-  "standard": "c23",
-  "build_system": "cmake",
-  "build_directory": "build",
-  "executable": "build/bin/example",
-  "compiler": "clang",
-  "debugger": "lldb"
-}
-```
+1. **One workflow implementation.** Telescope and native UI are presentation layers. They must not independently reimplement build, run, test, or project-management behavior.
+2. **Keep project orchestration cohesive.** `projects.lua` currently owns several related operations. Split it only when a module has a clear boundary, callers are migrated, and tests prove behavior parity.
+3. **Treat project files as user-owned.** Generated changes must be previewed, validated, and restricted to YAP-managed sections. Never silently overwrite unrelated files.
+4. **Keep generated CTest source lists explicit.** YAP should discover source files before generating CMake registration. Generated CMake should not recursively glob test sources at configure time.
+5. **Keep test suites independent.** Separate test runners must remain separate executables so their `main()` functions and helper symbols do not collide.
+6. **Preserve existing project metadata.** Migrations must be deliberate and covered by tests. Do not remove compatibility code merely because it looks old.
+7. **Optional integrations stay optional.** Core setup must work without Telescope or external compilers/build tools installed.
+8. **Keep commands safe.** Execute programs using argv arrays. Do not concatenate user input into shell commands.
+9. **Support Windows and Unix.** Normalize paths and handle platform-specific executables explicitly.
 
-All fields except `version` are optional. Automatic detection remains the fallback. Unknown fields are preserved when updating metadata. Configuration is validated before use.
+## Validation
 
-## Task model
-
-Tasks are named argv-based commands. A task may define `command`, `args`, `cwd`, and `env`. No shell expansion is implied. Built-in tasks delegate to existing YAP project operations. Custom task working directories are resolved relative to the project root and normalized before execution.
-
-## Test model
-
-- Unit tests cover argument parsing, project configuration validation/round trips, include formatting, task validation, and build command helpers where separable.
-- Integration tests generate each supported project template and compile it with available toolchains.
-- CI runs headless Neovim tests on Linux and Windows, plus full Lua syntax checks.
-- Optional integrations are tested absent to ensure core setup does not require them.
-
-## Rollout
-
-1. Establish a development branch, design record, headless tests, and CI.
-2. Fix optional dependency initialization, live process output, C/C++ filetype coverage, and generated module source discovery.
-3. Add project configuration and a safe task runner.
-4. Consolidate CMake commands onto the project engine; add test discovery/execution.
-5. Add symbol navigation with LSP-first and Tree-sitter fallback.
-6. Improve DAP configuration using project metadata while keeping DAP optional.
-7. Migrate builder internals behind adapters only after parity tests exist.
-
-## Non-goals
-
-- Reimplement LSP, completion, debugging UI, or file navigation.
-- Automatically install dependencies.
-- Execute task strings through a shell.
-- Replace the current UI system during the reliability pass.
+- Run the headless Plenary test suite.
+- Run Lua syntax checks for every Lua file.
+- Exercise generated CMake projects with and without test directories.
+- Verify independent test suites configure, build, and run separately.
+- Verify existing user CTest registrations survive enable/refresh operations.
+- Exercise core setup with Telescope absent.
+- Keep CI coverage on Linux, Windows, and Neovim nightly.
