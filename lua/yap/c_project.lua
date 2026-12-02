@@ -155,7 +155,7 @@ local function add_build_files(files, name, build_system, engine)
 		if engine then
 			vim.list_extend(root, { "add_subdirectory(engine)", "add_subdirectory(testbed)" })
 			files["engine/CMakeLists.txt"] = join({
-				"set(ENGINE_SOURCES \"${CMAKE_CURRENT_SOURCE_DIR}/src/")",
+				"set(ENGINE_SOURCES \"${CMAKE_CURRENT_SOURCE_DIR}/src/" .. name .. ".c\")",
 				"add_library(" .. name .. "_engine STATIC ${ENGINE_SOURCES})",
 				"target_include_directories(" .. name .. "_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)",
 				"if(CMAKE_C_COMPILER_ID MATCHES \"Clang|GNU\")",
