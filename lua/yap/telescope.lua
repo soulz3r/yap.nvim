@@ -359,18 +359,6 @@ function M.setup(opts)
 				actions.select_default:replace(function()
 					local selected = action_state.get_selected_entry()
 					if not selected then return end
-					if type(selected.value) == "table" and selected.value.yap_add_directory then
-						actions.close(prompt_bufnr)
-						vim.ui.input({ prompt = "Project directory: ", default = vim.fn.getcwd() .. "/", completion = "dir" }, function(value)
-							if not value or vim.trim(value) == "" then return end
-							local ok, path = registry.add(value)
-							if not ok then return vim.notify(path, vim.log.levels.ERROR, { title = "YAP Projects" }) end
-							vim.cmd.cd(vim.fn.fnameescape(path))
-							vim.notify("Added project: " .. path, vim.log.levels.INFO, { title = "YAP Projects" })
-							vim.schedule(function() show_project_actions(path) end)
-						end)
-						return
-					end
 					with_project(prompt_bufnr, function(path) show_project_actions(path) end)
 				end)
 				local function forget_selected()
