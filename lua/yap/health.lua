@@ -29,7 +29,10 @@ function M.check()
   report(vim.fn.isdirectory(config.projects_dir) == 1 and "ok" or "warn",
     "Projects directory: " .. config.projects_dir)
 
-  executable("git", false)
+  local git = vim.fn.exepath("git")
+  report(git ~= "" and "ok" or "info", git ~= ""
+    and ("Git (used only for repository cloning): " .. git)
+    or "Git is optional and only needed to clone repositories.")
   executable("clang", false)
   executable("cc", false)
   executable("bash", false)
