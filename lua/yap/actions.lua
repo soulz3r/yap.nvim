@@ -4,7 +4,7 @@ local registry = require("yap.project_registry")
 local discovery = require("yap.project_discovery")
 
 local projects_dir
-local features = { tests = true, tasks = true, cmake = true, dap = true }
+local features = { tests = true, tasks = true, cmake = true, dap = true, symbols = true }
 
 local function notify_error(message)
   vim.notify(message, vim.log.levels.ERROR, { title = "YAP" })
@@ -298,8 +298,10 @@ function M.palette_items(opts)
       { label = "C · Project information", description = "Inspect compile metadata and attached language servers", run = function() vim.cmd("CProjectInfo") end },
       { label = "C · Format buffer", description = "Format the current buffer with clang-format", run = function() vim.cmd("CFormat") end },
       { label = "C · Format includes", description = "Deduplicate and group the include block", run = function() vim.cmd("CIncludeFormat") end },
-      { label = "C · Browse symbols", description = "Browse document symbols", run = function() vim.cmd("YapSymbols") end },
     }
+    if features.symbols then
+      c_items[#c_items + 1] = { label = "C · Browse symbols", description = "Browse document symbols", run = function() vim.cmd("YapSymbols") end }
+    end
     if ft == "c" then
       vim.list_extend(c_items, {
         { label = "C · Create module", description = "Preview and create a matching header/source pair", run = function()
@@ -342,7 +344,7 @@ end
 function M.setup(opts)
   opts = opts or {}
   projects_dir = opts.projects_dir or require("yap.config").projects_dir
-  features = vim.tbl_deep_extend("force", { tests = true, tasks = true, cmake = true, dap = true }, opts.features or {})
+  features = vim.tbl_deep_extend("force", { tests = true, tasks = true, cmake = true, dap = true, symbols = true }, opts.features or {})
   vim.api.nvim_create_user_command("YapActions", action_palette, { desc = "Browse YAP actions" })
   vim.api.nvim_create_user_command("YapProjects", project_picker, { desc = "Choose a YAP project" })
   vim.api.nvim_create_user_command("YapProjectsAdd", function(args)
