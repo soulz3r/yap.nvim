@@ -1409,6 +1409,22 @@ describe("YAP C test-system choices", function()
     assert.is_true(require("yap.change_plan").apply(plan))
     assert.is_true(vim.tbl_contains(require("yap.test_systems").available(root), "ctest"))
 
+    -- Adding another suite and choosing the YAP action refreshes the explicit
+    -- CMake source list without reintroducing recursive CMake globs.
+    vim.fn.mkdir(root .. "/tests/keyboard", "p")
+    assert.are.equal(0, vim.fn.writefile({
+      "int main(void)", "{", "  return 0;", "}",
+    }, root .. "/tests/keyboard/test_main.c"))
+    local refresh_plan = assert(require("yap.test_systems.enable").plan(root, "cmake"))
+    local refreshed
+    for _, change in ipairs(refresh_plan.changes) do
+      if change.path == "CMakeLists.txt" then refreshed = change.content end
+    end
+    assert.is_truthy(refreshed)
+    assert.is_truthy(refreshed:find('"\${YAP_TEST_ROOT}/keyboard/test_main.c"', 1, true))
+    assert.is_nil(refreshed:find("GLOB_RECURSE", 1, true))
+    assert.is_true(require("yap.change_plan").apply(refresh_plan))
+
     local cmake, ctest = vim.fn.exepath("cmake"), vim.fn.exepath("ctest")
     local compiler = vim.fn.exepath("clang") ~= "" or vim.fn.exepath("gcc") ~= "" or vim.fn.exepath("cc") ~= ""
     if cmake ~= "" and ctest ~= "" and compiler then
