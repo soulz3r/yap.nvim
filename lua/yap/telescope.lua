@@ -18,7 +18,6 @@ function M.setup(opts)
 	end
 	local projects = require("yap.projects")
 	local registry = require("yap.project_registry")
-	local yap_actions = require("yap.actions")
 
 	local function normalize_path(path)
 		local normalized = vim.fs.normalize(vim.fn.fnamemodify(path, ":p"))
