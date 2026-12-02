@@ -77,11 +77,11 @@ function M.setup(opts)
     if ok then
       local configured, err = pcall(telescope.setup, config)
       if not configured then
-        vim.notify("YAP: Telescope integration could not be loaded; native pickers remain available.\\n" .. tostring(err),
+        vim.notify("YAP: Telescope integration could not be loaded; native pickers remain available.\n" .. tostring(err),
           vim.log.levels.WARN, { title = "YAP" })
       end
     else
-      vim.notify("YAP: Telescope integration could not be loaded; native pickers remain available.\\n" .. tostring(telescope),
+      vim.notify("YAP: Telescope integration could not be loaded; native pickers remain available.\n" .. tostring(telescope),
         vim.log.levels.WARN, { title = "YAP" })
     end
   end
