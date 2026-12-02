@@ -140,16 +140,21 @@ local function add_existing_cmake_suites(info, changes)
       preview = existing_cmake_registration("${CMAKE_CURRENT_SOURCE_DIR}"),
       expected_content = tests_old,
     }
-    if not root_old:lower():match("include%s*%(%s*ctest%s*%)") then
-      local subdir = root_old:find("add_subdirectory%s*%(%s*tests%s*%)")
-      local updated = subdir and (root_old:sub(1, subdir - 1) .. "include(CTest)\n" .. root_old:sub(subdir))
-        or (root_old .. (root_old:sub(-1) == "\n" and "" or "\n") .. "\ninclude(CTest)\n")
-      if not subdir and not root_old:match("add_subdirectory%s*%(%s*tests%s*%)") then
-        updated = updated .. "add_subdirectory(tests)\n"
+    local updated = root_old
+    local subdir = updated:find("add_subdirectory%s*%(%s*tests%s*%)")
+    local include_pos = updated:lower():find("include%s*%(%s*ctest%s*%)")
+    if not include_pos or (subdir and include_pos > subdir) then
+      if subdir then
+        updated = updated:sub(1, subdir - 1) .. "include(CTest)\n" .. updated:sub(subdir)
+      else
+        updated = updated .. (updated:sub(-1) == "\n" and "" or "\n") .. "\ninclude(CTest)\n"
       end
+    end
+    if not subdir then updated = updated .. "add_subdirectory(tests)\n" end
+    if updated ~= root_old then
       changes[#changes + 1] = {
         path = "CMakeLists.txt", content = updated, operation = "replace",
-        reason = "Enable CTest before adding the migrated test directory.",
+        reason = "Enable CTest and include the migrated test directory.",
         preview = updated, expected_content = root_old,
       }
     end
