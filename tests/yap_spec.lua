@@ -1598,6 +1598,15 @@ describe("YAP CTest lifecycle", function()
     local available = require("yap.test_systems").available(root)
     assert.is_true(vim.tbl_contains(available, "ctest"))
 
+    local refresh = assert(require("yap.test_systems.enable").plan(root, "cmake"))
+    local refreshed_tests
+    for _, change in ipairs(refresh.changes) do
+      if change.path == "tests/CMakeLists.txt" then refreshed_tests = change.content end
+    end
+    assert.is_truthy(refreshed_tests)
+    assert.is_truthy(refreshed_tests:find('"\${YAP_TEST_ROOT}/unit/test_main.c"', 1, true))
+    assert.is_true(require("yap.change_plan").apply(refresh))
+
     local cmake, ctest = vim.fn.exepath("cmake"), vim.fn.exepath("ctest")
     local compiler = vim.fn.exepath("clang") ~= "" or vim.fn.exepath("gcc") ~= "" or vim.fn.exepath("cc") ~= ""
     if cmake == "" or ctest == "" or not compiler then return end
@@ -1624,6 +1633,8 @@ describe("YAP CTest lifecycle", function()
     -- report the old registration or a stale test executable.
     vim.fn.delete(root .. "/tests/unit", "rf")
     vim.fn.delete(root .. "/tests/support", "rf")
+    local cleanup = assert(require("yap.test_systems.enable").plan(root, "cmake"))
+    assert.is_true(require("yap.change_plan").apply(cleanup))
     local reconfigure = vim.system({ cmake, "-S", root, "-B", root .. "/build" }, {
       cwd = root, text = true,
     }):wait()
