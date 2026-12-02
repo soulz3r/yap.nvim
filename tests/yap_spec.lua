@@ -1777,7 +1777,7 @@ describe("YAP CTest lifecycle", function()
     for path, content in pairs(files) do
       local absolute = vim.fs.joinpath(root, path)
       vim.fn.mkdir(vim.fs.dirname(absolute), "p")
-      assert.are.equal(0, vim.fn.writefile(vim.split(content, "\\n", { trimempty = true }), absolute))
+      assert.are.equal(0, vim.fn.writefile(vim.split(content, "\n", { trimempty = true }), absolute))
     end
     vim.fn.mkdir(root .. "/tests/terminal", "p")
     assert.are.equal(0, vim.fn.writefile({
@@ -1811,7 +1811,7 @@ describe("YAP CTest lifecycle", function()
       cwd = root, text = true,
     }):wait()
     assert.are.equal(0, run.code, (run.stdout or "") .. (run.stderr or ""))
-    assert.is_truthy((run.stdout or ""):find("100%% tests passed", 1, true))
+    assert.is_truthy((run.stdout or ""):find("100% tests passed", 1, true))
   end)
 
   it("keeps generated CMake projects configurable after their test directory is removed", function()
