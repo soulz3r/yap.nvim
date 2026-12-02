@@ -153,7 +153,8 @@ local function add_existing_cmake_suites(info, changes)
 
   if tests_old and (tests_old:find("YAP_TEST_SOURCES", 1, true)
     or tests_old:find("YAP_EXAMPLE_TEST_SOURCES", 1, true)
-    or tests_old:find("yap_register_c_test_suite", 1, true)) then
+    or tests_old:find("yap_register_c_test_suite", 1, true)
+    or tests_old:find("YAP-managed CTest registration", 1, true)) then
     changes[#changes + 1] = {
       path = "tests/CMakeLists.txt",
       content = existing_cmake_registration("${CMAKE_CURRENT_SOURCE_DIR}", info.root, existing_c_test_suites(info.root)),
@@ -534,9 +535,12 @@ function M.plan(root, system)
     end
     local existing_suites = existing_c_test_suites(root)
     local tests_cmake = read(vim.fs.joinpath(root, "tests", "CMakeLists.txt")) or ""
-    local managed_cmake = system == "cmake" and (tests_cmake:find("YAP_EXAMPLE_TEST_SOURCES", 1, true)
-      or tests_cmake:find("yap_register_c_test_suite", 1, true)
-      or tests_cmake:find("YAP_TEST_SOURCES", 1, true)) ~= nil
+    local managed_cmake = system == "cmake" and (
+      tests_cmake:find("YAP_EXAMPLE_TEST_SOURCES", 1, true) ~= nil
+      or tests_cmake:find("yap_register_c_test_suite", 1, true) ~= nil
+      or tests_cmake:find("YAP_TEST_SOURCES", 1, true) ~= nil
+      or tests_cmake:find("YAP-managed CTest registration", 1, true) ~= nil
+    )
     local register_existing = #existing_suites > 0
       and (not vim.tbl_contains(info.test_systems, system) or managed_cmake)
     if not register_existing then
