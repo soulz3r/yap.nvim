@@ -1,5 +1,5 @@
 local M = {}
-local string_fields = { "name", "language", "standard", "build_system", "build_directory", "executable", "compiler", "debugger", "test_system" }
+local string_fields = { "name", "language", "standard", "build_system", "build_directory", "executable", "compiler", "test_system" }
 
 local function path(root)
   return vim.fs.joinpath(root, ".yap", "project.json")
