@@ -41,17 +41,173 @@ local function c_sample_files()
   }
 end
 
-local function c_runner_file()
-  return join({
-    "#!/usr/bin/env bash", "set -euo pipefail",
-    'ROOT="$(cd "$(dirname "$0")/.." && pwd)"', 'cd "$ROOT"',
-    'CC="${CC:-$(command -v clang || command -v gcc || command -v cc || true)}"',
-    'if [[ -z "$CC" ]]; then echo "No C compiler found. Set CC or install Clang/GCC." >&2; exit 127; fi',
-    'CFLAGS="${CFLAGS:--std=c23 -g -O0 -Wall -Wextra -Wpedantic}"',
-    'read -r -a CFLAGS_ARRAY <<< "$CFLAGS"', 'mkdir -p build/tests',
-    '"$CC" "${CFLAGS_ARRAY[@]}" tests/yap_example/*.c -o build/tests/yap_example_tests',
-    "./build/tests/yap_example_tests",
+local function existing_c_test_suites(root)
+  local directory = vim.fs.joinpath(root, "tests")
+  if vim.fn.isdirectory(directory) ~= 1 then return {} end
+
+  local function has_one_main(sources)
+    local count = 0
+    for _, path in ipairs(sources) do
+      for _, line in ipairs(vim.fn.readfile(path)) do
+        if line:match("%f[%w_]main%s*%(") then
+          count = count + 1
+          break
+        end
+      end
+    end
+    return count == 1
+  end
+
+  local suites = {}
+  local root_sources = vim.fn.globpath(directory, "*.c", false, true)
+  if has_one_main(root_sources) then suites[#suites + 1] = "root" end
+
+  local ok, iterator, state, control = pcall(vim.fs.dir, directory)
+  if not ok or not iterator then return suites end
+  for name, kind in iterator, state, control do
+    if kind == "directory" and name ~= "support" then
+      local sources = vim.fs.find(function(file) return file:match("%.c$") ~= nil end, {
+        path = vim.fs.joinpath(directory, name), type = "file",
+      })
+      if has_one_main(sources) then suites[#suites + 1] = name end
+    end
+  end
+  table.sort(suites)
+  return suites
+end
+
+local function add_existing_cmake_suites(info, changes)
+  local path = vim.fs.joinpath(info.root, "CMakeLists.txt")
+  local old = read(path) or ""
+  if old:lower():find("yap_test_suite_dirs", 1, true) then return true end
+
+  local lines = {}
+  if not old:lower():match("include%s*%(%s*ctest%s*%)") then
+    lines[#lines + 1] = "include(CTest)"
+  end
+  vim.list_extend(lines, {
+    "# Register existing C test directories as independent executables.",
+    "function(yap_register_existing_c_test_suite suite_name suite_dir)",
+    '  file(GLOB_RECURSE YAP_SUITE_SOURCES CONFIGURE_DEPENDS "${suite_dir}/*.c")',
+    "  set(main_count 0)",
+    "  foreach(source IN LISTS YAP_SUITE_SOURCES)",
+    '    file(STRINGS "${source}" main_match REGEX "main[ \\t]*[(]")',
+    "    if(main_match)",
+    '      math(EXPR main_count "${main_count} + 1")',
+    "    endif()",
+    "  endforeach()",
+    "  if(main_count EQUAL 1)",
+    '    file(GLOB_RECURSE YAP_SHARED_TEST_SUPPORT CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/tests/support/*.c")',
+    "    list(APPEND YAP_SUITE_SOURCES ${YAP_SHARED_TEST_SUPPORT})",
+    '    string(REGEX REPLACE "[^A-Za-z0-9_]" "_" target_suffix "${suite_name}")',
+    '    set(test_target "yap_${target_suffix}_tests")',
+    "    add_executable(${test_target} ${YAP_SUITE_SOURCES})",
+    '    target_include_directories(${test_target} PRIVATE "${PROJECT_SOURCE_DIR}/include" "${PROJECT_SOURCE_DIR}/engine/include")',
+    "    if(TARGET ${PROJECT_NAME}_core)",
+    "      target_link_libraries(${test_target} PRIVATE ${PROJECT_NAME}_core)",
+    "    elseif(TARGET ${PROJECT_NAME}_engine)",
+    "      target_link_libraries(${test_target} PRIVATE ${PROJECT_NAME}_engine)",
+    "    endif()",
+    '    if(CMAKE_C_COMPILER_ID MATCHES "Clang|GNU")',
+    "      target_compile_options(${test_target} PRIVATE -Wall -Wextra -Wpedantic)",
+    "    endif()",
+    "    add_test(NAME ${test_target} COMMAND ${test_target})",
+    "  elseif(main_count GREATER 1)",
+    '    message(WARNING "Skipping C test suite ${suite_name}: found ${main_count} main() functions; use one test directory per runner.")',
+    "  endif()",
+    "endfunction()",
+    'file(GLOB YAP_TEST_SUITE_DIRS LIST_DIRECTORIES true CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/tests/*")',
+    "foreach(YAP_TEST_SUITE_DIR IN LISTS YAP_TEST_SUITE_DIRS)",
+    '  if(IS_DIRECTORY "${YAP_TEST_SUITE_DIR}")',
+    '    get_filename_component(YAP_TEST_SUITE_NAME "${YAP_TEST_SUITE_DIR}" NAME)',
+    '    if(NOT YAP_TEST_SUITE_NAME STREQUAL "support")',
+    '      yap_register_existing_c_test_suite("${YAP_TEST_SUITE_NAME}" "${YAP_TEST_SUITE_DIR}")',
+    "    endif()",
+    "  endif()",
+    "endforeach()",
+    'file(GLOB YAP_ROOT_TEST_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/tests/*.c")',
+    'if(YAP_ROOT_TEST_SOURCES)',
+    '  yap_register_existing_c_test_suite("root" "${CMAKE_CURRENT_SOURCE_DIR}/tests")',
+    "endif()",
   })
+  local addition = join(lines)
+  changes[#changes + 1] = {
+    path = "CMakeLists.txt",
+    content = old .. (old:sub(-1) == "\n" and "" or "\n") .. "\n" .. addition,
+    operation = "replace",
+    reason = "Register existing C test directories as independent CTest suites.",
+    preview = addition,
+    expected_content = old,
+  }
+  return true
+end
+
+local function c_runner_file(root)
+  local config = require("yap.project_config").load(root) or {}
+  local engine = config.project_type == "engine_testbed"
+  local source_dir = engine and "engine/src" or "src"
+  local include_dir = engine and "engine/include" or "include"
+  local script = [=[
+#!/usr/bin/env bash
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
+CC="${CC:-$(command -v clang || command -v gcc || command -v cc || true)}"
+if [[ -z "$CC" ]]; then echo "No C compiler found. Set CC or install Clang/GCC." >&2; exit 127; fi
+CFLAGS="${CFLAGS:--std=c23 -g -O0 -Wall -Wextra -Wpedantic}"
+read -r -a CFLAGS_ARRAY <<< "$CFLAGS"
+mkdir -p build/tests
+SOURCES=()
+while IFS= read -r -d "" source; do SOURCES+=("$source"); done < <(find @SOURCE_DIR@ -type f -name "*.c" ! -name "main.c" -print0)
+SUPPORT_SOURCES=()
+if [[ -d tests/support ]]; then
+  while IFS= read -r -d "" source; do SUPPORT_SOURCES+=("$source"); done < <(find tests/support -type f -name "*.c" -print0)
+fi
+suite_count=0
+run_suite() {
+  local suite_name="$1"
+  shift
+  local suite_sources=("$@")
+  local main_count=0
+  for source in "${suite_sources[@]}"; do
+    if grep -Eq '(^|[[:space:]])main[[:space:]]*[(]' "$source"; then
+      main_count=$((main_count + 1))
+    fi
+  done
+  if (( main_count == 0 )); then
+    printf "Skipping %s: no main() entry point found.\n" "$suite_name"
+    return 0
+  fi
+  if (( main_count > 1 )); then
+    printf "Error: %s contains %d main() functions. Give each suite its own directory and one entry point.\n" "$suite_name" "$main_count" >&2
+    return 1
+  fi
+  local target_name
+  target_name="$(printf "%s" "$suite_name" | tr -cs '[:alnum:]_' '_')"
+  local executable="build/tests/${target_name}_tests"
+  echo "==> Building $suite_name"
+  "$CC" "${CFLAGS_ARRAY[@]}" -I"@INCLUDE_DIR@" -Itests "${suite_sources[@]}" "${SUPPORT_SOURCES[@]}" "${SOURCES[@]}" -o "$executable"
+  echo "==> Running $suite_name"
+  "$executable"
+  suite_count=$((suite_count + 1))
+}
+shopt -s nullglob
+ROOT_TEST_SOURCES=(tests/*.c)
+if (( ${#ROOT_TEST_SOURCES[@]} > 0 )); then run_suite "tests" "${ROOT_TEST_SOURCES[@]}"; fi
+for suite_dir in tests/*/; do
+  [[ -d "$suite_dir" ]] || continue
+  suite_name="$(basename "$suite_dir")"
+  [[ "$suite_name" == "support" ]] && continue
+  TEST_SOURCES=()
+  while IFS= read -r -d "" source; do TEST_SOURCES+=("$source"); done < <(find "$suite_dir" -type f -name "*.c" -print0)
+  if (( ${#TEST_SOURCES[@]} > 0 )); then run_suite "tests/$suite_name" "${TEST_SOURCES[@]}"; fi
+done
+if (( suite_count == 0 )); then
+  echo "No C test suites found. Add a directory under tests/ with one main() function." >&2
+  exit 1
+fi
+]=]
+  return script:gsub("@SOURCE_DIR@", source_dir):gsub("@INCLUDE_DIR@", include_dir)
 end
 
 local function bash_sample_files()
@@ -304,13 +460,19 @@ function M.plan(root, system)
       return nil, is_cpp and "The generated C test runner does not support C++-only projects yet."
         or "The C test runner requires C source files. Choose Bats or the Bash test runner for shell projects."
     end
-    add_missing_samples(root, changes, c_sample_files(), "Add a runnable C example test suite.")
+    local existing_suites = existing_c_test_suites(root)
+    local register_existing = #info.test_systems == 0 and #existing_suites > 0
+    if not register_existing then
+      add_missing_samples(root, changes, c_sample_files(), "Add a runnable C example test suite.")
+    end
     if system == "make" or system == "script" then
       if not read(vim.fs.joinpath(root, "tests/run.sh")) then
-        add_change(changes, "tests/run.sh", c_runner_file(), "Add the standalone C test runner.")
+        add_change(changes, "tests/run.sh", c_runner_file(root), "Add a C test runner that executes each independent suite.")
       end
     end
-    if system == "cmake" or system == "meson" or system == "make" then
+    if system == "cmake" and register_existing then
+      add_existing_cmake_suites(info, changes)
+    elseif system == "cmake" or system == "meson" or system == "make" then
       local ok, err = add_c_native_registration(info, system, changes)
       if ok == false then return nil, err end
     elseif system ~= "script" then
