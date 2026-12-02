@@ -2,7 +2,7 @@ local M = {}
 local projects = require("yap.projects")
 
 -- CMake operations share YAP's project process engine and output UI.
-function M.configure(path) return projects.configure(path) end
+function M.configure(path, callback) return projects.configure(path, callback) end
 function M.build(path) return projects.build_cmake(path) end
 
 function M.clean(path)
