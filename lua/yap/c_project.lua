@@ -307,13 +307,14 @@ SUPPORT_SOURCES=()
 if [[ -d tests/support ]]; then
   while IFS= read -r -d "" source; do SUPPORT_SOURCES+=("$source"); done < <(find tests/support -type f -name "*.c" -print0)
 fi
+suite_count=0
 run_suite() {
   local suite_name="$1"
   shift
   local suite_sources=("$@")
   local main_count=0
   for source in "${suite_sources[@]}"; do
-    if grep -Eq '(^|[[:space:]])main[[:space:]]*\(' "$source"; then
+    if grep -Eq '(^|[[:space:]])main[[:space:]]*[(]' "$source"; then
       main_count=$((main_count + 1))
     fi
   done
@@ -332,12 +333,12 @@ run_suite() {
   "$CC" "${CFLAGS_ARRAY[@]}" -I"@INCLUDE_DIR@" -Itests "${suite_sources[@]}" "${SUPPORT_SOURCES[@]}" "${SOURCES[@]}" -o "$executable"
   echo "==> Running $suite_name"
   "$executable"
+  suite_count=$((suite_count + 1))
 }
-suite_count=0
+shopt -s nullglob
 ROOT_TEST_SOURCES=(tests/*.c)
 if (( ${#ROOT_TEST_SOURCES[@]} > 0 )); then
   run_suite "tests" "${ROOT_TEST_SOURCES[@]}"
-  suite_count=$((suite_count + 1))
 fi
 for suite_dir in tests/*/; do
   [[ -d "$suite_dir" ]] || continue
@@ -347,7 +348,6 @@ for suite_dir in tests/*/; do
   while IFS= read -r -d "" source; do TEST_SOURCES+=("$source"); done < <(find "$suite_dir" -type f -name "*.c" -print0)
   if (( ${#TEST_SOURCES[@]} == 0 )); then continue; fi
   run_suite "tests/$suite_name" "${TEST_SOURCES[@]}"
-  suite_count=$((suite_count + 1))
 done
 if (( suite_count == 0 )); then
   echo "No C test suites found. Add a directory under tests/ with one main() function." >&2
