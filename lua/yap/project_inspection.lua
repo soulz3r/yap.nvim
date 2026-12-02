@@ -80,7 +80,7 @@ local function languages(root)
 end
 
 local function tools()
-  local names = { "bash", "bats", "clang", "clangd", "clang-format", "gcc", "cc", "cmake", "ctest", "meson", "make", "gmake", "ninja" }
+  local names = { "bash", "bats", "clang", "gcc", "cc", "cmake", "ctest", "meson", "make", "gmake", "ninja" }
   local result = {}
   for _, name in ipairs(names) do
     local path = vim.fn.exepath(name)
@@ -96,13 +96,14 @@ function M.inspect(path)
   local has_project_config = vim.fn.filereadable(vim.fs.joinpath(root, ".yap", "project.json")) == 1
   config = config or {}
   local detected_languages, has_c_sources = languages(root)
+  local makefile_path = require("yap.makefile").find(root)
   local cmake_build_directory = vim.fs.joinpath(root, config.build_directory or "build")
   local test_systems = require("yap.test_systems")
   local detected = test_systems.available(root)
   local build_systems = {}
   local _, scripts = projects.list_build_scripts(root)
   if #scripts > 0 then build_systems[#build_systems + 1] = "shell" end
-  if require("yap.makefile").find(root) then build_systems[#build_systems + 1] = "make" end
+  if makefile_path then build_systems[#build_systems + 1] = "make" end
   for _, pair in ipairs({
     { "cmake", "CMakeLists.txt" }, { "meson", "meson.build" },
     { "ninja", "build.ninja" },
@@ -129,8 +130,8 @@ function M.inspect(path)
     has_cmake = vim.fn.filereadable(vim.fs.joinpath(root, "CMakeLists.txt")) == 1,
     cmake_configured = vim.fn.filereadable(vim.fs.joinpath(cmake_build_directory, "CMakeCache.txt")) == 1,
     has_meson = vim.fn.filereadable(vim.fs.joinpath(root, "meson.build")) == 1,
-    has_makefile = require("yap.makefile").find(root) ~= nil,
-    makefile_path = require("yap.makefile").find(root),
+    has_makefile = makefile_path ~= nil,
+    makefile_path = makefile_path,
   }
 end
 
