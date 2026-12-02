@@ -891,6 +891,12 @@ describe("YAP asynchronous test discovery", function()
   it("refreshes CTest test names without blocking the picker", function()
     local root = vim.fn.tempname()
     vim.fn.mkdir(root, "p")
+    assert.are.equal(0, vim.fn.writefile({
+      "file(GLOB_RECURSE YAP_EXAMPLE_TEST_SOURCES tests/yap_example/*.c)",
+      "add_test(NAME yap_example_tests COMMAND yap_example_tests)",
+      "add_test(NAME yap_example_tests_2 COMMAND yap_example_tests_2)",
+      "add_test(NAME yap_example_tests_3 COMMAND yap_example_tests_3)",
+    }, root .. "/CMakeLists.txt"))
     local ctest = require("yap.test_systems.ctest")
     local old_system, old_exepath = vim.system, vim.fn.exepath
     local commands, discovered = {}, nil
