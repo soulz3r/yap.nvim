@@ -176,6 +176,38 @@ function M.detect(root, config)
       end
     end
   end
+  -- CMake's discovery helpers register tests during configuration or build,
+  -- so source files may not contain a literal add_test() call.
+  local discovery_helpers = {
+    "gtest_discover_tests", "gtest_add_tests",
+    "catch_discover_tests", "doctest_discover_tests",
+  }
+  for _, path in ipairs(cmake_lists) do
+    local relative = (vim.fs.relpath(root, path) or ""):gsub("\\", "/")
+    local first = relative:match("^([^/]+)")
+    local in_build = configured_build and (relative == configured_build
+      or relative:sub(1, #configured_build + 1) == configured_build .. "/")
+    if not in_build and not ignored[first] then
+      local content = table.concat(vim.fn.readfile(path), "\n"):lower()
+      for _, helper in ipairs(discovery_helpers) do
+        if content:find(helper, 1, true) then
+          test_registered = true
+          non_yap_test_registered = true
+          break
+        end
+      end
+    end
+  end
+
+  -- A configured build tree is authoritative: CMake may have generated
+  -- CTest registrations from GoogleTest/Catch2 discovery helpers.
+  local build = build_directory(root)
+  local generated_files = vim.fs.find("CTestTestfile.cmake", { path = build, type = "file" })
+  for _, path in ipairs(generated_files) do
+    local generated = table.concat(vim.fn.readfile(path), "\n")
+    if generated:match("add_test%s*%(") then return true end
+  end
+
   if not (testing_enabled and test_registered) then return false end
 
   if yap_example_managed or yap_managed or yap_bash_managed then
@@ -212,12 +244,6 @@ function M.detect(root, config)
 
   -- Preserve detection for user-authored CTest projects whose tests may live
   -- outside conventional test/ and tests/ directories.
-  local build = build_directory(root)
-  local generated_files = vim.fs.find("CTestTestfile.cmake", { path = build, type = "file" })
-  for _, path in ipairs(generated_files) do
-    local generated = table.concat(vim.fn.readfile(path), "\n")
-    if generated:match("add_test%s*%(") then return true end
-  end
   return true
 end
 function M.enable(root)
