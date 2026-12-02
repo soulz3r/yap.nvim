@@ -76,17 +76,10 @@ local function existing_c_test_suites(root)
   return suites
 end
 
-local function add_existing_cmake_suites(info, changes)
-  local path = vim.fs.joinpath(info.root, "CMakeLists.txt")
-  local old = read(path) or ""
-  if old:lower():find("yap_test_suite_dirs", 1, true) then return true end
-
-  local lines = {}
-  if not old:lower():match("include%s*%(%s*ctest%s*%)") then
-    lines[#lines + 1] = "include(CTest)"
-  end
-  vim.list_extend(lines, {
-    "# Register existing C test directories as independent executables.",
+local function existing_cmake_registration(test_root)
+  return join({
+    "# Register each C test directory as an independent executable.",
+    "set(YAP_TEST_ROOT " .. test_root .. ")",
     "function(yap_register_existing_c_test_suite suite_name suite_dir)",
     '  file(GLOB_RECURSE YAP_SUITE_SOURCES CONFIGURE_DEPENDS "${suite_dir}/*.c")',
     "  set(main_count 0)",
@@ -97,7 +90,7 @@ local function add_existing_cmake_suites(info, changes)
     "    endif()",
     "  endforeach()",
     "  if(main_count EQUAL 1)",
-    '    file(GLOB_RECURSE YAP_SHARED_TEST_SUPPORT CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/tests/support/*.c")',
+    '    file(GLOB_RECURSE YAP_SHARED_TEST_SUPPORT CONFIGURE_DEPENDS "${YAP_TEST_ROOT}/support/*.c")',
     "    list(APPEND YAP_SUITE_SOURCES ${YAP_SHARED_TEST_SUPPORT})",
     '    string(REGEX REPLACE "[^A-Za-z0-9_]" "_" target_suffix "${suite_name}")',
     '    set(test_target "yap_${target_suffix}_tests")',
@@ -116,7 +109,7 @@ local function add_existing_cmake_suites(info, changes)
     '    message(WARNING "Skipping C test suite ${suite_name}: found ${main_count} main() functions; use one test directory per runner.")',
     "  endif()",
     "endfunction()",
-    'file(GLOB YAP_TEST_SUITE_DIRS LIST_DIRECTORIES true CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/tests/*")',
+    'file(GLOB YAP_TEST_SUITE_DIRS LIST_DIRECTORIES true CONFIGURE_DEPENDS "${YAP_TEST_ROOT}/*")',
     "foreach(YAP_TEST_SUITE_DIR IN LISTS YAP_TEST_SUITE_DIRS)",
     '  if(IS_DIRECTORY "${YAP_TEST_SUITE_DIR}")',
     '    get_filename_component(YAP_TEST_SUITE_NAME "${YAP_TEST_SUITE_DIR}" NAME)',
@@ -125,19 +118,56 @@ local function add_existing_cmake_suites(info, changes)
     "    endif()",
     "  endif()",
     "endforeach()",
-    'file(GLOB YAP_ROOT_TEST_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/tests/*.c")',
+    'file(GLOB YAP_ROOT_TEST_SOURCES CONFIGURE_DEPENDS "${YAP_TEST_ROOT}/*.c")',
     'if(YAP_ROOT_TEST_SOURCES)',
-    '  yap_register_existing_c_test_suite("root" "${CMAKE_CURRENT_SOURCE_DIR}/tests")',
+    '  yap_register_existing_c_test_suite("root" "${YAP_TEST_ROOT}")',
     "endif()",
   })
-  local addition = join(lines)
+end
+
+local function add_existing_cmake_suites(info, changes)
+  local root_path = vim.fs.joinpath(info.root, "CMakeLists.txt")
+  local root_old = read(root_path) or ""
+  local tests_path = vim.fs.joinpath(info.root, "tests", "CMakeLists.txt")
+  local tests_old = read(tests_path)
+
+  if tests_old and tests_old:find("YAP_TEST_SOURCES", 1, true) then
+    changes[#changes + 1] = {
+      path = "tests/CMakeLists.txt",
+      content = existing_cmake_registration("${CMAKE_CURRENT_SOURCE_DIR}"),
+      operation = "replace",
+      reason = "Replace YAP's old all-sources test target with one target per independent suite.",
+      preview = existing_cmake_registration("${CMAKE_CURRENT_SOURCE_DIR}"),
+      expected_content = tests_old,
+    }
+    if not root_old:lower():match("include%s*%(%s*ctest%s*%)") then
+      local subdir = root_old:find("add_subdirectory%s*%(%s*tests%s*%)")
+      local updated = subdir and (root_old:sub(1, subdir - 1) .. "include(CTest)\n" .. root_old:sub(subdir))
+        or (root_old .. (root_old:sub(-1) == "\n" and "" or "\n") .. "\ninclude(CTest)\n")
+      if not subdir and not root_old:match("add_subdirectory%s*%(%s*tests%s*%)") then
+        updated = updated .. "add_subdirectory(tests)\n"
+      end
+      changes[#changes + 1] = {
+        path = "CMakeLists.txt", content = updated, operation = "replace",
+        reason = "Enable CTest before adding the migrated test directory.",
+        preview = updated, expected_content = root_old,
+      }
+    end
+    return true
+  end
+
+  if root_old:lower():find("yap_test_suite_dirs", 1, true) then return true end
+  local addition = existing_cmake_registration("${CMAKE_CURRENT_SOURCE_DIR}/tests")
+  if not root_old:lower():match("include%s*%(%s*ctest%s*%)") then
+    addition = "include(CTest)\n\n" .. addition
+  end
   changes[#changes + 1] = {
     path = "CMakeLists.txt",
-    content = old .. (old:sub(-1) == "\n" and "" or "\n") .. "\n" .. addition,
+    content = root_old .. (root_old:sub(-1) == "\n" and "" or "\n") .. "\n" .. addition,
     operation = "replace",
     reason = "Register existing C test directories as independent CTest suites.",
     preview = addition,
-    expected_content = old,
+    expected_content = root_old,
   }
   return true
 end
@@ -461,7 +491,7 @@ function M.plan(root, system)
         or "The C test runner requires C source files. Choose Bats or the Bash test runner for shell projects."
     end
     local existing_suites = existing_c_test_suites(root)
-    local register_existing = #info.test_systems == 0 and #existing_suites > 0
+    local register_existing = not vim.tbl_contains(info.test_systems, system) and #existing_suites > 0
     if not register_existing then
       add_missing_samples(root, changes, c_sample_files(), "Add a runnable C example test suite.")
     end
