@@ -1823,6 +1823,17 @@ describe("YAP change-plan path containment", function()
 end)
 
 
+describe("YAP project inspection scope", function()
+  it("reports build and test tools without inspecting editor integrations", function()
+    local root = vim.fn.tempname()
+    vim.fn.mkdir(root, "p")
+    local info = require("yap.project_inspection").inspect(root)
+    assert.is_nil(info.tools.clangd)
+    assert.is_nil(info.tools["clang-format"])
+    vim.fn.delete(root, "rf")
+  end)
+end)
+
 describe("YAP workflow reliability follow-ups", function()
   it("does not guess whether header-only projects use C or C++", function()
     local root = vim.fn.tempname()
