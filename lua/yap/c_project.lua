@@ -13,22 +13,6 @@ end
 
 local function common_files()
 	return {
-		[".clang-format"] = join({
-			"BasedOnStyle: WebKit", "IndentWidth: 8", "TabWidth: 8",
-			"AccessModifierOffset: -8", "UseTab: ForIndentation",
-			"BreakBeforeBraces: Attach", "SortIncludes: false",
-			"IncludeBlocks: Preserve", "AlignAfterOpenBracket: DontAlign",
-		}),
-		[".clang-tidy"] = join({
-			"Checks: '-*,readability-identifier-naming'", "",
-			"CheckOptions:",
-			"  - key: readability-identifier-naming.FunctionCase",
-			"    value: lower_case",
-			"  - key: readability-identifier-naming.VariableCase",
-			"    value: lower_case",
-			"  - key: readability-identifier-naming.GlobalConstantCase",
-			"    value: UPPER_CASE",
-		}),
 		[".gitignore"] = join({
 			"build/", "bin/", "cmake-build-*/", "CMakeFiles/",
 			"CMakeCache.txt", "cmake_install.cmake", "compile_commands.json",
@@ -499,7 +483,7 @@ function M.create(name, build_system, project_type, parent_dir, test_system)
 	local config_ok, config_err = require("yap.project_config").save(staging, {
 		name=name, language="c", standard="c23", build_system=build_system, build_directory="build",
 		executable=(build_system=="cmake" and "build/bin/" or "bin/")..name..(project_type=="engine_testbed" and "_testbed" or ""),
-		project_type=project_type, test_system=test_system, compiler=default_compiler(), debugger="lldb-dap",
+		project_type=project_type, test_system=test_system, compiler=default_compiler(),
 	})
 	if not config_ok then return rollback("Could not write project metadata: "..tostring(config_err)) end
 	local renamed, rename_err = vim.uv.fs_rename(staging, project_dir)
