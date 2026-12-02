@@ -199,18 +199,30 @@ function M.detect(root, config)
     end
   end
 
-  -- A configured build tree is authoritative: CMake may have generated
-  -- CTest registrations from GoogleTest/Catch2 discovery helpers.
+  -- Keep the configured build tree as a fallback for tests registered by
+  -- CMake helpers that do not appear as literal add_test() calls in source.
+  -- Do not trust it before validating YAP-managed source files: CTest's
+  -- generated manifest can outlive deleted test sources.
   local build = build_directory(root)
   local generated_files = vim.fs.find("CTestTestfile.cmake", { path = build, type = "file" })
+  local build_registered = false
   for _, path in ipairs(generated_files) do
     local generated = table.concat(vim.fn.readfile(path), "\n")
-    if generated:match("add_test%s*%(") then return true end
+    if generated:match("add_test%s*%(") then
+      build_registered = true
+      break
+    end
   end
 
-  if not (testing_enabled and test_registered) then return false end
+  -- For ordinary user projects, a generated CTest manifest is useful
+  -- evidence even when add_test() comes from a CMake helper or subdirectory.
+  -- YAP-managed registrations are handled below so stale generated entries
+  -- cannot keep deleted sample suites visible.
+  local has_yap_registration = yap_example_managed or yap_managed or yap_bash_managed
+  if build_registered and not has_yap_registration then return true end
+  if not testing_enabled or not (test_registered or build_registered) then return false end
 
-  if yap_example_managed or yap_managed or yap_bash_managed then
+  if has_yap_registration then
     local live_yap_suite = false
     if yap_example_managed then
       -- New generated projects register each test directory independently.
@@ -242,9 +254,10 @@ function M.detect(root, config)
     return live_yap_suite or non_yap_test_registered
   end
 
-  -- Preserve detection for user-authored CTest projects whose tests may live
-  -- outside conventional test/ and tests/ directories.
-  return true
+  -- Preserve user-authored CTest projects whose tests may live outside
+  -- conventional test/ and tests/ directories, including registrations
+  -- created by CMake's test-discovery helpers.
+  return test_registered or build_registered
 end
 function M.enable(root)
   return require("yap.test_systems.enable").enable(root, "cmake")
