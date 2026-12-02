@@ -10,7 +10,7 @@ function M.clean(path)
   if vim.fn.exepath("cmake") == "" then
     return vim.notify("cmake is not installed or available in PATH.", vim.log.levels.ERROR, { title = "YAP CMake" })
   end
-  if not require("yap.tasks").can_clean(root, "cmake") then
+  if not require("yap.clean").can_clean(root, "cmake") then
     return vim.notify("Configure this CMake project before cleaning its build directory.", vim.log.levels.INFO, { title = "YAP CMake" })
   end
   vim.ui.select({ { label = "Cancel", confirm = false }, { label = "Clean CMake build", confirm = true } }, {
