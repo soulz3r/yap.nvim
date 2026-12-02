@@ -1,9 +1,5 @@
 local M = {}
 
-local function map_opts(desc)
-	return { desc = desc, silent = true, noremap = true }
-end
-
 function M.setup(opts)
 	opts = opts or {}
 	local telescope = require("telescope")
@@ -305,31 +301,7 @@ function M.setup(opts)
 		end)
 	end
 
-	local function run_project(prompt_bufnr)
-		with_project(prompt_bufnr, open_project_run_picker)
-	end
-
-	local function build_project(prompt_bufnr)
-		with_project(prompt_bufnr, projects.build)
-	end
-
-	local function select_project_executable(prompt_bufnr)
-		with_project(prompt_bufnr, open_executable_picker)
-	end
-
-	local function clean_project(prompt_bufnr)
-		with_project(prompt_bufnr, yap_actions.clean)
-	end
-
-	local function rebuild_project(prompt_bufnr)
-		with_project(prompt_bufnr, yap_actions.rebuild)
-	end
-
-	local function select_build_script(prompt_bufnr)
-		with_project(prompt_bufnr, open_build_script_picker)
-	end
-
-	local function project_directories()
+	local function project_directories()	local function project_directories()
 		return require("yap.project_discovery").list(opts.projects_dir or require("yap.config").projects_dir)
 	end
 
@@ -361,21 +333,7 @@ function M.setup(opts)
 					if not selected then return end
 					with_project(prompt_bufnr, function(path) show_project_actions(path) end)
 				end)
-				local function forget_selected()
-					local entry = action_state.get_selected_entry()
-					if not entry or type(entry.value) ~= "string" then return end
-					local path = entry.value
-					actions.close(prompt_bufnr)
-					if registry.remove(path) then
-						vim.notify("Forgot " .. path .. " (files kept).", vim.log.levels.INFO, { title = "YAP Projects" })
-						vim.schedule(open_project_picker)
-					else
-						vim.notify("Could not update the YAP project list.", vim.log.levels.ERROR)
-					end
-				end
-				vim.keymap.set("i", "<C-f>", forget_selected, { buffer = prompt_bufnr, silent = true, desc = "Forget selected project" })
-				vim.keymap.set("n", "gF", forget_selected, { buffer = prompt_bufnr, silent = true, desc = "Forget selected project" })
-				return true
+				return true				return true
 			end,
 		}):find()
 	end
@@ -411,38 +369,28 @@ function M.setup(opts)
 					require("telescope._extensions.project.actions")
 						.change_working_directory(prompt_bufnr, false)
 				end,
-				mappings = {
-					i = {
-						["<C-g>"] = run_project,
-						["<C-y>"] = build_project,
-						["<C-e>"] = select_project_executable,
-						["<C-a>"] = open_project_actions,
-					},
-					n = {
-						["gR"] = run_project,
-						["gB"] = build_project,
-						["gE"] = select_project_executable,
-						["gC"] = clean_project,
-						["gX"] = rebuild_project,
-						["gS"] = select_build_script,
-						["gA"] = open_project_actions,
-					},
-				},
 			},
 		},
 	})
 
 	telescope.load_extension("project")
 
-	vim.api.nvim_create_user_command("YapActions", open_yap_actions, { desc = "Browse YAP project and C/C++ actions" })
+	vim.api.nvim_create_user_command("YapActions", open_yap_actions, { desc = "Browse YAP actions" })
+	vim.api.nvim_create_user_command("YapProjects", open_project_picker, { desc = "Browse YAP projects" })
 
 	if opts.keymaps ~= false then
-		vim.keymap.set("n", "<leader>pa", open_yap_actions, map_opts("YAP actions"))
-		vim.keymap.set("n", "<leader>pp", open_project_picker, map_opts("Projects"))
-		vim.keymap.set("n", "<leader>pr", open_project_run_picker, map_opts("Build and run project"))
-		vim.keymap.set("n", "<leader>pb", projects.build, map_opts("Build project"))
-		vim.keymap.set("n", "<leader>ps", projects.stop, map_opts("Stop project process"))
+		vim.keymap.set("n", "<leader>pa", open_yap_actions, { silent = true, desc = "YAP: Action palette" })
+		vim.keymap.set("n", "<leader>pp", open_project_picker, { silent = true, desc = "YAP: Project picker" })
+		vim.keymap.set("n", "<leader>pr", open_project_run_picker, { silent = true, desc = "YAP: Build and run" })
+		vim.keymap.set("n", "<leader>pb", projects.build, { silent = true, desc = "YAP: Build" })
+		if opts.tests_enabled ~= false then
+			vim.keymap.set("n", "<leader>pt", function() require("yap.tests").open() end, { silent = true, desc = "YAP: Project tests" })
+		end
+		vim.keymap.set("n", "<leader>ps", projects.stop, { silent = true, desc = "YAP: Stop process" })
 	end
+end
+
+return M
 end
 
 return M
