@@ -94,6 +94,7 @@ local function existing_cmake_registration(test_root, root, suites)
   end
 
   local lines = {
+    "# YAP: BEGIN CTEST SOURCES",
     "# YAP-managed CTest registration. Source files are explicit so CMake",
     "# does not need recursive filesystem globs. Re-run YAP test setup after",
     "# adding or removing C test files to refresh this list.",
@@ -142,6 +143,7 @@ local function existing_cmake_registration(test_root, root, suites)
     end
   end
 
+  lines[#lines + 1] = "# YAP: END CTEST SOURCES"
   return join(lines)
 end
 
@@ -182,6 +184,22 @@ local function add_existing_cmake_suites(info, changes)
       }
     end
     return true
+  end
+
+  local explicit_start = root_old:find("# YAP: BEGIN CTEST SOURCES", 1, true)
+  if explicit_start then
+    local marker = "# YAP: END CTEST SOURCES"
+    local explicit_end = root_old:find(marker, explicit_start, true)
+    if explicit_end then
+      local addition = existing_cmake_registration("${CMAKE_CURRENT_SOURCE_DIR}/tests", info.root, existing_c_test_suites(info.root))
+      local updated = root_old:sub(1, explicit_start - 1) .. addition .. root_old:sub(explicit_end + #marker)
+      changes[#changes + 1] = {
+        path = "CMakeLists.txt", content = updated, operation = "replace",
+        reason = "Refresh YAP's explicit CTest source lists after test files changed.",
+        preview = addition, expected_content = root_old,
+      }
+      return true
+    end
   end
 
   local dynamic_start = root_old:find("# Register each C test directory as an independent executable.", 1, true)
@@ -535,11 +553,13 @@ function M.plan(root, system)
     end
     local existing_suites = existing_c_test_suites(root)
     local tests_cmake = read(vim.fs.joinpath(root, "tests", "CMakeLists.txt")) or ""
+    local root_cmake = read(vim.fs.joinpath(root, "CMakeLists.txt")) or ""
     local managed_cmake = system == "cmake" and (
       tests_cmake:find("YAP_EXAMPLE_TEST_SOURCES", 1, true) ~= nil
       or tests_cmake:find("yap_register_c_test_suite", 1, true) ~= nil
       or tests_cmake:find("YAP_TEST_SOURCES", 1, true) ~= nil
       or tests_cmake:find("YAP-managed CTest registration", 1, true) ~= nil
+      or root_cmake:find("# YAP: BEGIN CTEST SOURCES", 1, true) ~= nil
     )
     local register_existing = #existing_suites > 0
       and (not vim.tbl_contains(info.test_systems, system) or managed_cmake)
