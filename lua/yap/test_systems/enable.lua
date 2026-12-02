@@ -248,7 +248,10 @@ local function add_existing_cmake_suites(info, changes)
     local marker = "# YAP: END CTEST SOURCES"
     local explicit_end = root_old:find(marker, explicit_start, true)
     if explicit_end then
-      local addition = existing_cmake_registration("${CMAKE_CURRENT_SOURCE_DIR}/tests", info.root, existing_c_test_suites(info.root))
+      local addition = existing_cmake_registration(
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests", info.root, existing_c_test_suites(info.root),
+        root_old:find("YAP_EXAMPLE_TEST_SOURCES", 1, true) ~= nil
+      )
       local updated = root_old:sub(1, explicit_start - 1) .. addition .. root_old:sub(explicit_end + #marker)
       if updated ~= root_old then
         changes[#changes + 1] = {
