@@ -182,7 +182,11 @@ function M.project_items(root)
 
   if features.cmake and info.has_cmake then
     local cmake = require("yap.cmake")
-    items[#items + 1] = { label = "CMake · Configure", description = "Configure the existing CMake build directory", run = function() cmake.configure(root) end }
+    items[#items + 1] = { label = "Configure project", description = "Configure CMake, then return to the project's available actions", run = function()
+      cmake.configure(root, function(ok)
+        if ok then vim.schedule(function() M.project_actions(root) end) end
+      end)
+    end }
     if build_system ~= "cmake" then
       items[#items + 1] = { label = "CMake · Build", description = "Build with CMake, even when another build system is preferred", run = function() cmake.build(root) end }
       items[#items + 1] = { label = "CMake · Run", description = "Build with CMake, then run its executable", run = function() cmake.run(root) end }
@@ -228,20 +232,14 @@ local add_directory_prompt
 
 local function project_picker()
   local found = discovery.list(projects_dir)
-  table.insert(found, 1, { add_directory = true })
-  choose(found, "YAP projects", function(item)
-    if item.add_directory then return "+ Add directory..." end
+  choose(found, "Pick project", function(item)
     local details = item.build_system or "folder"
     if item.last_opened > 0 then details = details .. " · opened " .. os.date("%b %d", item.last_opened) end
     return vim.fn.fnamemodify(item.root, ":t") .. "  [" .. details .. "]  " .. item.root
   end, function(item)
-    if item.add_directory then
-      add_directory_prompt(true)
-      return
-    end
     vim.cmd.cd(vim.fn.fnameescape(item.root))
     registry.touch(item.root)
-    M.project_actions(item.root)
+    vim.notify("Project: " .. item.root, vim.log.levels.INFO, { title = "YAP" })
   end)
 end
 
