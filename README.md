@@ -44,13 +44,13 @@ YAP keeps the everyday workflow small:
 | Keymap | Action |
 |---|---|
 | `<leader>pa` | Open the YAP action palette |
-| `<leader>pp` | Browse projects |
+| `<leader>pp` | Pick a project and switch to it (most recently opened first) |
 | `<leader>pr` | Build and run |
 | `<leader>pb` | Build only |
 | `<leader>pt` | Open project tests |
 | `<leader>ps` | Stop the active process |
 
-The action palette contains project generation and cloning, project-list management, clean/rebuild, executable and build-script selection, test setup, CMake operations, and project inspection. Actions are shown only when they apply to the current project.
+`<leader>pp` is deliberately just a project switcher: it lists the most recently opened or picked project first, and choosing one changes the working directory without opening another menu. If there is no recent project, YAP falls back to the discovered projects in the configured projects directory. The action palette contains project generation and cloning, project-list management, configure/build/run/test/clean actions, executable and build-script selection, and project inspection. A successful CMake configuration returns you to the project's action picker so you can continue immediately.
 
 Set `keymaps = false` to disable YAP's mappings while keeping commands available.
 
