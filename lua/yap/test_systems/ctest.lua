@@ -150,7 +150,9 @@ function M.detect(root, config)
     if not in_build and not ignored[first] then
       local content = table.concat(vim.fn.readfile(path), "\n"):lower()
       if content:find("yap_example_test_sources", 1, true) then yap_example_managed = true end
-      if content:find("yap_test_suite_dirs", 1, true) then yap_dynamic_suites = true end
+      if content:find("yap_test_suite_dirs", 1, true) then
+        yap_dynamic_suites, yap_managed = true, true
+      end
       if content:find("yap_bash_example", 1, true) then yap_bash_managed = true end
       if content:find("project_test_sources", 1, true)
         or (relative == "tests/CMakeLists.txt" and content:find("test_sources", 1, true)) then
@@ -182,11 +184,15 @@ function M.detect(root, config)
       end
     end
     if yap_managed then
-      -- Generated CMake templates discover C sources recursively below tests/.
-      for _, directory in ipairs({ "tests", "test" }) do
-        if has_c_test_source(vim.fs.joinpath(root, directory)) then
-          live_yap_suite = true
-          break
+      if yap_dynamic_suites then
+        live_yap_suite = live_yap_suite or has_c_test_suite(vim.fs.joinpath(root, "tests"))
+      else
+        -- Legacy generated CMake templates globbed sources below tests/.
+        for _, directory in ipairs({ "tests", "test" }) do
+          if has_c_test_source(vim.fs.joinpath(root, directory)) then
+            live_yap_suite = true
+            break
+          end
         end
       end
     end
