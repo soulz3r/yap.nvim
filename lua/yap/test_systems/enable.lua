@@ -225,7 +225,9 @@ local function add_existing_cmake_suites(info, changes)
   -- A minimal existing-project registration lives in the root CMake file.
   -- It already owns the generated example; only append newly discovered
   -- user suites, and do nothing on repeated setup when none were added.
-  if root_old:find("YAP_EXAMPLE_TEST_SOURCES", 1, true) then
+  if root_old:find("YAP_EXAMPLE_TEST_SOURCES", 1, true)
+    and root_old:find("GLOB_RECURSE", 1, true) == nil
+  then
     if not has_user_suites then return true end
     local addition = existing_cmake_registration(
       "${CMAKE_CURRENT_SOURCE_DIR}/tests", info.root, suites, true
