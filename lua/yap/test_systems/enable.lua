@@ -183,7 +183,11 @@ local function add_existing_cmake_suites(info, changes)
     -- The generated project template already registers its sample suite.
     -- Keep it untouched until a user adds another suite; then replace the
     -- managed file with one explicit target per discovered suite.
-    if not has_user_suites and tests_old:find("YAP_EXAMPLE_TEST_SOURCES", 1, true) then
+    if not has_user_suites
+      and tests_old:find("YAP_EXAMPLE_TEST_SOURCES", 1, true)
+      and root_old:lower():match("include%s*%(%s*ctest%s*%)")
+      and root_old:match("add_subdirectory%s*%(%s*tests%s*%)")
+    then
       return true
     end
     local registration = existing_cmake_registration("${CMAKE_CURRENT_SOURCE_DIR}", info.root, suites)
@@ -246,11 +250,13 @@ local function add_existing_cmake_suites(info, changes)
     if explicit_end then
       local addition = existing_cmake_registration("${CMAKE_CURRENT_SOURCE_DIR}/tests", info.root, existing_c_test_suites(info.root))
       local updated = root_old:sub(1, explicit_start - 1) .. addition .. root_old:sub(explicit_end + #marker)
-      changes[#changes + 1] = {
-        path = "CMakeLists.txt", content = updated, operation = "replace",
-        reason = "Refresh YAP's explicit CTest source lists after test files changed.",
-        preview = addition, expected_content = root_old,
-      }
+      if updated ~= root_old then
+        changes[#changes + 1] = {
+          path = "CMakeLists.txt", content = updated, operation = "replace",
+          reason = "Refresh YAP's explicit CTest source lists after test files changed.",
+          preview = addition, expected_content = root_old,
+        }
+      end
       return true
     end
   end
