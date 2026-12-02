@@ -2145,18 +2145,16 @@ describe("YAP workflow reliability follow-ups", function()
     vim.fn.delete(root, "rf")
   end)
 
-  it("keeps explicit CMake actions available when shell is the preferred build system", function()
+  it("keeps explicit CMake actions available when another build system is preferred", function()
     local root = vim.fn.tempname()
     vim.fn.mkdir(root .. "/.yap", "p")
     vim.fn.mkdir(root .. "/build", "p")
     assert.are.equal(0, vim.fn.writefile({
       "cmake_minimum_required(VERSION 3.21)", "project(sample C)",
     }, root .. "/CMakeLists.txt"))
-    local script_name = vim.fn.has("win32") == 1 and "build.bat" or "build.sh"
-    local script_lines = vim.fn.has("win32") == 1 and { "@echo off", "exit /b 0" } or { "#!/usr/bin/env bash", "exit 0" }
-    assert.are.equal(0, vim.fn.writefile(script_lines, root .. "/" .. script_name))
+    assert.are.equal(0, vim.fn.writefile({ "all:", "\t@echo building" }, root .. "/Makefile"))
     assert.are.equal(0, vim.fn.writefile({ "CMAKE_BUILD_TYPE:STRING=Debug" }, root .. "/build/CMakeCache.txt"))
-    assert.are.equal(0, vim.fn.writefile({ '{"version":1,"build_system":"shell"}' }, root .. "/.yap/project.json"))
+    assert.are.equal(0, vim.fn.writefile({ '{"version":1,"build_system":"make"}' }, root .. "/.yap/project.json"))
     local items = require("yap.actions").project_items(root)
     local labels = vim.tbl_map(function(item) return item.label end, items)
     assert.is_true(vim.tbl_contains(labels, "Build and run"))
