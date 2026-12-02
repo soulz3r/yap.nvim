@@ -25,12 +25,15 @@ init.lua
   │    ├── project_inspection.lua
   │    ├── project_registry.lua
   │    └── projects.lua
+  │         └── project_output.lua
   ├── tests.lua
   │    └── test_systems/
   ├── c_project.lua
-  │    └── change_plan.lua
+  │    ├── change_plan.lua
+  │    └── project_location.lua
   ├── cmake.lua
   ├── clone.lua
+  │    └── project_location.lua
   ├── health.lua
   └── ui.lua
 
@@ -47,10 +50,12 @@ Required picker presentation:
 | `actions.lua` | Action palette, project actions, and shared workflow callbacks |
 | `telescope.lua` | Required Telescope action and project pickers |
 | `projects.lua` | Project root resolution, build/run orchestration, process lifecycle, and executable discovery |
+| `project_output.lua` | Floating process output, ANSI rendering, diagnostics, and output formatting |
 | `project_discovery.lua` | Find project directories in the configured projects folder |
 | `project_inspection.lua` | Read-only summary of languages, build systems, test systems, and required tools |
 | `project_registry.lua` | Persistent recent-project metadata |
 | `project_config.lua` | Validated per-project `.yap/project.json` configuration |
+| `project_location.lua` | Shared destination-directory selection for project creation and cloning |
 | `makefile.lua` | Locate conventional Makefile names |
 | `clean.lua` | Determine whether a project has a supported clean operation |
 | `cmake.lua` | Explicit CMake command facade |
@@ -59,15 +64,15 @@ Required picker presentation:
 | `c_project.lua` | C project templates and generation workflow |
 | `change_plan.lua` | Validate, preview, and safely apply project file changes |
 | `clone.lua` | Git-based repository cloning |
-| `ui.lua` | Shared floating output and text UI |
+| `ui.lua` | Shared floating-window primitives and UI configuration |
 | `health.lua` | Dependency and configuration checks |
 
 ## Design rules
 
 1. **One workflow implementation.** Telescope and native UI are presentation layers. They must not independently reimplement build, run, test, or project-management behavior.
-2. **Keep project orchestration cohesive.** `projects.lua` currently owns several related operations. Split it only when a module has a clear boundary, callers are migrated, and tests prove behavior parity.
+2. **Keep project orchestration cohesive.** `projects.lua` owns project build/run orchestration and process lifecycle; output rendering belongs to `project_output.lua`.
 3. **Treat project files as user-owned.** Generated changes must be previewed, validated, and restricted to YAP-managed sections. Never silently overwrite unrelated files.
-4. **Keep generated CTest source lists explicit.** YAP should discover source files before generating CMake registration. Generated CMake should not recursively glob test sources at configure time.
+4. **Keep generated CTest source lists explicit.** YAP discovers source files before generating CMake registration. Generated CMake must not recursively glob test sources at configure time.
 5. **Keep test suites independent.** Separate test runners must remain separate executables so their `main()` functions and helper symbols do not collide.
 6. **Preserve existing project metadata.** Migrations must be deliberate and covered by tests. Do not remove compatibility code merely because it looks old.
 7. **Keep the picker dependency explicit.** Telescope and telescope-project are required for setup; external compilers and build tools remain optional until a project action needs them.
