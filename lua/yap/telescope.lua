@@ -301,7 +301,7 @@ function M.setup(opts)
 		end)
 	end
 
-	local function project_directories()	local function project_directories()
+	local function project_directories()
 		return require("yap.project_discovery").list(opts.projects_dir or require("yap.config").projects_dir)
 	end
 
@@ -333,7 +333,7 @@ function M.setup(opts)
 					if not selected then return end
 					with_project(prompt_bufnr, function(path) show_project_actions(path) end)
 				end)
-				return true				return true
+				return true
 			end,
 		}):find()
 	end
@@ -345,14 +345,22 @@ function M.setup(opts)
 			or "No executable recorded yet"
 		local items = {}
 		for _, item in ipairs(require("yap.actions").project_items(path)) do
-			items[#items + 1] = { label = item.label .. (item.description and "  ·  " .. item.description or ""), run = item.run }
+			local run = item.run
+			if item.label == "Build and run" then
+				run = function() open_project_run_picker(path) end
+			elseif item.label == "Run executable" then
+				run = function() open_executable_picker(path) end
+			elseif item.label == "Choose build script" then
+				run = function() open_build_script_picker(path) end
+			end
+			items[#items + 1] = {
+				label = item.label .. (item.description and "  ·  " .. item.description or ""),
+				run = run,
+			}
 		end
 		open_action_picker("Project actions · " .. vim.fn.fnamemodify(path, ":t") .. " · " .. summary, items)
 	end
 
-	local function open_project_actions(prompt_bufnr)
-		with_project(prompt_bufnr, show_project_actions)
-	end
 
 	telescope.setup({
 		extensions = {
@@ -388,9 +396,6 @@ function M.setup(opts)
 		end
 		vim.keymap.set("n", "<leader>ps", projects.stop, { silent = true, desc = "YAP: Stop process" })
 	end
-end
-
-return M
 end
 
 return M
