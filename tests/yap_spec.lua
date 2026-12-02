@@ -675,6 +675,27 @@ describe("YAP core keymaps", function()
     assert.is_truthy(commands.YapProjects)
   end)
 
+  it("exposes C and LSP actions through the contextual palette", function()
+    local actions = require("yap.actions")
+    local old_filetype = vim.bo.filetype
+    vim.bo.filetype = "c"
+    local old_clients = vim.lsp.get_clients
+    vim.lsp.get_clients = function() return { { name = "clangd" } } end
+    local labels = vim.tbl_map(function(item) return item.label end, actions.palette_items())
+    vim.bo.filetype = old_filetype
+    vim.lsp.get_clients = old_clients
+    for _, label in ipairs({
+      "C · Change directory to file", "C · Change directory to Git root",
+      "C · Copy file path", "C · Switch source/header", "C · Insert include",
+      "C · Project information", "C · Format buffer", "C · Format includes",
+      "C · Browse symbols", "C · Create module", "C · Extract definition",
+      "C · Struct initializer", "LSP · Go to definition", "LSP · Find references",
+      "LSP · Rename symbol", "LSP · Format buffer",
+    }) do
+      assert.is_true(vim.tbl_contains(labels, label), "missing palette action: " .. label)
+    end
+  end)
+
   it("keeps project management available without another direct mapping", function()
     local actions = require("yap.actions")
     local old_set, old_command = vim.keymap.set, vim.api.nvim_create_user_command
