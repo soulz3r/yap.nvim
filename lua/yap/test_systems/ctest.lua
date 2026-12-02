@@ -157,6 +157,9 @@ function M.detect(root, config)
     if not in_build and not ignored[first] then
       local content = table.concat(vim.fn.readfile(path), "\n"):lower()
       if content:find("yap_example_test_sources", 1, true) then yap_example_managed = true end
+      if content:find("# yap: begin ctest sources", 1, true) then
+        yap_managed, yap_dynamic_suites = true, true
+      end
       if content:find("yap_test_suite_dirs", 1, true) then
         yap_dynamic_suites, yap_managed = true, true
       end
