@@ -2,7 +2,7 @@ local M = {}
 M.config = require("yap.config")
 M.projects = require("yap.projects")
 M.project_registry = require("yap.project_registry")
-M.git = require("yap.git")
+M.clone = require("yap.clone")
 M.c_project = require("yap.c_project")
 M.tests = require("yap.tests")
 M.cmake = require("yap.cmake")
@@ -26,7 +26,7 @@ function M.setup(opts)
   M.options = config
 
   M.c_project.projects_dir = config.projects_dir
-  M.git.projects_dir = config.projects_dir
+  M.clone.projects_dir = config.projects_dir
   require("yap.ui").setup(config.highlights)
   M.cmake.setup(vim.tbl_extend("force", config.cmake, {
     keymaps = config.keymaps,
@@ -45,7 +45,7 @@ function M.setup(opts)
   vim.api.nvim_create_user_command("YapNewProject", M.c_project.prompt, {
     desc = "Generate a C project from a template",
   })
-  vim.api.nvim_create_user_command("YapClone", M.git.prompt, {
+  vim.api.nvim_create_user_command("YapClone", M.clone.prompt, {
     desc = "Clone a GitHub repository into a chosen directory",
   })
   vim.api.nvim_create_user_command("YapProjectsClear", function()

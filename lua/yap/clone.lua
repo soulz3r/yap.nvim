@@ -38,40 +38,40 @@ end
 function M.clone(input, parent)
   local url, name_or_error = parse_github_url(input)
   if not url then
-    vim.notify(name_or_error, vim.log.levels.ERROR, { title = "YAP Git" })
+    vim.notify(name_or_error, vim.log.levels.ERROR, { title = "YAP Clone" })
     return false
   end
   local name = name_or_error
   parent = vim.fs.normalize(vim.fn.fnamemodify(vim.fn.expand(parent or vim.fn.getcwd()), ":p"))
   if vim.fn.isdirectory(parent) ~= 1 then
-    vim.notify("Destination directory does not exist: " .. parent, vim.log.levels.ERROR, { title = "YAP Git" })
+    vim.notify("Destination directory does not exist: " .. parent, vim.log.levels.ERROR, { title = "YAP Clone" })
     return false
   end
 
   local destination = vim.fs.joinpath(parent, name)
   if vim.fn.filereadable(destination) == 1 or vim.fn.isdirectory(destination) == 1 then
-    vim.notify("Destination already exists: " .. destination, vim.log.levels.ERROR, { title = "YAP Git" })
+    vim.notify("Destination already exists: " .. destination, vim.log.levels.ERROR, { title = "YAP Clone" })
     return false
   end
 
   local git = vim.fn.exepath("git")
   if git == "" then
-    vim.notify("Git was not found in PATH.", vim.log.levels.ERROR, { title = "YAP Git" })
+    vim.notify("Git was not found in PATH.", vim.log.levels.ERROR, { title = "YAP Clone" })
     return false
   end
 
-  vim.notify("Cloning " .. url .. " into " .. destination, vim.log.levels.INFO, { title = "YAP Git" })
+  vim.notify("Cloning " .. url .. " into " .. destination, vim.log.levels.INFO, { title = "YAP Clone" })
   vim.system({ git, "clone", "--", url, destination }, { text = true }, function(result)
     vim.schedule(function()
       if result.code ~= 0 then
         local detail = vim.trim((result.stderr or "") .. "\n" .. (result.stdout or ""))
         vim.notify("Clone failed (exit " .. result.code .. ").\n" .. detail, vim.log.levels.ERROR, {
-          title = "YAP Git",
+          title = "YAP Clone",
         })
         return
       end
       registry.touch(destination)
-      vim.notify("Cloned repository: " .. destination, vim.log.levels.INFO, { title = "YAP Git" })
+      vim.notify("Cloned repository: " .. destination, vim.log.levels.INFO, { title = "YAP Clone" })
     end)
   end)
   return true
@@ -82,7 +82,7 @@ function M.prompt()
     if not value or vim.trim(value) == "" then return end
     local url, err = parse_github_url(value)
     if not url then
-      vim.notify(err, vim.log.levels.ERROR, { title = "YAP Git" })
+      vim.notify(err, vim.log.levels.ERROR, { title = "YAP Clone" })
       return
     end
     location.select_parent(function(parent)
