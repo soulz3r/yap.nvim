@@ -21,6 +21,13 @@ local function build_configuration(directory)
   return vim.fn.has("win32") == 1 and "Debug" or nil
 end
 
+local function discovery_command(ctest, directory)
+  local args = { ctest, "--test-dir", directory, "--show-only=json-v1" }
+  local configuration = build_configuration(directory)
+  if configuration then vim.list_extend(args, { "-C", configuration }) end
+  return args
+end
+
 local ignored_cmake_directories = {
   [".git"] = true, ["build"] = true, ["node_modules"] = true, ["vendor"] = true,
   [".venv"] = true, ["target"] = true, ["dist"] = true, [".cache"] = true,
@@ -288,7 +295,7 @@ function M.discover(root)
   if configure.code ~= 0 then
     return {}, vim.trim((configure.stderr or "") .. "\n" .. (configure.stdout or ""))
   end
-  local result = vim.system({ ctest, "--test-dir", directory, "--show-only=json-v1" }, {
+  local result = vim.system(discovery_command(ctest, directory), {
     cwd = root, text = true,
   }):wait()
   if result.code ~= 0 then return {}, vim.trim(result.stderr or "CTest test discovery failed") end
