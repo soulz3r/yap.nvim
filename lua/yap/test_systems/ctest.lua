@@ -214,9 +214,15 @@ function M.detect(root, config)
     end
   end
 
+  -- For ordinary user projects, a generated CTest manifest is useful
+  -- evidence even when add_test() comes from a CMake helper or subdirectory.
+  -- YAP-managed registrations are handled below so stale generated entries
+  -- cannot keep deleted sample suites visible.
+  local has_yap_registration = yap_example_managed or yap_managed or yap_bash_managed
+  if build_registered and not has_yap_registration then return true end
   if not testing_enabled or not (test_registered or build_registered) then return false end
 
-  if yap_example_managed or yap_managed or yap_bash_managed then
+  if has_yap_registration then
     local live_yap_suite = false
     if yap_example_managed then
       -- New generated projects register each test directory independently.
