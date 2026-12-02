@@ -2,6 +2,8 @@
 
 A focused Neovim project workflow for building, running, and testing C/C++ projects. YAP handles project discovery, build systems, executable selection, test suites, and process output. It does not provide editor/LSP features or debugging integrations.
 
+[Release history](CHANGELOG.md)
+
 ## Features
 
 - Detect project roots and build systems: shell scripts, CMake, Meson, Make, and Ninja.
