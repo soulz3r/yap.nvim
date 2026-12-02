@@ -34,7 +34,7 @@ init.lua
   ├── health.lua
   └── ui.lua
 
-Optional presentation:
+Required picker presentation:
   telescope.lua ──> actions.lua / projects.lua
 ```
 
@@ -44,8 +44,8 @@ Optional presentation:
 |---|---|
 | `init.lua` | Public API, configuration, command and feature initialization |
 | `config.lua` | Default project directory and configuration values |
-| `actions.lua` | Action palette, project actions, and native picker workflow |
-| `telescope.lua` | Optional Telescope presentation and key mappings |
+| `actions.lua` | Action palette, project actions, and shared workflow callbacks |
+| `telescope.lua` | Required Telescope action and project pickers |
 | `projects.lua` | Project root resolution, build/run orchestration, process lifecycle, and executable discovery |
 | `project_discovery.lua` | Find project directories in the configured projects folder |
 | `project_inspection.lua` | Read-only summary of languages, build systems, test systems, and required tools |
@@ -70,7 +70,7 @@ Optional presentation:
 4. **Keep generated CTest source lists explicit.** YAP should discover source files before generating CMake registration. Generated CMake should not recursively glob test sources at configure time.
 5. **Keep test suites independent.** Separate test runners must remain separate executables so their `main()` functions and helper symbols do not collide.
 6. **Preserve existing project metadata.** Migrations must be deliberate and covered by tests. Do not remove compatibility code merely because it looks old.
-7. **Optional integrations stay optional.** Core setup must work without Telescope or external compilers/build tools installed.
+7. **Keep the picker dependency explicit.** Telescope and telescope-project are required for setup; external compilers and build tools remain optional until a project action needs them.
 8. **Keep commands safe.** Execute programs using argv arrays. Do not concatenate user input into shell commands.
 9. **Support Windows and Unix.** Normalize paths and handle platform-specific executables explicitly.
 
@@ -81,5 +81,5 @@ Optional presentation:
 - Exercise generated CMake projects with and without test directories.
 - Verify independent test suites configure, build, and run separately.
 - Verify existing user CTest registrations survive enable/refresh operations.
-- Exercise core setup with Telescope absent.
+- Verify setup fails clearly when Telescope or telescope-project is missing.
 - Keep CI coverage on Linux, Windows, and Neovim nightly.
