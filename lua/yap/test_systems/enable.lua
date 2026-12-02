@@ -631,7 +631,8 @@ function M.plan(root, system)
     local tests_cmake = read(vim.fs.joinpath(root, "tests", "CMakeLists.txt")) or ""
     local root_cmake = read(vim.fs.joinpath(root, "CMakeLists.txt")) or ""
     local managed_cmake = system == "cmake" and (
-      root_cmake:find("YAP_EXAMPLE_TEST_SOURCES", 1, true) ~= nil
+      (root_cmake:find("YAP_EXAMPLE_TEST_SOURCES", 1, true) ~= nil
+        and root_cmake:find("GLOB_RECURSE", 1, true) == nil)
       or tests_cmake:find("YAP_EXAMPLE_TEST_SOURCES", 1, true) ~= nil
       or tests_cmake:find("yap_register_c_test_suite", 1, true) ~= nil
       or tests_cmake:find("YAP_TEST_SOURCES", 1, true) ~= nil
