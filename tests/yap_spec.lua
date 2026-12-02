@@ -186,7 +186,13 @@ describe("YAP project templates", function()
     vim.fn.setfperm = function() return -1 end
     registry.touch = function() return true end
 
+    -- This test covers project generation and permission fallback, not the
+    -- editor navigation side effect. Keep the generated file out of the buffer
+    -- list so deleting the temporary project cannot leave a stale buffer.
+    local old_edit = vim.cmd.edit
+    vim.cmd.edit = function() end
     local ok, err = pcall(generator.create, "sample", "shell", "application", parent)
+    vim.cmd.edit = old_edit
 
     vim.fn.setfperm = old_setfperm
     registry.touch = old_touch
