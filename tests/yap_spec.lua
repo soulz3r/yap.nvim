@@ -606,7 +606,7 @@ end)
 describe("YAP Telescope interface", function()
   it("owns exactly the six global workflow mappings and adds no picker-local shortcuts", function()
     local modules = {
-      telescope = { setup = function(self, opts) self.options = opts end, load_extension = function() end },
+      telescope = { setup = function(opts) modules.telescope.options = opts end, load_extension = function() end },
       ["telescope.actions"] = { select_default = { replace = function() end }, close = function() end },
       ["telescope.actions.state"] = { get_selected_entry = function() end, get_current_line = function() return "" end },
       ["telescope.finders"] = { new_table = function(opts) return opts end },
@@ -637,7 +637,9 @@ describe("YAP Telescope interface", function()
     assert.is_true(ok, tostring(err))
 
     local expected = { "<leader>pa", "<leader>pp", "<leader>pr", "<leader>pb", "<leader>pt", "<leader>ps" }
-    assert.are.equal(#expected, vim.tbl_count(maps))
+    local count = 0
+    for _ in pairs(maps) do count = count + 1 end
+    assert.are.equal(#expected, count)
     for _, lhs in ipairs(expected) do assert.is_truthy(maps[lhs], "missing mapping: " .. lhs) end
     assert.is_nil(modules.telescope.options.extensions.project.mappings)
     assert.is_truthy(commands.YapActions)
