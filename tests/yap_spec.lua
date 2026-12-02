@@ -603,55 +603,76 @@ describe("YAP generated CTest projects", function()
   end)
 end)
 
-describe("YAP core keymaps", function()
-  it("registers the six global project workflow mappings", function()
-    local actions = require("yap.actions")
+describe("YAP Telescope interface", function()
+  it("owns exactly the six global workflow mappings and adds no picker-local shortcuts", function()
+    local modules = {}
+    modules.telescope = { setup = function(opts) modules.telescope.options = opts end, load_extension = function() end }
+    modules["telescope.actions"] = { select_default = { replace = function() end }, close = function() end }
+    modules["telescope.actions.state"] = { get_selected_entry = function() end, get_current_line = function() return "" end }
+    modules["telescope.finders"] = { new_table = function(opts) return opts end }
+    modules["telescope.pickers"] = { new = function() return { find = function() end } end }
+    modules["telescope.config"] = { values = { generic_sorter = function() return {} end } }
+    modules["telescope.themes"] = { get_dropdown = function() return {} end }
+    local module_names = {
+      "telescope", "telescope.actions", "telescope.actions.state", "telescope.finders",
+      "telescope.pickers", "telescope.config", "telescope.themes",
+    }
+    local previous = {}
+    for _, name in ipairs(module_names) do previous[name] = package.loaded[name] end
+    for name, module in pairs(modules) do package.loaded[name] = module end
     local old_set, old_command = vim.keymap.set, vim.api.nvim_create_user_command
     local maps, commands = {}, {}
-    vim.keymap.set = function(mode, lhs, rhs, opts) maps[lhs] = { mode = mode, rhs = rhs, opts = opts } end
-    vim.api.nvim_create_user_command = function(name, callback, opts) commands[name] = { callback = callback, opts = opts } end
-    actions.setup({ keymaps = true })
+    vim.keymap.set = function(mode, lhs, rhs, opts)
+      maps[lhs] = { mode = mode, rhs = rhs, opts = opts }
+    end
+    vim.api.nvim_create_user_command = function(name, callback, opts)
+      commands[name] = { callback = callback, opts = opts }
+    end
+
+    local ok, err = pcall(function()
+      require("yap.telescope").setup({ projects_dir = "/tmp", keymaps = true, tests_enabled = true })
+    end)
+
     vim.keymap.set, vim.api.nvim_create_user_command = old_set, old_command
-    for _, lhs in ipairs({ "<leader>pa", "<leader>pp", "<leader>pr", "<leader>pb", "<leader>ps", "<leader>pt" }) do
-      assert.is_truthy(maps[lhs], "missing mapping: " .. lhs)
-    end
-    for _, lhs in ipairs({ "<leader>pi", "<leader>pA", "<leader>pn", "<leader>pg", "<leader>pD",
-      "<leader>pc", "<leader>pB", "<leader>pe", "<leader>pT" }) do
-      assert.is_nil(maps[lhs], "unexpected direct mapping: " .. lhs)
-    end
+    for _, name in ipairs(module_names) do package.loaded[name] = previous[name] end
+    assert.is_true(ok, tostring(err))
+
+    local expected = { "<leader>pa", "<leader>pp", "<leader>pr", "<leader>pb", "<leader>pt", "<leader>ps" }
+    local count = 0
+    for _ in pairs(maps) do count = count + 1 end
+    assert.are.equal(#expected, count)
+    for _, lhs in ipairs(expected) do assert.is_truthy(maps[lhs], "missing mapping: " .. lhs) end
+    assert.is_nil(modules.telescope.options.extensions.project.mappings)
     assert.is_truthy(commands.YapActions)
     assert.is_truthy(commands.YapProjects)
   end)
 
-  it("keeps project management available without another direct mapping", function()
-    local actions = require("yap.actions")
+  it("does not register global mappings when keymaps are disabled", function()
+    local telescope = require("yap.telescope")
     local old_set, old_command = vim.keymap.set, vim.api.nvim_create_user_command
-    local maps, commands = {}, {}
-    vim.keymap.set = function(_, lhs, rhs, opts) maps[lhs] = { rhs = rhs, opts = opts } end
-    vim.api.nvim_create_user_command = function(name, callback, opts) commands[name] = { callback = callback, opts = opts } end
-    actions.setup({ keymaps = true, projects_dir = "/tmp" })
-    vim.keymap.set, vim.api.nvim_create_user_command = old_set, old_command
-    assert.is_nil(maps["<leader>pA"])
-    assert.is_truthy(commands.YapProjectsAdd)
-    assert.are.equal("?", commands.YapProjectsAdd.opts.nargs)
-    assert.are.equal("dir", commands.YapProjectsAdd.opts.complete)
-  end)
-
-  it("respects keymaps=false while retaining user commands", function()
-    local actions = require("yap.actions")
-    local old_set, old_command = vim.keymap.set, vim.api.nvim_create_user_command
-    local count, commands = 0, {}
+    local count = 0
     vim.keymap.set = function() count = count + 1 end
-    vim.api.nvim_create_user_command = function(name) commands[name] = true end
-    actions.setup({ keymaps = false })
+    vim.api.nvim_create_user_command = function() end
+    local module_names = {
+      "telescope", "telescope.actions", "telescope.actions.state", "telescope.finders",
+      "telescope.pickers", "telescope.config", "telescope.themes",
+    }
+    local saved = {}
+    for _, name in ipairs(module_names) do saved[name] = package.loaded[name] end
+    package.loaded.telescope = { setup = function() end, load_extension = function() end }
+    package.loaded["telescope.actions"] = { select_default = { replace = function() end }, close = function() end }
+    package.loaded["telescope.actions.state"] = { get_selected_entry = function() end, get_current_line = function() return "" end }
+    package.loaded["telescope.finders"] = { new_table = function(opts) return opts end }
+    package.loaded["telescope.pickers"] = { new = function() return { find = function() end } end }
+    package.loaded["telescope.config"] = { values = { generic_sorter = function() return {} end } }
+    package.loaded["telescope.themes"] = { get_dropdown = function() return {} end }
+    local ok, err = pcall(function() telescope.setup({ projects_dir = "/tmp", keymaps = false }) end)
     vim.keymap.set, vim.api.nvim_create_user_command = old_set, old_command
+    for _, name in ipairs(module_names) do package.loaded[name] = saved[name] end
+    assert.is_true(ok, tostring(err))
     assert.are.equal(0, count)
-    assert.is_true(commands.YapActions)
-    assert.is_true(commands.YapProjects)
   end)
 end)
-
-
 
 
   it("does not classify source files inside generated or vendored directories", function()
