@@ -1421,7 +1421,7 @@ describe("YAP C test-system choices", function()
       if change.path == "CMakeLists.txt" then refreshed = change.content end
     end
     assert.is_truthy(refreshed)
-    assert.is_truthy(refreshed:find('"\${YAP_TEST_ROOT}/keyboard/test_main.c"', 1, true))
+    assert.is_truthy(refreshed:find('"${YAP_TEST_ROOT}/keyboard/test_main.c"', 1, true))
     assert.is_nil(refreshed:find("GLOB_RECURSE", 1, true))
     assert.is_true(require("yap.change_plan").apply(refresh_plan))
 
