@@ -605,8 +605,15 @@ end)
 
 describe("YAP Telescope interface", function()
   it("owns exactly the six global workflow mappings and adds no picker-local shortcuts", function()
-    local modules = {
-      telescope = { setup = function(opts) modules.telescope.options = opts end, load_extension = function() end },
+    local modules = {}
+    modules.telescope = { setup = function(opts) modules.telescope.options = opts end, load_extension = function() end }
+    modules["telescope.actions"] = { select_default = { replace = function() end }, close = function() end }
+    modules["telescope.actions.state"] = { get_selected_entry = function() end, get_current_line = function() return "" end }
+    modules["telescope.finders"] = { new_table = function(opts) return opts end }
+    modules["telescope.pickers"] = { new = function() return { find = function() end } end }
+    modules["telescope.config"] = { values = { generic_sorter = function() return {} end } }
+    modules["telescope.themes"] = { get_dropdown = function() return {} end }
+    --
       ["telescope.actions"] = { select_default = { replace = function() end }, close = function() end },
       ["telescope.actions.state"] = { get_selected_entry = function() end, get_current_line = function() return "" end },
       ["telescope.finders"] = { new_table = function(opts) return opts end },
