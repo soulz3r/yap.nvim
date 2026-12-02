@@ -33,6 +33,5 @@ function M.setup(opts)
   }
   if opts.tests_enabled ~= false then commands.YapCMakeTest = M.test end
   for name, callback in pairs(commands) do vim.api.nvim_create_user_command(name, callback, { desc = name:gsub("YapCMake", "CMake ") }) end
-d
 end
 return M
