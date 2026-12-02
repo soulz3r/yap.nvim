@@ -197,6 +197,15 @@ describe("YAP project templates", function()
     local readme = table.concat(vim.fn.readfile(vim.fs.joinpath(project, "README.md")), "\\n")
     assert.is_truthy(readme:find("bash build.sh", 1, true))
     assert.is_truthy(readme:find("bash clean.sh", 1, true))
+
+    -- Project generation opens src/main.c. Close that buffer before deleting
+    -- its backing project directory so later tests cannot restore a stale path.
+    local generated_buf = vim.api.nvim_get_current_buf()
+    local scratch = vim.api.nvim_create_buf(false, true)
+    vim.api.nvim_set_current_buf(scratch)
+    if vim.api.nvim_buf_is_valid(generated_buf) then
+      vim.api.nvim_buf_delete(generated_buf, { force = true })
+    end
     vim.fn.delete(parent, "rf")
   end)
 end)
@@ -999,7 +1008,9 @@ describe("YAP project action consistency", function()
     end
     cmake.configure, cmake.targets = old_configure, old_targets
     dap.available, dap.launch = old_available, old_launch
-    vim.api.nvim_set_current_buf(original_buf)
+    -- Do not restore an unrelated test buffer here. Its temporary project may
+    -- be deleted by a later test while the buffer remains loaded.
+    vim.api.nvim_set_current_buf(vim.api.nvim_create_buf(false, true))
     vim.api.nvim_set_current_dir(original_cwd)
     vim.api.nvim_buf_delete(buf, { force = true })
     assert.are.equal(vim.fs.normalize(root), vim.fs.normalize(configured))
