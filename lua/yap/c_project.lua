@@ -155,7 +155,7 @@ local function add_build_files(files, name, build_system, engine)
 		if engine then
 			vim.list_extend(root, { "add_subdirectory(engine)", "add_subdirectory(testbed)" })
 			files["engine/CMakeLists.txt"] = join({
-				"file(GLOB ENGINE_SOURCES CONFIGURE_DEPENDS \"${CMAKE_CURRENT_SOURCE_DIR}/src/*.c\")",
+				"file(GLOB_RECURSE ENGINE_SOURCES CONFIGURE_DEPENDS \"${CMAKE_CURRENT_SOURCE_DIR}/src/*.c\")",
 				"add_library(" .. name .. "_engine STATIC ${ENGINE_SOURCES})",
 				"target_include_directories(" .. name .. "_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)",
 				"if(CMAKE_C_COMPILER_ID MATCHES \"Clang|GNU\")",
@@ -173,7 +173,7 @@ local function add_build_files(files, name, build_system, engine)
 			})
 		else
 			vim.list_extend(root, {
-				"file(GLOB PROJECT_LIBRARY_SOURCES CONFIGURE_DEPENDS \"${CMAKE_CURRENT_SOURCE_DIR}/src/*.c\")",
+				"file(GLOB_RECURSE PROJECT_LIBRARY_SOURCES CONFIGURE_DEPENDS \"${CMAKE_CURRENT_SOURCE_DIR}/src/*.c\")",
 				"list(REMOVE_ITEM PROJECT_LIBRARY_SOURCES \"${CMAKE_CURRENT_SOURCE_DIR}/src/main.c\")",
 				"add_library(" .. name .. "_core STATIC ${PROJECT_LIBRARY_SOURCES})",
 				"target_include_directories(" .. name .. "_core PUBLIC \"${CMAKE_CURRENT_SOURCE_DIR}/include\")",
