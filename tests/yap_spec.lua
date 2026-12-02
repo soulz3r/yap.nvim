@@ -1932,7 +1932,9 @@ describe("YAP CTest lifecycle", function()
     }):wait()
     assert.are.equal(0, build.code, (build.stdout or "") .. (build.stderr or ""))
 
-    local listing = vim.system({ ctest, "--test-dir", root .. "/build", "--show-only=json-v1" }, {
+    local listing_args = { ctest, "--test-dir", root .. "/build", "--show-only=json-v1" }
+    if vim.fn.has("win32") == 1 then vim.list_extend(listing_args, { "-C", "Debug" }) end
+    local listing = vim.system(listing_args, {
       cwd = root, text = true,
     }):wait()
     assert.are.equal(0, listing.code, (listing.stdout or "") .. (listing.stderr or ""))
@@ -2150,7 +2152,9 @@ describe("YAP workflow reliability follow-ups", function()
     assert.are.equal(0, vim.fn.writefile({
       "cmake_minimum_required(VERSION 3.21)", "project(sample C)",
     }, root .. "/CMakeLists.txt"))
-    assert.are.equal(0, vim.fn.writefile({ "#!/usr/bin/env bash", "exit 0" }, root .. "/build.sh"))
+    local script_name = vim.fn.has("win32") == 1 and "build.bat" or "build.sh"
+    local script_lines = vim.fn.has("win32") == 1 and { "@echo off", "exit /b 0" } or { "#!/usr/bin/env bash", "exit 0" }
+    assert.are.equal(0, vim.fn.writefile(script_lines, root .. "/" .. script_name))
     assert.are.equal(0, vim.fn.writefile({ "CMAKE_BUILD_TYPE:STRING=Debug" }, root .. "/build/CMakeCache.txt"))
     assert.are.equal(0, vim.fn.writefile({ '{"version":1,"build_system":"shell"}' }, root .. "/.yap/project.json"))
     local items = require("yap.actions").project_items(root)
