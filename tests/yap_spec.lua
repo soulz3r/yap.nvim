@@ -1443,6 +1443,7 @@ describe("YAP C test-system choices", function()
       assert.is_truthy((run.stdout or ""):find("100% tests passed", 1, true))
     end
     vim.fn.delete(root .. "/tests/terminal/test_main.c")
+    vim.fn.delete(root .. "/tests/keyboard/test_main.c")
     assert.is_false(vim.tbl_contains(require("yap.test_systems").available(root), "ctest"))
     vim.fn.delete(root, "rf")
   end)
@@ -1665,6 +1666,9 @@ describe("YAP CTest lifecycle", function()
       "int test_example(void)", "{", "  return 0;", "}",
     }, root .. "/tests/terminal/test_example.c"))
 
+    -- Explicit source lists are refreshed through YAP after adding a suite.
+    local plan = assert(require("yap.test_systems.enable").plan(root, "cmake"))
+    assert.is_true(require("yap.change_plan").apply(plan))
     assert.is_true(vim.tbl_contains(require("yap.test_systems").available(root), "ctest"))
     local cmake, ctest = vim.fn.exepath("cmake"), vim.fn.exepath("ctest")
     local compiler = vim.fn.exepath("clang") ~= "" or vim.fn.exepath("gcc") ~= "" or vim.fn.exepath("cc") ~= ""
