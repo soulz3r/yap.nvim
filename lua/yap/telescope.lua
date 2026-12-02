@@ -337,15 +337,11 @@ function M.setup(opts)
 
 	local function open_project_picker()
 		local directories = project_directories()
-		table.insert(directories, 1, { yap_add_directory = true })
 		pickers.new(dropdown_theme(), {
 			prompt_title = "YAP Projects",
 			finder = finders.new_table({
 				results = directories,
 				entry_maker = function(path)
-					if type(path) == "table" and path.yap_add_directory then
-						return { value = path, ordinal = "+ Add directory...", display = "+ Add directory..." }
-					end
 					local root = path.root
 					local name = vim.fn.fnamemodify(root, ":t")
 					local detail = path.build_system or "folder"
