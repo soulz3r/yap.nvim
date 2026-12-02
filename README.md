@@ -11,7 +11,7 @@ A focused Neovim project workflow for building, running, and testing C/C++ proje
 - Run existing tests through CTest, Meson, Make, Bats, or the standalone Bash runner.
 - Enable tests in existing projects and add independent C test suites without combining unrelated `main()` functions.
 - Generate a C23 project with Bash, CMake, or Make templates, including an optional sample test suite.
-- Manage project folders, clone repositories, and inspect detected build/test configuration.
+- Manage project folders, clone GitHub repositories, and inspect detected build/test configuration.\n- No Git workflow integration: YAP does not expose status, staging, commits, branches, diffs, or other Git operations. Git is used only by the clone action.
 - Display process output in a floating window and stop running processes.
 - Optional native CMake configure/build/run/clean/CTest actions.
 - Optional Telescope project picker. The core works without Telescope.
@@ -59,7 +59,7 @@ Set `keymaps = false` to disable YAP's mappings while keeping commands available
 - `:YapProjects`: open the project picker.
 - `:YapProjectsAdd [path]`: register a project directory.
 - `:YapNewProject`: generate a C project.
-- `:YapClone`: clone a GitHub repository.
+- `:YapClone`: clone a GitHub repository. Git is only used for this command.
 - `:YapTests`: choose a detected test system and run tests.
 - `:YapTest [filter]`: run all tests or filter the selected test system.
 - `:YapCMakeConfigure`, `:YapCMakeBuild`, `:YapCMakeRun`, `:YapCMakeClean`, `:YapCMakeTest`: explicit CMake workflow commands.
@@ -102,4 +102,4 @@ The detected build system is used when metadata is absent. Project-specific test
 
 ## Scope
 
-YAP is intentionally limited to project workflows: **configure, build, run, test, clean, and manage projects**. It does not configure language servers, provide LSP keymaps or symbol browsing, format source files, or integrate with DAP/debuggers.
+YAP is intentionally limited to project workflows: **configure, build, run, test, clean, clone, and manage projects**. Git support is limited to cloning repositories. It does not configure language servers, provide LSP keymaps or symbol browsing, format source files, or integrate with DAP/debuggers.
