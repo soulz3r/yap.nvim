@@ -453,14 +453,26 @@ local function add_c_native_registration(info, system, changes)
     local lines = vim.split(old, "\n", { plain = true })
     local cleaned, removed, index = {}, false, 1
     while index <= #lines do
-      -- Remove registrations emitted by older YAP versions. They shared one
-      -- glob variable but created a new executable target on every enable.
-      if lines[index]:match("^%s*if%s*%(%s*BUILD_TESTING%s*%)%s*$")
-        and lines[index + 1] and lines[index + 1]:match("file%s*%(%s*GLOB_RECURSE%s+YAP_EXAMPLE_TEST_SOURCES")
-        and lines[index + 2] and lines[index + 2]:match("add_executable%s*%(")
-        and lines[index + 3] and lines[index + 3]:match("add_test%s*%(")
-        and lines[index + 4] and lines[index + 4]:match("^%s*endif%s*%(%s*%)%s*$") then
-        index, removed = index + 5, true
+      -- Remove complete legacy YAP blocks, including harmless formatting or
+      -- nested condition changes introduced by older releases.
+      if lines[index]:match("^%s*if%s*%(%s*BUILD_TESTING%s*%)%s*$") then
+        local depth, finish = 0, nil
+        for cursor = index, #lines do
+          if lines[cursor]:match("^%s*if%s*%(") then depth = depth + 1 end
+          if lines[cursor]:match("^%s*endif%s*%(") then
+            depth = depth - 1
+            if depth == 0 then finish = cursor; break end
+          end
+        end
+        local block = finish and table.concat(lines, "\n", index, finish) or ""
+        if finish and block:find("YAP_EXAMPLE_TEST_SOURCES", 1, true)
+          and block:find("add_executable", 1, true) and block:find("add_test", 1, true)
+        then
+          index, removed = finish + 1, true
+        else
+          cleaned[#cleaned + 1] = lines[index]
+          index = index + 1
+        end
       else
         cleaned[#cleaned + 1] = lines[index]
         index = index + 1
