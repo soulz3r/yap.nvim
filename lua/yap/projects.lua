@@ -7,7 +7,6 @@ local makefile = require("yap.makefile")
 
 local root_markers = {
 	".yap/project.json",
-	".git",
 	"build.sh",
 	"build.bat",
 	"build_all.sh",
