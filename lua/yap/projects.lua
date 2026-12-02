@@ -162,6 +162,8 @@ local function stop_active_job()
 	return false
 end
 
+output.configure(paths, stop_active_job)
+
 local function list_build_scripts(root)
 	local patterns = paths.is_windows and { "build*.bat", "build*.sh" } or { "build*.sh" }
 	local found = {}
