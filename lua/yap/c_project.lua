@@ -155,7 +155,7 @@ local function add_build_files(files, name, build_system, engine)
 		if engine then
 			vim.list_extend(root, { "add_subdirectory(engine)", "add_subdirectory(testbed)" })
 			files["engine/CMakeLists.txt"] = join({
-				"set(ENGINE_SOURCES \"${CMAKE_CURRENT_SOURCE_DIR}/src/" .. name .. ".c\")",
+				"file(GLOB ENGINE_SOURCES CONFIGURE_DEPENDS \"${CMAKE_CURRENT_SOURCE_DIR}/src/*.c\")",
 				"add_library(" .. name .. "_engine STATIC ${ENGINE_SOURCES})",
 				"target_include_directories(" .. name .. "_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)",
 				"if(CMAKE_C_COMPILER_ID MATCHES \"Clang|GNU\")",
@@ -173,7 +173,7 @@ local function add_build_files(files, name, build_system, engine)
 			})
 		else
 			vim.list_extend(root, {
-				"set(PROJECT_LIBRARY_SOURCES \"${CMAKE_CURRENT_SOURCE_DIR}/src/" .. name .. ".c\")",
+				"file(GLOB PROJECT_LIBRARY_SOURCES CONFIGURE_DEPENDS \"${CMAKE_CURRENT_SOURCE_DIR}/src/*.c\")",
 				"list(REMOVE_ITEM PROJECT_LIBRARY_SOURCES \"${CMAKE_CURRENT_SOURCE_DIR}/src/main.c\")",
 				"add_library(" .. name .. "_core STATIC ${PROJECT_LIBRARY_SOURCES})",
 				"target_include_directories(" .. name .. "_core PUBLIC \"${CMAKE_CURRENT_SOURCE_DIR}/include\")",
@@ -193,18 +193,22 @@ end
 local function ctest_registration(name, engine)
 	local library = engine and (name .. "_engine") or (name .. "_core")
 	return join({
+		"# YAP: BEGIN CTEST SOURCES",
 		"# YAP's generated sample suite uses an explicit source list.",
-		"# Add new C test suites here with their own executable and one main().",
-		"set(YAP_EXAMPLE_TEST_SOURCES",
-		'\t"${CMAKE_CURRENT_SOURCE_DIR}/yap_example/test_main.c"',
-		'\t"${CMAKE_CURRENT_SOURCE_DIR}/yap_example/nested/extra_test.c"',
-		")",
-		"add_executable(" .. name .. "_tests ${YAP_EXAMPLE_TEST_SOURCES})",
-		"target_link_libraries(" .. name .. "_tests PRIVATE " .. library .. ")",
-		'if(CMAKE_C_COMPILER_ID MATCHES "Clang|GNU")',
-		"\ttarget_compile_options(" .. name .. "_tests PRIVATE -Wall -Wextra -Wpedantic)",
-		"endif()",
-		"add_test(NAME " .. name .. "_tests COMMAND " .. name .. "_tests)",
+		"# Add user suites with YAP's Add another test suite action.",
+		'if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/yap_example/test_main.c" AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/yap_example/nested/extra_test.c")',
+		"	set(YAP_EXAMPLE_TEST_SOURCES",
+		'		"${CMAKE_CURRENT_SOURCE_DIR}/yap_example/test_main.c"',
+		'		"${CMAKE_CURRENT_SOURCE_DIR}/yap_example/nested/extra_test.c"',
+		"	)",
+		"	add_executable(" .. name .. "_tests ${YAP_EXAMPLE_TEST_SOURCES})",
+		"	target_link_libraries(" .. name .. "_tests PRIVATE " .. library .. ")",
+		'	if(CMAKE_C_COMPILER_ID MATCHES "Clang|GNU")',
+		"		target_compile_options(" .. name .. "_tests PRIVATE -Wall -Wextra -Wpedantic)",
+		"	endif()",
+		"	add_test(NAME " .. name .. "_tests COMMAND " .. name .. "_tests)",
+	"endif()",
+	"# YAP: END CTEST SOURCES",
 	})
 end
 
