@@ -1701,6 +1701,8 @@ describe("YAP C test-system choices", function()
       assert.are.equal(0, run.code, (run.stdout or "") .. (run.stderr or ""))
       assert.is_truthy((run.stdout or ""):find("100% tests passed", 1, true))
     end
+    vim.fn.delete(root .. "/tests/terminal/test_main.c")
+    assert.is_false(vim.tbl_contains(require("yap.test_systems").available(root), "ctest"))
     vim.fn.delete(root, "rf")
   end)
 
