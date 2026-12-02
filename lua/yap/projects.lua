@@ -1051,7 +1051,7 @@ function M.run_task(task, path)
 	end, "TASK OUTPUT", { env = task.env })
 end
 
-function M.configure(path)
+function M.configure(path, callback)
 	local root = project_root(path)
 	if vim.fn.filereadable(root .. "/CMakeLists.txt") ~= 1 then
 		return vim.notify("No CMakeLists.txt found in the current project", vim.log.levels.WARN)
@@ -1069,6 +1069,7 @@ function M.configure(path)
 	local options = config.compiler and config.compiler ~= "" and { env = { CC = config.compiler } } or nil
 	run_command(command, root, append, function(code, elapsed)
 		append(result_lines(code == 0, code, elapsed, "CONFIGURATION"))
+		if callback then callback(code == 0) end
 	end, "CONFIGURE OUTPUT", options)
 end
 
