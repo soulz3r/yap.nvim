@@ -604,7 +604,7 @@ describe("YAP generated CTest projects", function()
 end)
 
 describe("YAP core keymaps", function()
-  it("registers project workflows without Telescope", function()
+  it("registers the six global project workflow mappings", function()
     local actions = require("yap.actions")
     local old_set, old_command = vim.keymap.set, vim.api.nvim_create_user_command
     local maps, commands = {}, {}
