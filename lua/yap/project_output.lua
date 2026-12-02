@@ -1,6 +1,8 @@
 local M = {}
 
 local output_width
+local output_paths
+local stop_job
 
 local function section_separator(label)
 	local width = output_width or vim.o.columns
@@ -364,7 +366,7 @@ local function open_output(root, title, initial_section)
 	end
 
 	vim.keymap.set("n", "<C-c>", function()
-		if not stop_active_job() then
+		if not stop_job() then
 			vim.notify("No project process is running.", vim.log.levels.INFO)
 		end
 	end, {
@@ -421,7 +423,7 @@ local function open_output(root, title, initial_section)
 		"PROJECT",
 		"  Name       " .. vim.fn.fnamemodify(root, ":t"),
 		"  Root       " .. root,
-		"  Platform   " .. (paths.is_windows and "Windows" or "Unix"),
+		"  Platform   " .. (output_paths.is_windows and "Windows" or "Unix"),
 		"  Started    " .. os.date("%Y-%m-%d %H:%M:%S"),
 		"",
 		section_separator(initial_section or "PROJECT"),
@@ -444,6 +446,10 @@ local function result_lines(ok, code, elapsed, subject)
 end
 
 
+M.configure = function(paths, stop_active_job)
+	output_paths = paths
+	stop_job = stop_active_job
+end
 M.open = open_output
 M.result_lines = result_lines
 M.separator = section_separator
