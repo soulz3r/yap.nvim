@@ -46,6 +46,39 @@ local function has_c_test_source(directory)
   return false
 end
 
+local function has_c_test_suite(directory)
+  if vim.fn.isdirectory(directory) ~= 1 then return false end
+
+  local function has_one_entry_point(sources)
+    local main_count = 0
+    for _, path in ipairs(sources) do
+      for _, line in ipairs(vim.fn.readfile(path)) do
+        if line:match("%f[%w_]main%s*%(") then
+          main_count = main_count + 1
+          break
+        end
+      end
+    end
+    return main_count == 1
+  end
+
+  local root_sources = vim.fn.globpath(directory, "*.c", false, true)
+  if has_one_entry_point(root_sources) then return true end
+
+  local ok, iterator, state, control = pcall(vim.fs.dir, directory)
+  if not ok or not iterator then return false end
+  for name, kind in iterator, state, control do
+    if kind == "directory" then
+      local suite = vim.fs.joinpath(directory, name)
+      local sources = vim.fs.find(function(file) return file:match("%.c$") ~= nil end, {
+        path = suite, type = "file",
+      })
+      if has_one_entry_point(sources) then return true end
+    end
+  end
+  return false
+end
+
 local function find_cmake_lists(root, configured_build)
   local found, pending = {}, { root }
   while #pending > 0 and #found < 1000 do
@@ -141,9 +174,12 @@ function M.detect(root, config)
     if yap_example_managed then
       -- New generated projects register each test directory independently.
       -- Legacy projects still register only tests/yap_example/*.c.
-      local directory = yap_dynamic_suites and vim.fs.joinpath(root, "tests")
-        or vim.fs.joinpath(root, "tests", "yap_example")
-      live_yap_suite = live_yap_suite or has_c_test_source(directory)
+      if yap_dynamic_suites then
+        live_yap_suite = live_yap_suite or has_c_test_suite(vim.fs.joinpath(root, "tests"))
+      else
+        live_yap_suite = live_yap_suite
+          or has_c_test_source(vim.fs.joinpath(root, "tests", "yap_example"))
+      end
     end
     if yap_managed then
       -- Generated CMake templates discover C sources recursively below tests/.
