@@ -1404,7 +1404,8 @@ describe("YAP C test-system choices", function()
     end
     assert.is_false(has_sample)
     assert.is_truthy(cmake_change)
-    assert.is_truthy(cmake_change:find("YAP_TEST_SUITE_DIRS", 1, true))
+    assert.is_truthy(cmake_change:find('"${YAP_TEST_ROOT}/terminal/test_main.c"', 1, true))
+    assert.is_nil(cmake_change:find("GLOB_RECURSE", 1, true))
     assert.is_true(require("yap.change_plan").apply(plan))
     assert.is_true(vim.tbl_contains(require("yap.test_systems").available(root), "ctest"))
 
