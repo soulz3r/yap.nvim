@@ -11,7 +11,8 @@ A focused Neovim project workflow for building, running, and testing C/C++ proje
 - Run existing tests through CTest, Meson, Make, Bats, or the standalone Bash runner.
 - Enable tests in existing projects and add independent C test suites without combining unrelated `main()` functions.
 - Generate a C23 project with Bash, CMake, or Make templates, including an optional sample test suite.
-- Manage project folders, clone GitHub repositories, and inspect detected build/test configuration.\n- No Git workflow integration: YAP does not expose status, staging, commits, branches, diffs, or other Git operations. Git is used only by the clone action.
+- Manage project folders, clone GitHub repositories, and inspect detected build/test configuration.
+- No Git workflow integration: YAP does not expose status, staging, commits, branches, diffs, or other Git operations. Git is used only by the clone action.
 - Display process output in a floating window and stop running processes.
 - Optional native CMake configure/build/run/clean/CTest actions.
 - Optional Telescope project picker. The core works without Telescope.
