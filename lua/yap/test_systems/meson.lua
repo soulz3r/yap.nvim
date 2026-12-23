@@ -7,7 +7,7 @@ local function build_directory(root)
 end
 
 function M.detect(root, config)
-  local files = vim.fs.find("meson.build", { path = root, type = "file" })
+  local files = vim.fs.find("meson.build", { path = root, type = "file", follow = true })
   local ignored = { [".git"] = true, ["build"] = true, ["node_modules"] = true, ["vendor"] = true,
     [".venv"] = true, ["target"] = true, ["dist"] = true, [".cache"] = true }
   local configured_build = vim.fs.relpath(root, build_directory(root))
