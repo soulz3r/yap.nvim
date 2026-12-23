@@ -1,5 +1,4 @@
 local M = {}
-local projects = require("yap.projects")
 
 local function build_directory(root)
   local config = require("yap.project_config").load(root)
@@ -397,7 +396,7 @@ function M.run(root, selected)
             local exact = "^" .. vim.fn.escape(selected, [=[\.^$*+?(){}|[]]=]) .. "$"
             vim.list_extend(args, { "-R", exact })
           end
-          projects.run_task({ command = ctest, args = args, label = "CTest" }, root)
+          require("yap.projects").run_task({ command = ctest, args = args, label = "CTest" }, root)
         end)
       end)
     end)
