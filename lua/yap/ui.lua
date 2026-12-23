@@ -142,8 +142,8 @@ function M.open_text(lines, title, opts)
 		end
 	end
 
-	vim.keymap.set("n", "q", close, { buffer = buf, silent = true, nowait = true, desc = "Close YAP window" })
-	vim.keymap.set("n", "<Esc>", close, { buffer = buf, silent = true, nowait = true, desc = "Close YAP window" })
+	vim.keymap.set("n", "q", close, { buf = buf, silent = true, nowait = true, desc = "Close YAP window" })
+	vim.keymap.set("n", "<Esc>", close, { buf = buf, silent = true, nowait = true, desc = "Close YAP window" })
 	return buf, win
 end
 
