@@ -5,7 +5,7 @@ local function files(root)
   local directory = vim.fs.joinpath(root, "tests", "bash")
   if vim.fn.isdirectory(directory) ~= 1 then return {} end
   local found = vim.fs.find(function(name) return name:match("%.test%.sh$") ~= nil end, {
-    path = directory, type = "file",
+    path = directory, type = "file", follow = true,
   })
   local result = {}
   for _, path in ipairs(found) do
