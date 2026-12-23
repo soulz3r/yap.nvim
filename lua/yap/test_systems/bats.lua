@@ -4,7 +4,7 @@ local projects = require("yap.projects")
 local function test_files(root)
   local found = vim.fs.find(function(name)
     return name:match("%.bats$") ~= nil
-  end, { path = root, type = "file" })
+  end, { path = root, type = "file", follow = true })
 
   local files = {}
   local ignored = { [".git"] = true, ["build"] = true, ["node_modules"] = true, ["vendor"] = true,

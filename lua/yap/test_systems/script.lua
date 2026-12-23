@@ -4,7 +4,7 @@ local projects = require("yap.projects")
 local function files(root)
   local found = vim.fs.find(function(name)
     return name:match("%.c$") ~= nil
-  end, { path = vim.fs.joinpath(root, "tests"), type = "file" })
+  end, { path = vim.fs.joinpath(root, "tests"), type = "file", follow = true })
   local result = {}
   for _, path in ipairs(found) do
     result[#result + 1] = vim.fs.relpath(root, path):gsub("\\", "/")

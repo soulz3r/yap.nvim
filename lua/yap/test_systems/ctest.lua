@@ -1,5 +1,4 @@
 local M = {}
-local projects = require("yap.projects")
 
 local function build_directory(root)
   local config = require("yap.project_config").load(root)
@@ -78,7 +77,7 @@ local function has_c_test_suite(directory)
     if kind == "directory" then
       local suite = vim.fs.joinpath(directory, name)
       local sources = vim.fs.find(function(file) return file:match("%.c$") ~= nil end, {
-        path = suite, type = "file",
+        path = suite, type = "file", follow = true,
       })
       if has_one_entry_point(sources) then return true end
     end
@@ -213,7 +212,7 @@ function M.detect(root, config)
   -- Do not trust it before validating YAP-managed source files: CTest's
   -- generated manifest can outlive deleted test sources.
   local build = build_directory(root)
-  local generated_files = vim.fs.find("CTestTestfile.cmake", { path = build, type = "file" })
+  local generated_files = vim.fs.find("CTestTestfile.cmake", { path = build, type = "file", follow = true })
   local build_registered = false
   for _, path in ipairs(generated_files) do
     local generated = table.concat(vim.fn.readfile(path), "\n")
@@ -397,7 +396,7 @@ function M.run(root, selected)
             local exact = "^" .. vim.fn.escape(selected, [=[\.^$*+?(){}|[]]=]) .. "$"
             vim.list_extend(args, { "-R", exact })
           end
-          projects.run_task({ command = ctest, args = args, label = "CTest" }, root)
+          require("yap.projects").run_task({ command = ctest, args = args, label = "CTest" }, root)
         end)
       end)
     end)

@@ -2,6 +2,16 @@
 
 All notable changes to YAP are documented here.
 
+## [Unreleased]
+
+### Fixed
+- Use Neovim 0.13's `buf` option for buffer-local keymaps.
+- Preserve symlink-aware discovery for CTest, Meson, Bash, and Bats test files.
+
+### Tests
+- Add Neovim 0.13.0 to the CI compatibility matrix.
+- Cover symlinked C sources in YAP-managed CTest suites.
+
 ## [0.0.2] - 2026-12-02
 
 ### Added
