@@ -1,6 +1,6 @@
 describe("Neovim 0.13 filesystem compatibility", function()
   it("discovers symlinked C sources in YAP-managed CTest suites", function()
-    if vim.fn.has("win32") == 1 then return end
+    if vim.fn.has("nvim-0.13") ~= 1 or vim.fn.has("win32") == 1 then return end
 
     local root = vim.fn.tempname()
     local outside = root .. "-outside"
