@@ -340,7 +340,7 @@ local function open_output(root, title, initial_section)
 
 	for _, key in ipairs({ "q", "<Esc>" }) do
 		vim.keymap.set("n", key, close, {
-			buffer = buf,
+			buf = buf,
 			silent = true,
 			nowait = true,
 			desc = "Close project output",
@@ -359,7 +359,7 @@ local function open_output(root, title, initial_section)
 		"J", "u", "<C-r>", ">", "<",
 	}) do
 		vim.keymap.set("n", key, notify_readonly, {
-			buffer = buf,
+			buf = buf,
 			silent = true,
 			desc = "Project output is read-only",
 		})
@@ -370,7 +370,7 @@ local function open_output(root, title, initial_section)
 			vim.notify("No project process is running.", vim.log.levels.INFO)
 		end
 	end, {
-		buffer = buf,
+		buf = buf,
 		silent = true,
 		desc = "Stop project process",
 	})
@@ -412,7 +412,7 @@ local function open_output(root, title, initial_section)
 		})
 		vim.cmd.copen()
 	end, {
-		buffer = buf,
+		buf = buf,
 		silent = true,
 		desc = "Open project diagnostics",
 	})
